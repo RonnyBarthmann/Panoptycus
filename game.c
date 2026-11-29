@@ -251,9 +251,9 @@ void GameMain(void) {
 
         /* ---- Simulation ---- */
         ApplyDisplaySettings(0);
-        double gs = cfg.gamespeed; if (gs < 0) gs = 0; if (gs > 16) gs = 16;
+        double gs = cfg.gamespeed; if (gs < 0) gs = 0; if (gs > 1000) gs = 1000;
         simAcc += gs;
-        for (int st = 0; simAcc >= 1.0 && st < 16; st++, simAcc -= 1.0) {
+        for (int st = 0; simAcc >= 1.0 && st < 1000; st++, simAcc -= 1.0) {
             SimStep();
             if (++player.shopTimer >= RestockFrames()) ShopRestock();
         }
