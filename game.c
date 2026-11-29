@@ -9,8 +9,6 @@
 #include "core.h"
 
 #define DEBUG 1
-#define CONFIG_FILE "game.conf"
-#define SAVE_FILE   "savegame.dat"
 #define SAVE_MAGIC  0x50414E34u   /* "PAN4" */
 
 #define MOUSEBUTTON_Left 1
@@ -36,7 +34,7 @@ static int renderHeight;
 typedef struct { unsigned int magic; int stageCount; int heroSize, playerSize; } SaveHeader;
 
 static void SaveGame(void) {
-    FILE *f = fopen(SAVE_FILE, "wb");
+    FILE *f = fopen(PathSave(), "wb");
     if (!f) return;
     SaveHeader h = { SAVE_MAGIC, StageCount, (int)sizeof heroes, (int)sizeof player };
     fwrite(&h, sizeof h, 1, f);
@@ -47,7 +45,7 @@ static void SaveGame(void) {
 
 /* liest nur die Rohdaten (player, heroes); 0 bei fehlender/unpassender Datei */
 static int LoadSaveRaw(void) {
-    FILE *f = fopen(SAVE_FILE, "rb");
+    FILE *f = fopen(PathSave(), "rb");
     if (!f) return 0;
     SaveHeader h;
     int ok = fread(&h, sizeof h, 1, f) == 1 && h.magic == SAVE_MAGIC &&
@@ -111,10 +109,13 @@ static void SyncLayouts(void) {
 /* Lädt alle Konfigurationsdateien. Rückgabe: Anzahl Fehler (0 = alles in Ordnung). */
 int GameLoadConfigs(void) {
     CfgInit();
-    if (!CfgLoad(CONFIG_FILE)) CfgSave(CONFIG_FILE);          /* fehlt game.conf: mit Standardwerten anlegen */
-    int errors = LoadItemConfigs(".");
-    errors += LoadMonsterConf(".");
-    errors += LoadMapsDat(".");
+    if (!CfgLoad(PathConf())) {                                /* fehlt: Vorlage (oder Standardwerte) übernehmen und anlegen */
+        CfgLoad(DATA_DIR "/panoptycus.default.conf");
+        CfgSave(PathConf());
+    }
+    int errors = LoadItemConfigs(DATA_DIR);
+    errors += LoadMonsterConf(DATA_DIR);
+    errors += LoadMapsDat(DATA_DIR);
     return errors;
 }
 

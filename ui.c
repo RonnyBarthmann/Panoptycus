@@ -58,7 +58,9 @@ static void UiFrame(double x, double y, double w, double h, double t, unsigned i
 static int    uiClipOn = 0;
 static double uiClipX, uiClipY, uiClipW, uiClipH;
 
+static int uiBlock = 0;                 /* 1 = ein darüberliegender Dialog fängt alle Eingaben ab */
 static int UiHover(double x, double y, double w, double h) {
+    if (uiBlock) return 0;
     if (uiClipOn && !(uiMX >= uiClipX && uiMY >= uiClipY && uiMX < uiClipX + uiClipW && uiMY < uiClipY + uiClipH)) return 0;
     return uiMX >= x && uiMY >= y && uiMX < x + w && uiMY < y + h;
 }
@@ -381,7 +383,7 @@ static double    uiScrollDragDY = 0;
  * Mausrad über dem Bereich und Ziehen an der Leiste scrollen. Mit UiScrollEnd() beenden. */
 static double UiScrollBegin(UiScroll *s, double x, double y, double w, double h, double content) {
     double maxOff = content > h ? content - h : 0;
-    int hov = uiMX >= x && uiMY >= y && uiMX < x + w && uiMY < y + h;
+    int hov = !uiBlock && uiMX >= x && uiMY >= y && uiMX < x + w && uiMY < y + h;
     if (hov && uiWheel && maxOff > 0) { s->off -= uiWheel * 72.0; uiWheel = 0; }
     if (s->off > maxOff) s->off = maxOff;
     if (s->off < 0) s->off = 0;
@@ -389,8 +391,8 @@ static double UiScrollBegin(UiScroll *s, double x, double y, double w, double h,
         double tx = x + w - 14, th = h * h / content;
         if (th < 36) th = 36;
         double ty = y + (h - th) * (s->off / maxOff);
-        int onThumb = uiMX >= tx && uiMX < tx + 14 && uiMY >= ty && uiMY < ty + th;
-        int onTrack = uiMX >= tx && uiMX < tx + 14 && uiMY >= y && uiMY < y + h;
+        int onThumb = !uiBlock && uiMX >= tx && uiMX < tx + 14 && uiMY >= ty && uiMY < ty + th;
+        int onTrack = !uiBlock && uiMX >= tx && uiMX < tx + 14 && uiMY >= y && uiMY < y + h;
         if (uiClick && !uiClickUsed && onThumb) { uiScrollDrag = s; uiScrollDragDY = uiMY - ty; uiClickUsed = 1; }
         else if (uiClick && !uiClickUsed && onTrack) { s->off += (uiMY < ty ? -1 : 1) * h * 0.85; uiClickUsed = 1; }
         if (uiScrollDrag == s) {
@@ -486,6 +488,7 @@ static void UiFocusField(int id, int type, void *ptr, double mn, double mx, int 
 
 /* einmal pro Frame vor der Tastenverarbeitung aufrufen; *key wird auf 0 gesetzt, wenn ein Feld ihn verbraucht */
 static void UiFrameInput(int *key) {
+    uiBlock = 0;
     if (uiFocus && uiClick && !(uiMX >= uiFx && uiMY >= uiFy && uiMX < uiFx + uiFw && uiMY < uiFy + uiFh)) UiCommit();
     if (!uiFocus) return;
     int k = *key; *key = 0;

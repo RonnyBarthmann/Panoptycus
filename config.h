@@ -4,13 +4,13 @@
 /* ------------------------------------------------------------------
  * Konfigurationsdateien
  *
- *  game.conf      Einstellungen und Balancing-Faktoren (name = wert).
+ *  panoptycus.conf Einstellungen und Balancing-Faktoren (name = wert).
  *                 Einstellungen mit sinnvollem Bereich haben zusätzlich
  *                 name_min / name_max.
- *  strength.conf  Stärke-Tabellen für Waffen/Rüstung, Klassenwerte
- *  tiers.conf     Werte pro Stufe (Normal ... Legendär)
- *  monsters.conf  Monstertypen
- *  maps.dat       Kapitel, Karten, Tempel, Ruinen
+ *  data/strength.datStärke-Tabellen für Waffen/Rüstung, Klassenwerte
+ *  data/tiers.dat    Werte pro Stufe (Normal ... Legendär)
+ *  data/monsters.dat Monstertypen
+ *  data/maps.dat     Kapitel, Karten, Tempel, Ruinen
  *
  * Alle Dateien: "# Kommentar", "name = wert", "[abschnitt]".
  * ------------------------------------------------------------------ */
@@ -137,6 +137,7 @@ typedef struct {
 typedef struct {
     const char *name; double *val; double def, min, max; int ranged; const char *group, *desc;
     double userMin, userMax;      /* name_min / name_max (nur ranged) */
+    double userStep;              /* name_step: Schrittweite für +/- und Mausrad (nur ranged) */
 } CfgDef;
 
 extern Cfg    cfg;
@@ -145,6 +146,13 @@ extern int    cfgCount;
 
 void CfgInit(void);                                  /* Standardwerte */
 int  CfgLoad(const char *path);                      /* 0 = Datei fehlt (Standardwerte bleiben) */
+/* Pfade: Konfiguration und Spielstand liegen im Benutzerverzeichnis
+ * (Linux ~/.config/panoptycus/panoptycus.conf, ~/.local/share/panoptycus/panoptycus.dat,
+ * Windows %APPDATA%\\panoptycus), mit local=1 stattdessen in data/ (portabel). */
+#define DATA_DIR "data"
+void PathsInit(int local);
+const char *PathConf(void);
+const char *PathSave(void);
 int  CfgSave(const char *path);                      /* schreibt game.conf mit Kommentaren */
 double CfgClampUser(const CfgDef *d, double v);      /* auf name_min..name_max begrenzen */
 

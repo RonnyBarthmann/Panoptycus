@@ -24,7 +24,8 @@
 #  monster_spawn_percent Chance (%), dass ein normales Monster in dieser Stufe erscheint (Rest: Normal)
 #  monster_chest_rolls   Anzahl Kisten-Würfe, wenn ein Monster dieser Stufe stirbt
 #  shop_unlock_level     Ab diesem Spieler-Level verkauft der Händler Material dieser Stufe
-#  shop_stock_base/random  Vorrat je Material beim Nachschub: base + zufällig 0 bis random-1
+#  shop_stock_base/random  Zuwachs je Material beim Nachschub: base + zufällig 0 bis random-1 (wird zum Vorrat addiert)
+#  shop_stock_max          Obergrenze des Vorrats je Material
 
 [tier]
 name = Normal
@@ -56,6 +57,7 @@ monster_chest_rolls = 1
 shop_unlock_level = 0
 shop_stock_base = 30
 shop_stock_random = 20
+shop_stock_max = 100
 
 [tier]
 name = Magisch
@@ -87,6 +89,7 @@ monster_chest_rolls = 2
 shop_unlock_level = 8
 shop_stock_base = 6
 shop_stock_random = 5
+shop_stock_max = 30
 
 [tier]
 name = Selten
@@ -118,6 +121,7 @@ monster_chest_rolls = 3
 shop_unlock_level = 20
 shop_stock_base = 3
 shop_stock_random = 3
+shop_stock_max = 10
 
 [tier]
 name = Einzigartig
@@ -149,6 +153,7 @@ monster_chest_rolls = 5
 shop_unlock_level = 40
 shop_stock_base = 1
 shop_stock_random = 2
+shop_stock_max = 3
 
 [tier]
 name = Boss
@@ -180,6 +185,7 @@ monster_chest_rolls = 10
 shop_unlock_level = 60
 shop_stock_base = 0
 shop_stock_random = 2
+shop_stock_max = 2
 
 [tier]
 name = Legendär
@@ -211,3 +217,4 @@ monster_chest_rolls = 30
 shop_unlock_level = 100
 shop_stock_base = 0
 shop_stock_random = 2
+shop_stock_max = 2

@@ -64,7 +64,7 @@ static const SkillDef SkillDefs[CLASS_COUNT * SKILLS_PER_CLASS] = {
 #define SKILL_COUNT (CLASS_COUNT * SKILLS_PER_CLASS)
 
 /* ================================================================== */
-/* Monster-Typen (monsters.conf)                                      */
+/* Monster-Typen (monsters.dat)                                      */
 /* ================================================================== */
 
 typedef struct { char name[24]; double hp, atk, speed, radius; int ranged; } MonsterInfo;
@@ -73,7 +73,7 @@ static MonsterInfo MonsterInfos[MONSTER_TYPES] = { { "-", 1, 1, 0, 32, 0 } };
 static int LoadMonsterConf(const char *dir) {
     int before = confErrors;
     char path[256]; ConfDoc d;
-    snprintf(path, sizeof path, "%s%smonsters.conf", dir, *dir ? "/" : "");
+    snprintf(path, sizeof path, "%s%smonsters.dat", dir, *dir ? "/" : "");
     if (!ConfLoad(&d, path)) { fprintf(stderr, "Fehler: %s nicht gefunden\n", path); return 1; }
     int n = ConfSectionCount(&d, "monster");
     if (n != MONSTER_TYPES - 1) ConfError(&d, 0, "es müssen genau %d [monster]-Abschnitte vorhanden sein (gefunden: %d)", MONSTER_TYPES - 1, n);

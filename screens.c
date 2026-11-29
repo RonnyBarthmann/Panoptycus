@@ -5,7 +5,7 @@ enum { SCR_HERO = 0, SCR_GRID, SCR_MENU };
 enum { TAB_HEROES = 0, TAB_INV, TAB_CRAFT, TAB_SHOP, TAB_MAPS, TAB_SETTINGS, TAB_COUNT };
 
 /* Scroll-Zustände der Listen */
-static UiScroll scHeroes, scChests, scCraft, scChapters, scStages, scMapHeroes, scSettings;
+static UiScroll scEquipPick, scHeroes, scChests, scCraft, scChapters, scStages, scMapHeroes, scSettings;
 static char newHeroName[20];
 
 static int  screen = SCR_GRID;
@@ -268,6 +268,7 @@ static void ClassPickDialog(void) {
 }
 
 static void HeroesTab(void) {
+    uiBlock = pickClass;                     /* offener Dialog: darunterliegende Elemente reagieren nicht */
     if (!heroes[selHero].isHero) selHero = FirstHero() < 0 ? 0 : FirstHero();
     /* Heldenliste */
     UiPanel(20, 96, 520, 960);
@@ -410,11 +411,15 @@ static void HeroesTab(void) {
         double px = 596, py = 790;
         UiFill(556, 782, 1348, 278, COL_INK); UiFill(560, 786, 1340, 270, COL_PARCH);
         UiPanelTitle(560, 786, 1340, "Passende Gegenstände im Inventar");
+        static int lastSlot = -2; if (lastSlot != selSlot) { scEquipPick.off = 0; lastSlot = selSlot; }
+        int total = 0;
+        for (int i = 0; i < MAX_INV; i++) if (!ItemIsEmpty(&player.inv[i]) && SlotCategoryOK(selSlot, &player.inv[i], H->class)) total++;
+        double poff = UiScrollBegin(&scEquipPick, 560, 842, 1340, 204, ((total + 8) / 9) * 100 + 8);
         int n = 0;
-        for (int i = 0; i < MAX_INV && n < 18; i++) {
+        for (int i = 0; i < MAX_INV; i++) {
             Item *it = &player.inv[i];
             if (ItemIsEmpty(it) || !SlotCategoryOK(selSlot, it, H->class)) continue;
-            double x = px + (n % 9) * 140, yy = py + 56 + (n / 9) * 100;
+            double x = px + (n % 9) * 140, yy = py + 56 + (n / 9) * 100 - poff;
             const char *prob = HeroEquipProblem(selHero, it);
             int res = UiItemSlot(x, yy, 72, it, 0);
             if (prob) { UiFillA(x, yy, 72, 72, 0x000000, 130); UiText(x + 78, yy + 4, 16, COL_BAD, "Lv"); UiTextf(x + 78, yy + 24, 18, COL_BAD, "%d", ItemRequiredLevel(it)); }
@@ -422,9 +427,11 @@ static void HeroesTab(void) {
             if (res == 1) { if (prob) Toast("%s", prob); else { HeroEquip(selHero, i, selSlot); Toast("Angelegt"); } }
             n++;
         }
+        UiScrollEnd();
         if (n == 0) UiText(600, 860, 24, COL_MUTED, "Nichts Passendes im Inventar (Handwerk oder Kisten).");
-        if (UiButton(1700, 1000, 180, 40, "Schließen")) selSlot = -1;
+        if (UiButton(1730, 790, 160, 34, "Schließen")) selSlot = -1;
     }
+    uiBlock = 0;
     if (pickClass) ClassPickDialog();
 }
 
@@ -735,21 +742,11 @@ static void MapsTab(void) {
 /* Einstellungen-Tab                                                  */
 /* ================================================================== */
 
-/* Schrittweite im Spiel für einzelne Einstellungen (0 = automatisch) */
-static double SettingStep(const char *name) {
-    if (!strcmp(name, "gamespeed")) return 0.1;
-    if (!strcmp(name, "max_fps")) return 10;
-    if (!strcmp(name, "render_height")) return 120;
-    if (!strcmp(name, "render_distance")) return 128;
-    if (!strcmp(name, "autosave_seconds")) return 5;
-    return 1;
-}
-
 static void SettingsTab(void) {
     static double snapshot[256]; static int haveSnap = 0;
     UiPanel(20, 96, 1880, 960);
     UiPanelTitle(20, 96, 1880, "Einstellungen");
-    UiText(44, 146, 20, COL_MUTED, "Änderungen gelten sofort und werden in game.conf gespeichert. Weitere Werte (Balancing, Karten ...) stehen in den .conf-Dateien.");
+    UiText(44, 146, 20, COL_MUTED, "Änderungen gelten sofort und werden in panoptycus.conf gespeichert. Weitere Werte (Balancing, Karten ...) stehen im Ordner data/.");
     int n = 0;
     for (int i = 0; i < cfgCount; i++) if (cfgDefs[i].ranged) n++;
     double off = UiScrollBegin(&scSettings, 24, 180, 1872, 860, n * 56 + 80);
@@ -764,9 +761,9 @@ static void SettingsTab(void) {
             int on = v != 0;
             if (UiCheck(60, y + 2, label, &on)) *d->val = on;
         } else {
-            UiNumField(6000 + i, 60, y, 520, 220, label, T_DBL, d->val, d->userMin, d->userMax, SettingStep(d->name));
+            UiNumField(6000 + i, 60, y, 520, 220, label, T_DBL, d->val, d->userMin, d->userMax, d->userStep);
             UiTextf(1000, y + 8, 18, COL_MUTED, "erlaubt: %.10g bis %.10g", d->userMin, d->userMax);
-            if (v < d->userMin || v > d->userMax) UiText(1380, y + 8, 18, COL_BAD, "außerhalb des Bereichs (aus game.conf übernommen)");
+            if (v < d->userMin || v > d->userMax) UiText(1380, y + 8, 18, COL_BAD, "außerhalb des Bereichs (aus panoptycus.conf übernommen)");
             if (!strcmp(d->name, "gamespeed") && v < 1) UiText(1380, y + 8, 18, COL_MUTED, "Zeitlupe");
             if (!strcmp(d->name, "max_fps") && v <= 0) UiText(1380, y + 8, 18, COL_MUTED, "unbegrenzt");
         }
@@ -774,11 +771,11 @@ static void SettingsTab(void) {
         y += 56;
     }
     UiScrollEnd();
-    /* Änderungen erkennen und game.conf schreiben */
+    /* Änderungen erkennen und panoptycus.conf schreiben */
     int changed = !haveSnap;
     for (int i = 0; i < cfgCount && i < 256; i++) { if (snapshot[i] != *cfgDefs[i].val) changed = 1; }
     if (changed) {
-        if (haveSnap && !uiFocus) CfgSave(CONFIG_FILE);
+        if (haveSnap && !uiFocus) CfgSave(PathConf());
         if (!uiFocus) { for (int i = 0; i < cfgCount && i < 256; i++) snapshot[i] = *cfgDefs[i].val; haveSnap = 1; }
     }
 }

@@ -169,9 +169,10 @@ static void EdSanitize(void) {
 
 static void EdBackup(void) {
     if (edBackedUp) return;
-    FILE *in = fopen(SAVE_FILE, "rb");
+    char bak[600]; snprintf(bak, sizeof bak, "%s.bak", PathSave());
+    FILE *in = fopen(PathSave(), "rb");
     if (!in) return;
-    FILE *out = fopen(SAVE_FILE ".bak", "wb");
+    FILE *out = fopen(bak, "wb");
     if (out) {
         char buf[4096]; size_t n;
         while ((n = fread(buf, 1, sizeof buf, in)) > 0) fwrite(buf, 1, n, out);
@@ -185,7 +186,7 @@ static void EdSave(void) {
     EdBackup();
     EdSanitize();
     SaveGame();
-    Toast("Gespeichert (Sicherung: " SAVE_FILE ".bak)");
+    Toast("Gespeichert (Sicherung: panoptycus.dat.bak)");
 }
 
 /* ---- gemeinsame Kopfleiste ---- */

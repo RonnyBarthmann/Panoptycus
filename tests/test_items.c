@@ -10,7 +10,7 @@ static int fails = 0;
 
 int main(void) {
     CfgInit();
-    if (LoadItemConfigs("..") != 0) { printf("FAIL: Konfiguration\n"); return 1; }
+    if (LoadItemConfigs("../data") != 0) { printf("FAIL: Konfiguration\n"); return 1; }
     /* Werte aus Strength.ods */
     CHECK(fabs(TableStrength(0, 0) - 5.0) < 1e-9);
     CHECK(fabs(TableStrength(23, 21) - 10237399.7) < 1.0);

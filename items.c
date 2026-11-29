@@ -573,7 +573,7 @@ void FormatNumber(double v, char *buf, int n) {
 }
 
 /* ================================================================== */
-/* strength.conf / tiers.conf laden                                   */
+/* strength.dat / tiers.dat laden                                   */
 /* ================================================================== */
 
 static unsigned int ParseColor(ConfDoc *d, int sec, const char *key) {
@@ -650,7 +650,7 @@ static void LoadTiers(ConfDoc *d) {
         T->monGold = ConfNum(d, s, "monster_gold"); T->monSize = ConfNum(d, s, "monster_size");
         T->monSpawnPct = ConfNum(d, s, "monster_spawn_percent"); T->monChestRolls = (int)ConfNum(d, s, "monster_chest_rolls");
         T->shopUnlock = (int)ConfNum(d, s, "shop_unlock_level"); T->shopStockBase = (int)ConfNum(d, s, "shop_stock_base");
-        T->shopStockVar = (int)ConfNum(d, s, "shop_stock_random");
+        T->shopStockVar = (int)ConfNum(d, s, "shop_stock_random"); T->shopStockMax = (int)ConfNum(d, s, "shop_stock_max");
     }
 }
 
@@ -658,15 +658,15 @@ int LoadItemConfigs(const char *dir) {
     int before = confErrors;
     char path[256];
     ConfDoc d;
-    snprintf(path, sizeof path, "%s%sstrength.conf", dir, *dir ? "/" : "");
+    snprintf(path, sizeof path, "%s%sstrength.dat", dir, *dir ? "/" : "");
     if (!ConfLoad(&d, path)) { fprintf(stderr, "Fehler: %s nicht gefunden\n", path); return confErrors++ - before + 1; }
     LoadStrength(&d);
     ConfFree(&d);
-    snprintf(path, sizeof path, "%s%stiers.conf", dir, *dir ? "/" : "");
+    snprintf(path, sizeof path, "%s%stiers.dat", dir, *dir ? "/" : "");
     if (!ConfLoad(&d, path)) { fprintf(stderr, "Fehler: %s nicht gefunden\n", path); return confErrors++ - before + 1; }
     LoadTiers(&d);
     int total = 0; for (int t = 0; t < TIER_COUNT; t++) total += Tiers[t].slotCount;
-    if (Str.rows != total) ConfError(&d, 0, "strength.conf hat %d Tabellenzeilen, tiers.conf definiert aber %d Waffen-/Rüstungs-Slots", Str.rows, total);
+    if (Str.rows != total) ConfError(&d, 0, "strength.dat hat %d Tabellenzeilen, tiers.dat definiert aber %d Waffen-/Rüstungs-Slots", Str.rows, total);
     ConfFree(&d);
     return confErrors - before;
 }

@@ -137,19 +137,75 @@ double ConfNumOpt(ConfDoc *d, int sec, const char *key, double def) {
 }
 
 /* ================================================================== */
-/* game.conf                                                          */
+/* Pfade                                                              */
+/* ================================================================== */
+
+#ifdef _WIN32
+#include <direct.h>
+#define MKDIR(p) _mkdir(p)
+#else
+#include <sys/stat.h>
+#define MKDIR(p) mkdir((p), 0755)
+#endif
+
+static char pathConf[600] = DATA_DIR "/panoptycus.conf";
+static char pathSave[600] = DATA_DIR "/panoptycus.dat";
+
+static void MakeDirs(const char *file) {              /* legt alle Ordner des Dateipfads an */
+    char tmp[600]; snprintf(tmp, sizeof tmp, "%s", file);
+    for (char *p = tmp + 1; *p; p++)
+        if (*p == '/' || *p == '\\') { char c = *p; *p = 0; MKDIR(tmp); *p = c; }
+}
+
+void PathsInit(int local) {
+    if (!local) {
+#ifdef _WIN32
+        const char *base = getenv("APPDATA");
+        if (base && *base) {
+            snprintf(pathConf, sizeof pathConf, "%s/panoptycus/panoptycus.conf", base);
+            snprintf(pathSave, sizeof pathSave, "%s/panoptycus/panoptycus.dat", base);
+        }
+#else
+        const char *home = getenv("HOME"), *xc = getenv("XDG_CONFIG_HOME"), *xd = getenv("XDG_DATA_HOME");
+        if (xc && *xc) snprintf(pathConf, sizeof pathConf, "%s/panoptycus/panoptycus.conf", xc);
+        else if (home && *home) snprintf(pathConf, sizeof pathConf, "%s/.config/panoptycus/panoptycus.conf", home);
+        if (xd && *xd) snprintf(pathSave, sizeof pathSave, "%s/panoptycus/panoptycus.dat", xd);
+        else if (home && *home) snprintf(pathSave, sizeof pathSave, "%s/.local/share/panoptycus/panoptycus.dat", home);
+#endif
+    }
+    /* sonst bleibt data/panoptycus.* (portabel) */
+    MakeDirs(pathConf); MakeDirs(pathSave);
+}
+const char *PathConf(void) { return pathConf; }
+const char *PathSave(void) { return pathSave; }
+
+/* ================================================================== */
+/* panoptycus.conf                                                    */
 /* ================================================================== */
 
 Cfg cfg;
 CfgDef cfgDefs[] = {
-#define X(n, d, mi, ma, r, g, desc) { #n, &cfg.n, d, mi, ma, r, g, desc, mi, ma },
+#define X(n, d, mi, ma, r, g, desc) { #n, &cfg.n, d, mi, ma, r, g, desc, mi, ma, 1 },
     CFG_LIST(X)
 #undef X
 };
 int cfgCount = (int)(sizeof cfgDefs / sizeof cfgDefs[0]);
 
+/* Standard-Schrittweite der im Spiel änderbaren Einstellungen */
+static double DefaultStep(const char *name) {
+    if (!strcmp(name, "gamespeed")) return 0.1;
+    if (!strcmp(name, "max_fps")) return 10;
+    if (!strcmp(name, "render_height")) return 120;
+    if (!strcmp(name, "render_distance")) return 128;
+    if (!strcmp(name, "autosave_seconds")) return 5;
+    return 1;
+}
+
 void CfgInit(void) {
-    for (int i = 0; i < cfgCount; i++) { *cfgDefs[i].val = cfgDefs[i].def; cfgDefs[i].userMin = cfgDefs[i].min; cfgDefs[i].userMax = cfgDefs[i].max; }
+    for (int i = 0; i < cfgCount; i++) {
+        *cfgDefs[i].val = cfgDefs[i].def; cfgDefs[i].userMin = cfgDefs[i].min; cfgDefs[i].userMax = cfgDefs[i].max;
+        cfgDefs[i].userStep = DefaultStep(cfgDefs[i].name);
+    }
 }
 
 double CfgClampUser(const CfgDef *d, double v) {
@@ -157,14 +213,15 @@ double CfgClampUser(const CfgDef *d, double v) {
     return v;
 }
 
-static CfgDef *FindCfg(const char *name, int *suffix) {   /* suffix: 0 = Wert, 1 = _min, 2 = _max */
+static CfgDef *FindCfg(const char *name, int *suffix) {   /* suffix: 0 = Wert, 1 = _min, 2 = _max, 3 = _step */
     size_t l = strlen(name);
     for (int i = 0; i < cfgCount; i++) {
         if (!strcmp(cfgDefs[i].name, name)) { *suffix = 0; return &cfgDefs[i]; }
         size_t n = strlen(cfgDefs[i].name);
-        if (cfgDefs[i].ranged && l == n + 4 && !strncmp(name, cfgDefs[i].name, n)) {
+        if (cfgDefs[i].ranged && (l == n + 4 || l == n + 5) && !strncmp(name, cfgDefs[i].name, n)) {
             if (!strcmp(name + n, "_min")) { *suffix = 1; return &cfgDefs[i]; }
             if (!strcmp(name + n, "_max")) { *suffix = 2; return &cfgDefs[i]; }
+            if (!strcmp(name + n, "_step")) { *suffix = 3; return &cfgDefs[i]; }
         }
     }
     return NULL;
@@ -182,7 +239,7 @@ int CfgLoad(const char *path) {
         if (!def) { fprintf(stderr, "%s:%d: unbekannte Einstellung '%s' ignoriert\n", path, d.e[i].line, d.e[i].key); continue; }
         char *end; double v = strtod(d.e[i].val, &end);
         if (end == d.e[i].val) { fprintf(stderr, "%s:%d: '%s' ist keine Zahl\n", path, d.e[i].line, d.e[i].val); continue; }
-        if (suf == 0) *def->val = v; else if (suf == 1) def->userMin = v; else def->userMax = v;
+        if (suf == 0) *def->val = v; else if (suf == 1) def->userMin = v; else if (suf == 2) def->userMax = v; else if (v > 0) def->userStep = v; else fprintf(stderr, "%s:%d: Schrittweite muss > 0 sein\n", path, d.e[i].line);
     }
     ConfFree(&d);
     return 1;
@@ -191,18 +248,18 @@ int CfgLoad(const char *path) {
 int CfgSave(const char *path) {
     FILE *f = fopen(path, "w");
     if (!f) return 0;
-    fprintf(f, "# Panoptycus - game.conf\n"
+    fprintf(f, "# Panoptycus - panoptycus.conf\n"
                "# Format:  name = wert     (Kommentare mit #)\n"
                "# Einstellungen, die im Spiel unter \"Einstellungen\" änderbar sind, haben einen\n"
-               "# sinnvollen Bereich: name_min / name_max. Werte außerhalb des Bereichs werden\n"
+               "# sinnvollen Bereich: name_min / name_max / name_step (Schrittweite). Werte außerhalb des Bereichs werden\n"
                "# aus dieser Datei unverändert übernommen und erst korrigiert, wenn sie im Spiel geändert werden.\n"
-               "# Weitere Dateien: strength.conf, tiers.conf, monsters.conf, maps.dat\n");
+               "# Weitere Dateien im Ordner data/: strength.dat, tiers.dat, monsters.dat, maps.dat\n");
     const char *group = "";
     for (int i = 0; i < cfgCount; i++) {
         const CfgDef *d = &cfgDefs[i];
         if (strcmp(group, d->group)) { group = d->group; fprintf(f, "\n# ---- %s ----\n", group); }
         fprintf(f, "# %s\n%s = %.10g\n", d->desc, d->name, *d->val);
-        if (d->ranged) fprintf(f, "%s_min = %.10g\n%s_max = %.10g\n", d->name, d->userMin, d->name, d->userMax);
+        if (d->ranged) fprintf(f, "%s_min = %.10g\n%s_max = %.10g\n%s_step = %.10g\n", d->name, d->userMin, d->name, d->userMax, d->name, d->userStep);
     }
     fclose(f);
     return 1;

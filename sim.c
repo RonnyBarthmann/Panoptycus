@@ -1346,7 +1346,12 @@ static void ShopRestock(void) {
     for (int t = 0; t < TIER_COUNT; t++)
         for (int k = 0; k < MAT_COUNT; k++) {
             int var = Tiers[t].shopStockVar;
-            player.shopStock[t][k] = Tiers[t].shopStockBase + (var > 0 ? Rnd(var) : 0);
+            {
+            int v = player.shopStock[t][k] + Tiers[t].shopStockBase + (var > 0 ? Rnd(var) : 0);
+            if (v > Tiers[t].shopStockMax) v = Tiers[t].shopStockMax;
+            if (v < 0) v = 0;
+            player.shopStock[t][k] = v;
+        }
         }
 }
 

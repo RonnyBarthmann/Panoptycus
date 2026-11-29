@@ -63,7 +63,7 @@ typedef struct {
     double valueMul, materialValue;
     double monHp, monAtk, monXp, monGold, monSize, monSpawnPct;
     int    monChestRolls;
-    int    shopUnlock, shopStockBase, shopStockVar;
+    int    shopUnlock, shopStockBase, shopStockVar, shopStockMax;
 } TierConf;
 
 typedef struct { double hpMul, manaMul, atkMul, moveSpeed, range; int atkInterval, ranged; } ClassConf;
