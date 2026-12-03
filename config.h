@@ -49,7 +49,8 @@ int         ConfParseNums(const char *s, double *out, int max);
 /* ---- game.conf ---- */
 
 /* X(name, default, min, max, ranged, gruppe, beschreibung)
- * ranged = 1: Einstellung für Spieler mit sinnvollem Bereich (name_min / name_max). */
+ * ranged = 1: Einstellung für S
+ * ranged = 1: Einstellung für Spieler mit sinnvollem Bereich (name_min / name_max). */pieler mit sinnvollem Bereich (name_min / name_max). */
 #define CFG_LIST(X) \
  X(window_width,        1280, 320, 7680, 0, "Fenster und Anzeige", "Startbreite des Fensters in Pixeln") \
  X(window_height,        720, 200, 4320, 0, "Fenster und Anzeige", "Starthöhe des Fensters in Pixeln") \
@@ -63,7 +64,7 @@ int         ConfParseNums(const char *s, double *out, int max);
  X(autosave_seconds,      30,   5,  600, 1, "Spielablauf", "Automatisches Speichern alle x Sekunden") \
  X(start_gold,           150,   0, 1e12, 0, "Spielablauf", "Gold bei einem neuen Spiel") \
  X(start_material,        20,   0, 9999, 0, "Spielablauf", "Baumaterial jeder Art (Stufe Normal) bei einem neuen Spiel") \
- X(debug,                  0,   0,    1, 0, "Spielablauf", "1 = Entwicklermodus: zeigt Sichtweite, Spielgeschwindigkeit und Autospeichern in den Einstellungen (auch per --debug)") \
+ X(debug,                  0,   0,    1, 0, "Entwickleroptionen", "1 = Entwicklermodus: zeigt Sichtweite, Spielgeschwindigkeit und Autospeichern in den Einstellungen (auch per --debug)") \
  X(power_base,             5,   0, 1e12, 0, "Progression", "Grundwert der Stärke-Kurve bei Level 0 (PowerCurve = base * 10^(exp * Level / 100))") \
  X(power_exp,        5.69897,   0,   20, 0, "Progression", "Steilheit der Stärke-Kurve (5.7 = 5 bei Level 0, 2.5 Mio bei Level 100)") \
  X(monster_hp_factor,      6,   0, 1e12, 0, "Progression", "Monster-Leben = Faktor * Stärke-Kurve(Map-Level)") \
@@ -90,6 +91,7 @@ int         ConfParseNums(const char *s, double *out, int max);
  X(hero_aggro_range,     720,   0, 1e5, 0, "Helden", "Entfernung, ab der der Autopilot Gegner angreift") \
  X(hero_retreat_hp,     0.22,   0,    1, 0, "Helden", "Autopilot zieht sich zurück, wenn das Leben darunter fällt (Anteil) und kein Heiltrank da ist") \
  X(hero_retreat_resume_hp, 0.6, 0,    1, 0, "Helden", "Autopilot kämpft wieder, wenn das Leben darüber liegt (Anteil)") \
+ X(death_cooldown_seconds, 300, 0, 1e6, 0, "Helden", "Sekunden Wartezeit nach dem Tod eines Helden (bzw. der Gruppe), bis die Karte neu startet") \
  X(party_hp_mul,         1.6,   0, 1e6, 0, "Karten", "Monster-Leben-Faktor auf Karten für zwei Helden") \
  X(temple_hp_mul,          6,   0, 1e6, 0, "Karten", "Tempel: Monster-Leben-Faktor (zähe Gegner)") \
  X(temple_atk_mul,       0.5,   0, 1e6, 0, "Karten", "Tempel: Monster-Angriff-Faktor") \
@@ -124,7 +126,6 @@ int         ConfParseNums(const char *s, double *out, int max);
  X(loot_w_necklace,        5,   0, 1e6, 0, "Kisten und Items", "Gewicht Halsketten (halb so oft wie Ringe)") \
  X(shop_price_factor,     40,   0, 1e6, 0, "Shop", "Einkaufspreis Material = Verkaufswert * Faktor * Tier-Wachstum^Stufe") \
  X(shop_price_tier_growth, 2,   1,  100, 0, "Shop", "Preisanstieg je Stufe im Shop") \
- X(death_cooldown_seconds, 300, 0, 1e6, 0, "Helden", "Sekunden Wartezeit nach dem Tod eines Helden (bzw. der Gruppe), bis die Karte neu startet") \
  X(shop_restock_seconds, 600,   1, 1e6, 0, "Shop", "Sekunden bis zum nächsten Nachschub")
 
 typedef struct {
