@@ -20,9 +20,11 @@ Bauen: `make` (benötigt SDL2, SDL2_image). Tests: `make -C tests` bzw. `tests/t
 
 ## Tasten
 
-- `ESC` Menü/zurück, `9` Raster, `m` Menü, `g` alle Kisten einsammeln, `f` Kisten des Helden
-- `y x c v b` Held 1-5, `.` / `,` nächster/voriger Held
-- `1-3` Tränke, `q w e r` Skills, `a` Autopilot
+- Global: `Tab` / `Shift+Tab` blättert durch Vollbild, Raster, Helden, Inventar, Handwerk, Shop, Karten, Einstellungen; `g` alle Kisten einsammeln; `ESC` zurück/beenden; `9` Raster
+- Vollbild-Held: `.` / `,` nächster/voriger Held, `1-3` Tränke, `q w e r` Skills, `a` Autopilot, `n` Auto-Weiter, `f` Kisten des Helden
+- Reiter Helden: `↑`/`↓` Held wählen, `a` Autopilot, `n` Auto-Weiter, `f` Kisten einsammeln, `x` entlassen (zweimal drücken)
+- Reiter Inventar: Pfeiltasten wählen, `Enter`/`e` anlegen, `s` verkaufen (Stapel: eins), `Shift+S` ganzer Stapel, `o` sortieren, `v` verbessern
+- Reiter Shop: `n m s e b l` kauft von jedem Material der Stufe (Normal, Magisch, Selten, Einzigartig, Boss, Legendär) reihum eines, solange Vorrat und Gold reichen
 - Maus: Klick = laufen (halten = weiterlaufen), Klick auf Monster = angreifen
 - Debug (`PANOPTYCUS_DEBUGKEYS=uk`): `0` Neustart, `u` Spielerlevel, `k` Gold/Material, `l` Level
 
@@ -40,6 +42,7 @@ Unter Windows liegen beide Dateien in `%APPDATA%\panoptycus`. Die jeweils andere
 Alle Balancing-Werte liegen in lesbaren Textdateien (`#` = Kommentar, `key = wert`). Fehlerhafte Pflichtdateien werden beim Start als Liste gemeldet.
 
 - `panoptycus.conf` – Fenster, Bildrate, VSync, Spielgeschwindigkeit (auch <1 = Zeitlupe), Fortschritt, Monster-/Helden-Wachstum, XP, Gold, Tempel/Ruinen, Kisten, Shop. Einstellungen, die im Spiel änderbar sind, haben `name_min`, `name_max` und `name_step` (Schrittweite); Werte außerhalb des Bereichs bleiben aus der Datei erhalten, bis sie in der Ansicht "Einstellungen" geändert werden.
+- `hero_unlock_levels` (in `panoptycus.conf`) – Mindest-Spielerlevel für den 2. bis 16. Helden. `debug = 1` (oder Parameter `--debug`) zeigt in den Einstellungen zusätzlich Sichtweite, Spielgeschwindigkeit und Autospeichern.
 - `data/strength.dat` – Rechenwerte für Waffen-/Rüstungsstärke.
 - `data/tiers.dat` – Stärke je Stufe (normal … legendär), welche Waffenlevel es je Stufe gibt, stufenabhängige Monstervariablen, Shop-Nachschub (`shop_stock_base/random`, Obergrenze `shop_stock_max`). Die Zahl der Stufen ist fest. Der Nachschub wird zum Vorrat addiert, bis das Maximum erreicht ist.
 - `data/monsters.dat` – Monstertypen.

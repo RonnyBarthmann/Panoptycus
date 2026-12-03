@@ -408,10 +408,14 @@ static int TranslateKey(SDL_Keycode sym, Uint16 mod)
     if (sym == SDLK_RETURN || sym == SDLK_KP_ENTER) return 10;
     if (sym == SDLK_ESCAPE) return 27;
     if (sym == SDLK_BACKSPACE) return 8;
+    if (sym == SDLK_TAB) return (mod & KMOD_SHIFT) ? 1001 : 9;
+    if (sym == SDLK_UP) return 1002;
+    if (sym == SDLK_DOWN) return 1003;
+    if (sym == SDLK_LEFT) return 1004;
+    if (sym == SDLK_RIGHT) return 1005;
 
     /* druckbare Zeichen kommen normalerweise über SDL_TEXTINPUT rein,
      * hier fangen wir nur die o.g. Sonderfälle ab. */
-    (void)mod;
     return 0;
 }
 
@@ -431,6 +435,7 @@ static int ButtonToIndex(Uint8 sdlButton)
 static int frameLimit = 0;
 static Uint64 lastFrameTicks = 0;
 
+double GetTimeSeconds(void) { return (double)SDL_GetPerformanceCounter() / (double)SDL_GetPerformanceFrequency(); }
 void SetVSync(int on)   { if (renderer) SDL_RenderSetVSync(renderer, on ? 1 : 0); }
 void SetFullscreen(int on) { if (window) SDL_SetWindowFullscreen(window, on ? SDL_WINDOW_FULLSCREEN_DESKTOP : 0); }
 void SetFrameLimit(int fps) { frameLimit = fps > 0 ? fps : 0; }

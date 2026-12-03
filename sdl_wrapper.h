@@ -147,6 +147,14 @@ int GetMouseIsPressed(int button);
  * Enter = 10, ESC = 27. Alle anderen Sondertasten werden ignoriert.
  * 0, falls keine solche Taste gedrückt wurde. */
 int GetKey(void);
+/* Sondertasten (Rückgabewerte von GetKey, außerhalb des ASCII-Bereichs) */
+#define KEY_TAB      9
+#define KEY_BACKTAB  1001   /* Shift+Tab */
+#define KEY_UP       1002
+#define KEY_DOWN     1003
+#define KEY_LEFT     1004
+#define KEY_RIGHT    1005
+double GetTimeSeconds(void);   /* monotone Zeit in Sekunden */
 
 /* ---- Fenstergröße ---- */
 

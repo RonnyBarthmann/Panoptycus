@@ -185,7 +185,7 @@ double GoldPerKill(int mapLevel);
 double XpNeeded(int level);                      /* Held, Level -> Level+1 */
 double XpForKill(int mapLevel);
 double PlayerXpNeeded(int level);
-int    HeroSlotsForPlayerLevel(int playerLevel); /* 4 .. 16 */
+int    HeroSlotsForPlayerLevel(int playerLevel); /* 1 .. 16, aus hero_unlock_levels */
 double HeroBaseHP(int cls, int level);
 double HeroBaseMana(int cls, int level);
 double HeroBaseAttack(int cls, int level);

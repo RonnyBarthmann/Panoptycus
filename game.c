@@ -136,10 +136,8 @@ static void HandleKey(int key, int *quit) {
         return;
     }
     if (key == '9') screen = SCR_GRID;
-    if (key == 'm') screen = (screen == SCR_MENU) ? SCR_GRID : SCR_MENU;
     if (key == 'g') CollectAllChests();
-    int hk = (key == 'y') ? 0 : (key == 'x') ? 1 : (key == 'c') ? 2 : (key == 'v') ? 3 : (key == 'b') ? 4 : -1;
-    if (hk >= 0 && heroes[hk].isHero) { activeHero = hk; screen = SCR_HERO; }
+    ScreenKeys(key);
     if (screen == SCR_HERO && A) {
         if (key == '.') activeHero = NextHeroAfter(activeHero, 1);
         if (key == ',') activeHero = NextHeroAfter(activeHero, -1);
@@ -150,6 +148,7 @@ static void HandleKey(int key, int *quit) {
         if (key == 'r') HeroUseSkill(activeHero, 3);
         if (key == 'a') { A->autopilotEnabled = !A->autopilotEnabled; A->manualTimer = 0; }
         if (key == 'f') { int n; CollectChests(activeHero, &n); Toast("Kisten von %s eingesammelt", A->name); }
+        if (key == 'n') A->autoNext = !A->autoNext;
     }
 #if DEBUG
     if (key == '0') for (int i = 0; i < MAX_HEROES; i++) if (instances[i].used) RestartInstance(i);
@@ -194,7 +193,7 @@ void GameMain(void) {
     selHero = activeHero;
     screen = SCR_GRID;
     int quit = 0;
-    double simAcc = 0;
+    double simAcc = 0, lastTime = GetTimeSeconds();
     time_t lastSave = time(NULL);
 
     /* Test-Hooks (Umgebungsvariablen) */
@@ -252,13 +251,18 @@ void GameMain(void) {
 
         /* ---- Simulation ---- */
         ApplyDisplaySettings(0);
+        /* Simulation läuft intern mit 60 Schritten pro Sekunde (mal Spielgeschwindigkeit),
+         * unabhängig von der Bildrate: je Frame 60 / Bildrate Schritte (gemessene Frame-Zeit) */
+        double now = GetTimeSeconds(), dt = now - lastTime; lastTime = now;
+        if (dt < 0.0005) dt = 0.0005;
+        if (dt > 0.25) dt = 0.25;                                 /* nach Pausen/Ruckeln nicht aufholen */
         double gs = cfg.gamespeed; if (gs < 0) gs = 0; if (gs > 1000) gs = 1000;
-        simAcc += gs;
+        simAcc += gs * 60.0 * dt;
         for (int st = 0; simAcc >= 1.0 && st < 1000; st++, simAcc -= 1.0) {
             SimStep();
             if (++player.shopTimer >= RestockFrames()) ShopRestock();
         }
-        if (simAcc > 2.0) simAcc = 2.0;
+        if (simAcc > 2.0 + gs * 15.0) simAcc = 2.0 + gs * 15.0;
         if (time(NULL) - lastSave >= (time_t)cfg.autosave_seconds) { SaveGame(); lastSave = time(NULL); }
         SyncLayouts();
         if (!heroes[activeHero].isHero) activeHero = FirstHero();

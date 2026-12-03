@@ -184,6 +184,9 @@ const char *PathSave(void) { return pathSave; }
 /* ================================================================== */
 
 Cfg cfg;
+int cfgHeroUnlock[HERO_UNLOCK_MAX] = { 1, 3, 5, 10, 13, 16, 20, 25, 30, 35, 40, 50, 60, 70, 80 };
+int cfgHeroUnlockN = HERO_UNLOCK_MAX;
+int gDebugFlag = 0;
 CfgDef cfgDefs[] = {
 #define X(n, d, mi, ma, r, g, desc) { #n, &cfg.n, d, mi, ma, r, g, desc, mi, ma, 1 },
     CFG_LIST(X)
@@ -235,6 +238,18 @@ int CfgLoad(const char *path) {
         /* alte Schlüsselnamen (frühere Version von game.conf) */
         if (!strcmp(d.e[i].key, "renderHeight")) snprintf(d.e[i].key, sizeof d.e[i].key, "render_height");
         if (!strcmp(d.e[i].key, "renderDistance")) snprintf(d.e[i].key, sizeof d.e[i].key, "render_distance");
+        if (!strcmp(d.e[i].key, "hero_slots_start") || !strcmp(d.e[i].key, "hero_slots_max")) continue;   /* abgelöst durch hero_unlock_levels */
+        if (!strcmp(d.e[i].key, "hero_unlock_levels")) {
+            int n = 0; const char *p = d.e[i].val;
+            while (*p && n < HERO_UNLOCK_MAX) {
+                char *end; long v = strtol(p, &end, 10);
+                if (end == p) break;
+                cfgHeroUnlock[n++] = (int)v;
+                p = end; while (*p == ',' || *p == ' ' || *p == '\t') p++;
+            }
+            cfgHeroUnlockN = n;
+            continue;
+        }
         CfgDef *def = FindCfg(d.e[i].key, &suf);
         if (!def) { fprintf(stderr, "%s:%d: unbekannte Einstellung '%s' ignoriert\n", path, d.e[i].line, d.e[i].key); continue; }
         char *end; double v = strtod(d.e[i].val, &end);
@@ -254,6 +269,9 @@ int CfgSave(const char *path) {
                "# sinnvollen Bereich: name_min / name_max / name_step (Schrittweite). Werte außerhalb des Bereichs werden\n"
                "# aus dieser Datei unverändert übernommen und erst korrigiert, wenn sie im Spiel geändert werden.\n"
                "# Weitere Dateien im Ordner data/: strength.dat, tiers.dat, monsters.dat, maps.dat\n");
+    fprintf(f, "\n# ---- Helden ----\n# Mindest-Spielerlevel für den zweiten, dritten, ... Helden (höchstens %d Werte; der erste Held ist von Anfang an da)\nhero_unlock_levels = ", HERO_UNLOCK_MAX);
+    for (int i = 0; i < cfgHeroUnlockN; i++) fprintf(f, "%s%d", i ? "," : "", cfgHeroUnlock[i]);
+    fprintf(f, "\n");
     const char *group = "";
     for (int i = 0; i < cfgCount; i++) {
         const CfgDef *d = &cfgDefs[i];

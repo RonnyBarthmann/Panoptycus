@@ -14,6 +14,7 @@ int main(int argc, char **argv)
     int editor = 0, local = 0;
     for (int i = 1; i < argc; i++) {
         if (!strcmp(argv[i], "--editor")) editor = 1;
+        else if (!strcmp(argv[i], "--debug")) gDebugFlag = 1;
         else if (!strcmp(argv[i], "--local") || !strcmp(argv[i], "--portable")) local = 1;
     }
     PathsInit(local);

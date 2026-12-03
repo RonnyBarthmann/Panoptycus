@@ -18,7 +18,8 @@ static int  pickClass = 0;               /* Klassenwahl-Dialog offen */
 static int  confirmDismiss = 0;
 static int  craftCat = 0, craftClass = 0, craftPotion = 0, craftSel = -1;
 static int  mapGroup = 0, mapSel = -1, mapHeroA = -1, mapHeroB = -1;
-static int  shopSellTier = 1;
+static int  sellTier[4] = { 1, 1, 0, 0 };        /* Filter Verkauf: Normal, Magisch, Selten, Einzigartig */
+static int  sellCat[4]  = { 0, 1, 0, 0 };        /* Filter Verkauf: Material, Ausrüstung, Beutel, Tränke */
 static char toast[120]; static int toastTimer = 0;
 
 static const char *NAV_NAMES[TAB_COUNT] = { "Helden", "Inventar", "Handwerk", "Shop", "Karten", "Einstellungen" };
@@ -267,6 +268,19 @@ static void ClassPickDialog(void) {
     if (UiButton(1380, 860, 160, 46, "Abbrechen")) pickClass = 0;
 }
 
+/* Entlassen in zwei Schritten (erst "Wirklich?", dann entlassen); 1 = Held wurde entlassen */
+static int DismissStep(void) {
+    Hero *H = &heroes[selHero];
+    int equipEmpty = 1;
+    for (int s = 0; s < EQ_COUNT; s++) if (!ItemIsEmpty(&H->equip[s])) equipEmpty = 0;
+    if (!H->isHero || HeroCount() <= 1 || !equipEmpty) { Toast("Entlassen nur mit leerer Ausrüstung (und nicht den letzten Helden)"); return 0; }
+    if (!confirmDismiss) { confirmDismiss = 1; Toast("Zum Entlassen erneut X drücken"); return 0; }
+    LeaveInstance(selHero); ClearHero(selHero);
+    for (int l = 0; l < LAYOUT_COUNT; l++) for (int c = 0; c < 4; c++) if (player.layouts[l][c] == selHero) player.layouts[l][c] = -1;
+    selHero = FirstHero(); confirmDismiss = 0;
+    return 1;
+}
+
 static void HeroesTab(void) {
     uiBlock = pickClass;                     /* offener Dialog: darunterliegende Elemente reagieren nicht */
     if (!heroes[selHero].isHero) selHero = FirstHero() < 0 ? 0 : FirstHero();
@@ -314,12 +328,7 @@ static void HeroesTab(void) {
     for (int s = 0; s < EQ_COUNT; s++) if (!ItemIsEmpty(&H->equip[s])) equipEmpty = 0;
     if (!equipEmpty) { confirmDismiss = 0; UiText(590, 208, 16, COL_MUTED, "Entlassen nur mit leerer Ausrüstung (alles ablegen)"); }
     if (UiButtonEx(1456, 166, 200, 46, confirmDismiss ? "Wirklich?" : "Entlassen", HeroCount() > 1 && equipEmpty, confirmDismiss ? 0xE8B0A8 : COL_PARCH_D)) {
-        if (!confirmDismiss) confirmDismiss = 1;
-        else {
-            LeaveInstance(selHero); ClearHero(selHero);
-            for (int l = 0; l < LAYOUT_COUNT; l++) for (int c = 0; c < 4; c++) if (player.layouts[l][c] == selHero) player.layouts[l][c] = -1;
-            selHero = FirstHero(); confirmDismiss = 0; return;
-        }
+        if (DismissStep()) return;
     }
     UiText(930, 104, 18, COL_MUTED, "Sammelt Kisten (Klick = an/aus)");
     for (int t = 0; t < TIER_COUNT; t++) {
@@ -603,6 +612,31 @@ static void CraftingTab(void) {
 /* ================================================================== */
 
 
+/* Massenverkauf: nur Stufen bis Einzigartig; Material, Ausrüstung, Beutel, Tränke je nach Filter;
+ * nie Boss/Legendär, Flügel, Ringe, Halsketten */
+static int SellFilterMatch(const Item *it) {
+    if (ItemIsEmpty(it) || it->tier > 3 || !sellTier[it->tier]) return 0;
+    switch (it->cat) {
+    case CAT_MATERIAL: return sellCat[0];
+    case CAT_WEAPON: case CAT_OFFHAND: case CAT_HELM: case CAT_CHEST: case CAT_GLOVES: case CAT_BOOTS: return sellCat[1];
+    case CAT_BAG: return sellCat[2];
+    case CAT_POTION: return sellCat[3];
+    default: return 0;
+    }
+}
+
+/* eines von jedem Material der Stufe kaufen, reihum, bis nichts mehr geht */
+static void ShopBuyAllTier(int tier) {
+    if (!ShopTierUnlocked(tier)) { Toast("%s: noch nicht verfügbar", TierName(tier)); return; }
+    int bought = 0, got;
+    do {
+        got = 0;
+        for (int k = 0; k < MAT_COUNT; k++) if (ShopBuyMaterial(tier, k)) got++;
+        bought += got;
+    } while (got > 0);
+    if (bought) Toast("%d Material (%s) gekauft", bought, TierName(tier)); else Toast("Nichts gekauft (Gold, Vorrat oder Inventar)");
+}
+
 static void ShopTab(void) {
     UiPanel(20, 96, 1000, 960);
     UiPanelTitle(20, 96, 1000, "Materialhändler (nur mit Gold)");
@@ -630,27 +664,25 @@ static void ShopTab(void) {
     }
     UiPanel(1040, 96, 860, 560);
     UiPanelTitle(1040, 96, 860, "Verkaufen");
-    UiText(1060, 150, 22, COL_INK, "Alle Ausrüstungsteile bis Tier verkaufen:");
-    for (int t = 0; t < TIER_COUNT - 2; t++)
-        if (UiButtonEx(1060 + t * 142, 190, 134, 44, TierName(t), 1, t == shopSellTier ? 0xFFE9CC : Mix(TierColor(t), 0xFFFFFF, 0.5))) shopSellTier = t;
+    static const char *CAT_LABELS[4] = { "Material", "Ausrüstung", "Beutel", "Tränke" };
+    UiText(1060, 148, 22, COL_INK, "Stufen:");
+    for (int t = 0; t < 4; t++) UiCheck(1060 + t * 200, 182, TierName(t), &sellTier[t]);
+    UiText(1060, 232, 22, COL_INK, "Gegenstände:");
+    for (int c = 0; c < 4; c++) UiCheck(1060 + c * 200, 266, CAT_LABELS[c], &sellCat[c]);
     double total = 0; int count = 0;
     for (int i = 0; i < MAX_INV; i++) {
         Item *it = &player.inv[i];
-        if (ItemIsEmpty(it) || it->cat == CAT_MATERIAL || it->cat == CAT_WINGS || it->tier > shopSellTier) continue;
+        if (!SellFilterMatch(it)) continue;
         total += ItemSellValue(it); count++;
     }
     char b[32]; FormatNumber(total, b, sizeof b);
-    UiTextf(1060, 260, 24, COL_INK, "%d Gegenstände  =>  %s Gold", count, b);
-    UiText(1060, 292, 18, COL_MUTED, "Material und Flügel werden nie mitverkauft.");
-    if (UiButtonEx(1060, 330, 400, 56, "Jetzt verkaufen", count > 0, 0xFFD34D)) {
-        for (int i = 0; i < MAX_INV; i++) {
-            Item *it = &player.inv[i];
-            if (ItemIsEmpty(it) || it->cat == CAT_MATERIAL || it->cat == CAT_WINGS || it->tier > shopSellTier) continue;
-            SellItem(i);
-        }
+    UiTextf(1060, 320, 24, COL_INK, "%d Gegenstände  =>  %s Gold", count, b);
+    UiText(1060, 352, 18, COL_MUTED, "Boss- und legendäre Gegenstände, Flügel, Ringe und Halsketten werden nie mitverkauft.");
+    if (UiButtonEx(1060, 380, 400, 56, "Jetzt verkaufen", count > 0, 0xFFD34D)) {
+        for (int i = 0; i < MAX_INV; i++) if (SellFilterMatch(&player.inv[i])) SellItem(i);
         Toast("%d Gegenstände verkauft", count);
     }
-    UiText(1060, 420, 22, COL_INK, "Verkauf einzelner Dinge: Inventar => Verkaufen");
+    UiText(1060, 460, 22, COL_INK, "Verkauf einzelner Dinge: Inventar => Verkaufen");
     UiTextf(1060, 480, 24, COL_INK, "Nächster Nachschub in %d:%02d", (RestockFrames() - player.shopTimer) / 3600, ((RestockFrames() - player.shopTimer) / 60) % 60);
     UiText(1060, 516, 18, COL_MUTED, "Der Vorrat füllt sich alle 10 Minuten von selbst auf.");
 }
@@ -754,6 +786,7 @@ static void SettingsTab(void) {
     for (int i = 0; i < cfgCount; i++) {
         CfgDef *d = &cfgDefs[i];
         if (!d->ranged) continue;
+        if (!DebugMode() && (!strcmp(d->name, "render_distance") || !strcmp(d->name, "gamespeed") || !strcmp(d->name, "autosave_seconds"))) continue;
         char label[96]; snprintf(label, sizeof label, "%s", d->desc);
         char *p = strstr(label, " ("); if (p) *p = 0;
         double v = *d->val;
@@ -793,5 +826,97 @@ static void MenuScreen(void) {
     case TAB_SHOP:   ShopTab(); break;
     case TAB_MAPS:   MapsTab(); break;
     case TAB_SETTINGS: SettingsTab(); break;
+    }
+}
+
+/* ================================================================== */
+/* Tastaturbedienung                                                  */
+/* ================================================================== */
+
+/* Reihenfolge für Tab / Shift+Tab: Vollbild, Raster, dann die Menü-Reiter */
+static void CycleScreens(int dir) {
+    int n = 2 + TAB_COUNT;
+    int cur = (screen == SCR_HERO) ? 0 : (screen == SCR_GRID) ? 1 : 2 + menuTab;
+    cur = ((cur + dir) % n + n) % n;
+    if (cur == 0) { if (!heroes[activeHero].isHero) activeHero = FirstHero(); screen = SCR_HERO; }
+    else if (cur == 1) screen = SCR_GRID;
+    else { screen = SCR_MENU; menuTab = cur - 2; }
+    pickClass = 0;
+}
+
+static void SellOne(int idx, int whole) {
+    Item *it = &player.inv[idx];
+    if (ItemIsEmpty(it)) return;
+    if (!whole && it->cat == CAT_MATERIAL && it->count > 1) {
+        Item one = *it; one.count = 1;
+        player.gold += ItemSellValue(&one); it->count--;
+    } else SellItem(idx);
+}
+
+static void KeysHeroesTab(int key) {
+    if (!heroes[selHero].isHero) return;
+    Hero *H = &heroes[selHero];
+    if (key == KEY_UP || key == KEY_DOWN) {
+        int dir = key == KEY_DOWN ? 1 : -1, k = selHero + dir;
+        while (k >= 0 && k < MAX_HEROES && !heroes[k].isHero) k += dir;
+        if (k >= 0 && k < MAX_HEROES) {
+            selHero = k; selSlot = -1; confirmDismiss = 0;
+            int row = 0; for (int h = 0; h < k; h++) if (heroes[h].isHero) row++;
+            double top = row * 66, view = 808;
+            if (top < scHeroes.off) scHeroes.off = top;
+            if (top + 66 + 8 > scHeroes.off + view) scHeroes.off = top + 74 - view;
+        }
+    }
+    if (key == 'a') { H->autopilotEnabled = !H->autopilotEnabled; H->manualTimer = 0; }
+    if (key == 'n') H->autoNext = !H->autoNext;
+    if (key == 'f') { int n; CollectChests(selHero, &n); Toast("Kisten von %s eingesammelt", H->name); }
+    if (key == 'x') DismissStep();
+}
+
+static void KeysInventoryTab(int key) {
+    if (key == KEY_UP || key == KEY_DOWN || key == KEY_LEFT || key == KEY_RIGHT) {
+        int d = key == KEY_UP ? -INV_COLS : key == KEY_DOWN ? INV_COLS : key == KEY_LEFT ? -1 : 1;
+        if (selInv < 0) selInv = (key == KEY_RIGHT) ? 1 : (key == KEY_DOWN) ? INV_COLS : 0;
+        else {
+            int n = selInv + d;
+            if (key == KEY_LEFT && selInv % INV_COLS == 0) n = selInv;
+            if (key == KEY_RIGHT && selInv % INV_COLS == INV_COLS - 1) n = selInv;
+            if (n >= 0 && n < MAX_INV) selInv = n;
+        }
+        return;
+    }
+    if (selInv < 0 || ItemIsEmpty(&player.inv[selInv])) { if (key == 'o') { InvSort(); selInv = -1; } return; }
+    Item *it = &player.inv[selInv];
+    if (key == 10 || key == 'e') {
+        if (!heroes[selHero].isHero) return;
+        const char *prob = HeroEquipProblem(selHero, it);
+        if (prob) Toast("%s", prob); else { HeroEquip(selHero, selInv, -1); Toast("Angelegt"); }
+    }
+    if (key == 's' || key == 'S') { SellOne(selInv, key == 'S'); }
+    if (key == 'o') { InvSort(); selInv = -1; }
+    if (key == 'v') {
+        Recipe r;
+        if (ItemUpgradeRecipe(it, &r) && RecipeAffordable(&r)) { UpgradeItemPtr(it); Toast("Item verbessert: +%d", it->level); }
+        else Toast("Verbessern nicht möglich (Material oder Gold fehlt)");
+    }
+}
+
+static void KeysShopTab(int key) {
+    int t = -1;
+    switch (key) { case 'n': t = 0; break; case 'm': t = 1; break; case 's': t = 2; break;
+                   case 'e': t = 3; break; case 'b': t = 4; break; case 'l': t = 5; break; }
+    if (t >= 0) ShopBuyAllTier(t);
+}
+
+/* wird aus HandleKey aufgerufen; key ist 0, wenn ein Eingabefeld die Taste verbraucht hat */
+static void ScreenKeys(int key) {
+    if (!key || pickClass) return;
+    if (key == KEY_TAB) { CycleScreens(1); return; }
+    if (key == KEY_BACKTAB) { CycleScreens(-1); return; }
+    if (screen != SCR_MENU) return;
+    switch (menuTab) {
+    case TAB_HEROES: KeysHeroesTab(key); break;
+    case TAB_INV:    KeysInventoryTab(key); break;
+    case TAB_SHOP:   KeysShopTab(key); break;
     }
 }

@@ -63,8 +63,7 @@ int         ConfParseNums(const char *s, double *out, int max);
  X(autosave_seconds,      30,   5,  600, 1, "Spielablauf", "Automatisches Speichern alle x Sekunden") \
  X(start_gold,           150,   0, 1e12, 0, "Spielablauf", "Gold bei einem neuen Spiel") \
  X(start_material,        20,   0, 9999, 0, "Spielablauf", "Baumaterial jeder Art (Stufe Normal) bei einem neuen Spiel") \
- X(hero_slots_start,       4,   1,   16, 0, "Spielablauf", "Heldenplätze bei Spieler-Level 1") \
- X(hero_slots_max,        16,   1,   16, 0, "Spielablauf", "Heldenplätze bei Spieler-Level 100 (höchstens 16)") \
+ X(debug,                  0,   0,    1, 0, "Spielablauf", "1 = Entwicklermodus: zeigt Sichtweite, Spielgeschwindigkeit und Autospeichern in den Einstellungen (auch per --debug)") \
  X(power_base,             5,   0, 1e12, 0, "Progression", "Grundwert der Stärke-Kurve bei Level 0 (PowerCurve = base * 10^(exp * Level / 100))") \
  X(power_exp,        5.69897,   0,   20, 0, "Progression", "Steilheit der Stärke-Kurve (5.7 = 5 bei Level 0, 2.5 Mio bei Level 100)") \
  X(monster_hp_factor,      6,   0, 1e12, 0, "Progression", "Monster-Leben = Faktor * Stärke-Kurve(Map-Level)") \
@@ -153,6 +152,12 @@ int  CfgLoad(const char *path);                      /* 0 = Datei fehlt (Standar
 void PathsInit(int local);
 const char *PathConf(void);
 const char *PathSave(void);
+/* Mindest-Spielerlevel für den 2., 3., ... Helden (hero_unlock_levels = a,b,c,...) */
+#define HERO_UNLOCK_MAX 15
+extern int cfgHeroUnlock[HERO_UNLOCK_MAX];
+extern int cfgHeroUnlockN;
+extern int gDebugFlag;                 /* --debug auf der Kommandozeile */
+#define DebugMode() (gDebugFlag || cfg.debug != 0)
 int  CfgSave(const char *path);                      /* schreibt game.conf mit Kommentaren */
 double CfgClampUser(const CfgDef *d, double v);      /* auf name_min..name_max begrenzen */
 

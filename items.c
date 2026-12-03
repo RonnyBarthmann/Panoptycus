@@ -549,11 +549,9 @@ double XpForKill(int l)         { return cfg.kill_xp_base * pow(10.0, cfg.kill_x
 double PlayerXpNeeded(int l)    { return cfg.player_xp_base * pow(10.0, cfg.player_xp_growth * l); }
 
 int HeroSlotsForPlayerLevel(int pl) {
-    int lo = (int)cfg.hero_slots_start, hi = (int)cfg.hero_slots_max;
-    if (hi > 16) hi = 16;
-    if (lo < 1) lo = 1;
-    if (hi < lo) hi = lo;
-    return Clampi(lo + (pl * (hi - lo)) / 100, lo, hi);
+    int n = 1;                                   /* der erste Held ist immer verfügbar */
+    for (int i = 0; i < cfgHeroUnlockN && n < 16; i++) if (pl >= cfgHeroUnlock[i]) n++;
+    return n;
 }
 double HeroBaseHP(int c, int l)     { return cfg.hero_hp_base * ClassCfg[c % CLASS_COUNT].hpMul * pow(10.0, cfg.hero_hp_growth * l / 100.0); }
 double HeroBaseMana(int c, int l)   { return cfg.hero_mana_base * ClassCfg[c % CLASS_COUNT].manaMul * pow(10.0, cfg.hero_mana_growth * l / 100.0); }
