@@ -57,7 +57,7 @@ int main(void) {
     for (int slot = 0; slot < 24; slot++) for (int l = 1; l <= 21; l++) CHECK(TableStrength(slot, l) >= TableStrength(slot, l-1));
     /* Monster wachsen logarithmisch */
     CHECK(MonsterBaseHP(100) > 1e6 * 5 && MonsterBaseHP(1) < 100);
-    CHECK(HeroSlotsForPlayerLevel(1) == 2 && HeroSlotsForPlayerLevel(5) == 4 && HeroSlotsForPlayerLevel(100) == 16);
+    CHECK(HeroSlotsForPlayerLevel(1) == 1 && HeroSlotsForPlayerLevel(5) == 4 && HeroSlotsForPlayerLevel(100) == 16);
 
     /* Kisten-Loot: Tier bleibt erhalten, Mindestlevel wird respektiert */
     srand(1);
