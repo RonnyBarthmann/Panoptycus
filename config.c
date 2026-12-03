@@ -184,7 +184,7 @@ const char *PathSave(void) { return pathSave; }
 /* ================================================================== */
 
 Cfg cfg;
-int cfgHeroUnlock[HERO_UNLOCK_MAX] = { 1, 3, 5, 10, 13, 16, 20, 25, 30, 35, 40, 50, 60, 70, 80 };
+int cfgHeroUnlock[HERO_UNLOCK_MAX] = { 2, 3, 5, 10, 13, 16, 20, 25, 30, 35, 40, 50, 60, 70, 80 };
 int cfgHeroUnlockN = HERO_UNLOCK_MAX;
 int gDebugFlag = 0;
 CfgDef cfgDefs[] = {
