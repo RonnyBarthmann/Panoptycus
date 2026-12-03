@@ -49,8 +49,7 @@ int         ConfParseNums(const char *s, double *out, int max);
 /* ---- game.conf ---- */
 
 /* X(name, default, min, max, ranged, gruppe, beschreibung)
- * ranged = 1: Einstellung für S
- * ranged = 1: Einstellung für Spieler mit sinnvollem Bereich (name_min / name_max). */pieler mit sinnvollem Bereich (name_min / name_max). */
+ * ranged = 1: Einstellung für Spieler mit sinnvollem Bereich (name_min / name_max). */
 #define CFG_LIST(X) \
  X(window_width,        1280, 320, 7680, 0, "Fenster und Anzeige", "Startbreite des Fensters in Pixeln") \
  X(window_height,        720, 200, 4320, 0, "Fenster und Anzeige", "Starthöhe des Fensters in Pixeln") \
