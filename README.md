@@ -1,4 +1,4 @@
-# ATTENTION - this fork from IdleManager is HEAVLY AI-Coded (vibe-coded based on a non-vibe-coded base)
+# ATTENTION - this fork from [IdleManager](https://github.com/RonnyBarthmann/IdleManager) is HEAVLY AI-Coded (vibe-coded based on a non-vibe-coded base)
 
 # Panoptycus – Idle-RPG-Manager (SDL2, C)
 
