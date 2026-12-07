@@ -428,7 +428,7 @@ static double UiGetVal(int t, const void *p) {
     switch (t) {
     case T_INT:  return *(const int *)p;
     case T_DBL:  return *(const double *)p;
-    case T_LONG: return (double)*(const long *)p;
+    case T_LONG: return (double)*(const long long *)p;
     case T_UC:   return *(const unsigned char *)p;
     case T_US:   return *(const unsigned short *)p;
     case T_UINT: return *(const unsigned int *)p;
@@ -439,7 +439,7 @@ static void UiSetVal(int t, void *p, double v) {
     switch (t) {
     case T_INT:  *(int *)p = (int)v; break;
     case T_DBL:  *(double *)p = v; break;
-    case T_LONG: *(long *)p = (long)v; break;
+    case T_LONG: *(long long *)p = (long long)v; break;
     case T_UC:   *(unsigned char *)p = (unsigned char)v; break;
     case T_US:   *(unsigned short *)p = (unsigned short)v; break;
     case T_UINT: *(unsigned int *)p = (unsigned int)v; break;

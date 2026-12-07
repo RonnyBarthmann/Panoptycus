@@ -7,10 +7,15 @@
  *   EV_HERO_META    alle übrigen Daten eines Helden
  *   EV_PLAYER_META  alle übrigen Daten des Spielers
  *
- * Bedienung der Slots:
+ * Bedienung der Slots, Standard (Maus):
  *   Linke Maustaste gedrückt halten und über Slots fahren: der Inhalt des
  *   Editor-Slots wird in jeden Slot übernommen, der ihn akzeptiert.
  *   Rechtsklick auf einen Slot: Inhalt 1:1 in den Editor-Slot kopieren.
+ *
+ * Bedienung der Slots mit "--touch" (ohne Rechtsklick, für Touchscreens):
+ *   Einen Slot antippen/anklicken markiert ihn nur. Unten im Editor-Slot-Panel:
+ *     "Überschreiben (set)"  Inhalt des Editor-Slots -> markierter Slot (wie Linksklick)
+ *     "Übernehmen (get)"     Inhalt des markierten Slots -> Editor-Slot (wie Rechtsklick)
  * Zahlenfelder: anklicken, tippen, Enter. Die Knöpfe - / + ändern um 1.
  * ================================================================== */
 
@@ -18,8 +23,13 @@ enum { EV_HEROES = 0, EV_PLAYER, EV_HERO_META, EV_PLAYER_META };
 
 static int  edView = EV_HEROES, edMetaHero = 0;
 static Item edItem;
-static int  edDrag = 0;
+/* markierter Slot: Art + Index (kein Zeiger, damit die Markierung beim Ansichtswechsel eindeutig bleibt) */
+enum { SEL_NONE = 0, SEL_EQUIP, SEL_INV };
+static int  edSelKind = SEL_NONE, edSelHero = 0, edSelIdx = 0;
 static int  edBackedUp = 0;
+static int  edTouch = 0;        /* --touch: markieren + set/get statt Links-/Rechtsklick auf Slots */
+static int  edDrag = 0;         /* Maus-Modus: Linke Taste wird über Slots gezogen */
+void GameSetEditorTouch(int on) { edTouch = on; }
 
 /* Zahlen-/Textfelder, Auswahl und Checkboxen sind in ui.c (gemeinsam mit dem Spiel) */
 #define EdCommit UiCommit
@@ -62,16 +72,41 @@ static void EdNormalize(Item *it) {
     else it->count = 1;
 }
 
-/* ein Slot: zeichnet, nimmt per Drag (Maustaste halten) den Editor-Inhalt an,
- * Rechtsklick kopiert den Inhalt in den Editor-Slot. label = Text für leere Slots */
-static void EdSlot(double x, double y, double size, Item *dst, int acceptsEdit, const char *label) {
-    int hov = UiHover(x, y, size, size);
-    UiItemSlot(x, y, size, dst, 0);
+/* markierter Slot (NULL, wenn keiner) und ob er den Editor-Slot-Inhalt annimmt */
+static Item *EdSelItem(void) {
+    if (edSelKind == SEL_EQUIP && heroes[edSelHero].isHero && edSelIdx >= 0 && edSelIdx < EQ_COUNT) return &heroes[edSelHero].equip[edSelIdx];
+    if (edSelKind == SEL_INV && edSelIdx >= 0 && edSelIdx < MAX_INV) return &player.inv[edSelIdx];
+    return NULL;
+}
+static int EdSelAccepts(void) {
+    if (edSelKind == SEL_EQUIP) return ItemIsEmpty(&edItem) || SlotCategoryOK(edSelIdx, &edItem, heroes[edSelHero].class);
+    return EdSelItem() != NULL;
+}
+static int EdIsSel(int kind, int hero, int idx) {
+    return edSelKind == kind && edSelIdx == idx && (kind != SEL_EQUIP || edSelHero == hero);
+}
+
+/* ein Slot: zeichnet und markiert sich beim Antippen (Linksklick) - mehr nicht.
+ * kind/hero/idx identifizieren den Slot; label = Text für leere Slots */
+static void EdSlot(double x, double y, double size, Item *dst, int kind, int hero, int idx, const char *label) {
+    if (!edTouch) {
+        /* Maus: Drag (linke Taste halten) setzt den Editor-Inhalt ein, Rechtsklick kopiert ihn in den Editor-Slot */
+        int acceptsEdit = (kind == SEL_EQUIP) ? (ItemIsEmpty(&edItem) || SlotCategoryOK(idx, &edItem, heroes[hero].class)) : 1;
+        int hov = UiHover(x, y, size, size);
+        UiItemSlot(x, y, size, dst, 0);
+        if (label && ItemIsEmpty(dst)) UiTextC(x + size / 2, y + size / 2 - 6, 11, COL_MUTED, label);
+        if (!hov) return;
+        if (uiClick) edDrag = 1;
+        if (edDrag && uiDown && acceptsEdit && memcmp(dst, &edItem, sizeof(Item)) != 0) *dst = edItem;
+        if (uiRClick) edItem = *dst;
+        return;
+    }
+    int res = UiItemSlot(x, y, size, dst, EdIsSel(kind, hero, idx));
     if (label && ItemIsEmpty(dst)) UiTextC(x + size / 2, y + size / 2 - 6, 11, COL_MUTED, label);
-    if (!hov) return;
-    if (uiClick) edDrag = 1;
-    if (edDrag && uiDown && acceptsEdit && memcmp(dst, &edItem, sizeof(Item)) != 0) *dst = edItem;
-    if (uiRClick) edItem = *dst;
+    if (res == 1) {
+        if (EdIsSel(kind, hero, idx)) edSelKind = SEL_NONE;          /* nochmal antippen = Markierung aufheben */
+        else { edSelKind = kind; edSelHero = hero; edSelIdx = idx; }
+    }
 }
 
 /* der Editor-Slot samt Eigenschaften (rechte Seite) */
@@ -88,7 +123,8 @@ static void EdItemEditor(double x0, double y0, int allowMaterial) {
         int n = ItemDescribe(&edItem, lines, 14);
         for (int i = 0; i < n && i < 5; i++) UiText(x0 + 170, y0 + 96 + i * 22, 18, i == 0 ? COL_MUTED : COL_INK, lines[i]);
     }
-    UiText(x0 + 24, y0 + 214, 18, COL_MUTED, "Linke Maustaste halten und über Slots fahren = einsetzen. Rechtsklick auf Slot = kopieren.");
+    UiText(x0 + 24, y0 + 214, 18, COL_MUTED, edTouch ? "Slot antippen = markieren. Unten: set / get."
+        : "Linke Maustaste halten und über Slots fahren = einsetzen. Rechtsklick auf Slot = kopieren.");
     double y = y0 + 256, lw = 150, w = 300;
     if (UiButtonEx(x0 + 24, y, 200, 40, "Leeren", 1, 0xE8B0A8)) memset(&edItem, 0, sizeof edItem);
     y += 56;
@@ -132,6 +168,22 @@ static void EdItemEditor(double x0, double y0, int allowMaterial) {
     EdNormalize(&edItem);
     /* Hinweis zu den Mindest-Leveln */
     if (!ItemIsEmpty(&edItem)) UiTextf(x0 + 24, y + 10, 20, COL_MUTED, "Benötigtes Helden-Level: %d", ItemRequiredLevel(&edItem));
+
+    /* ---- markierter Slot: set / get (ganz unten im Panel, nur mit --touch) ---- */
+    if (!edTouch) return;
+    double by = y0 + 960 - 168;
+    UiFill(x0 + 16, by - 14, 688, 2, COL_PARCH_D);
+    Item *sel = EdSelItem();
+    if (!sel) UiText(x0 + 24, by + 2, 22, COL_MUTED, "Kein Slot markiert - links einen Slot antippen.");
+    else {
+        char nm[64] = "(leer)";
+        if (!ItemIsEmpty(sel)) ItemName(sel, nm, sizeof nm);
+        if (edSelKind == SEL_EQUIP) UiTextf(x0 + 24, by + 2, 22, COL_INK, "Markiert: %s (%s) - %s", EQ_NAMES[edSelIdx], heroes[edSelHero].name, nm);
+        else UiTextf(x0 + 24, by + 2, 22, COL_INK, "Markiert: Inventar-Slot %d - %s", edSelIdx + 1, nm);
+        if (edSelKind == SEL_EQUIP && !EdSelAccepts()) UiText(x0 + 24, by + 32, 18, COL_BAD, "Der Editor-Slot passt nicht in diesen Ausrüstungsplatz.");
+    }
+    if (UiButtonEx(x0 + 24, by + 62, 330, 80, "Überschreiben (set)", sel != NULL && EdSelAccepts(), 0xBFE3A8)) { *sel = edItem; Toast("Slot überschrieben"); }
+    if (UiButtonEx(x0 + 366, by + 62, 330, 80, "Übernehmen (get)", sel != NULL, 0xA8D0F0)) { edItem = *sel; Toast("In den Editor-Slot übernommen"); }
 }
 
 /* ---- Speichern ---- */
@@ -234,7 +286,7 @@ static void EdHeroesView(void) {
             UiTextf(80, y + 4, 20, COL_INK, "%s", H->name);
             UiTextf(80, y + 30, 16, COL_MUTED, "%s - Lv %d", ClassName(H->class), H->level);
             for (int s = 0; s < EQ_COUNT; s++)
-                EdSlot(300 + s * 58, y + 2, 52, &H->equip[s], ItemIsEmpty(&edItem) || SlotCategoryOK(s, &edItem, H->class), EQ_NAMES[s]);
+                EdSlot(300 + s * 58, y + 2, 52, &H->equip[s], SEL_EQUIP, h, s, EQ_NAMES[s]);
         } else {
             UiFill(14, y + 2, 56, 52, 0xBDB3A3);
             UiTextC(42, y + 10, 30, COL_MUTED, "+");
@@ -256,7 +308,7 @@ static void EdPlayerView(void) {
     UiPanelTitle(10, 80, 1160, "Spieler-Inventar (168 Slots, jeder Slot nimmt alles an)");
     for (int i = 0; i < MAX_INV; i++) {
         double x = 30 + (i % 14) * 80, y = 136 + (i / 14) * 76;
-        EdSlot(x, y, 68, &player.inv[i], 1, NULL);
+        EdSlot(x, y, 68, &player.inv[i], SEL_INV, 0, i, NULL);
     }
     /* Symbol -> Spieler-Daten */
     double ix = 760, iy = 8;
@@ -426,6 +478,7 @@ static void EdPlayerMetaView(void) {
 
 static void EditorMain(int Canvas) {
     memset(&edItem, 0, sizeof edItem);
+    View view; ViewReset(&view);
     char msg[96] = "";
     if (!LoadSaveRaw()) {
         NewGame();
@@ -460,6 +513,7 @@ static void EditorMain(int Canvas) {
         return;
     }
     if (getenv("PANOPTYCUS_EDVIEW")) edView = atoi(getenv("PANOPTYCUS_EDVIEW"));
+    if (getenv("PANOPTYCUS_EDSEL")) sscanf(getenv("PANOPTYCUS_EDSEL"), "%d,%d,%d", &edSelKind, &edSelHero, &edSelIdx);   /* Test-Hook: markierter Slot */
 
     while (!ShouldQuit() && !edQuit) {
         int ww = WindowWidth(), wh = WindowHeight();
@@ -467,12 +521,18 @@ static void EditorMain(int Canvas) {
         double sy = (double)wh / ((double)ww * renderHeight / renderWidth);
         if (sy < sx) sy = 1; else sx = 1;
         int rw = (int)((double)ww / sx), rh = (int)((double)wh / sy);
-        int rx = (ww - rw) / 2, ry = (wh - rh) / 2;
+        /* Zwei-Finger-Geste: Zoom/Verschieben der Gesamtansicht (wie im Spiel) */
+        { double ratio, c0x, c0y, c1x, c1y;
+          if (GetPinchGesture(&ratio, &c0x, &c0y, &c1x, &c1y)) ViewApplyGesture(&view, ww, wh, rw, rh, ratio, c0x, c0y, c1x, c1y);
+          ViewClamp(&view, ww, wh, rw, rh); }
+        ViewRect vr = ViewGetRect(&view, ww, wh, rw, rh);
+        int rx = (int)floor(vr.x + 0.5), ry = (int)floor(vr.y + 0.5);
+        int zw = (int)floor(vr.w + 0.5), zh = (int)floor(vr.h + 0.5);
         int mx = GetMouseX(), my = GetMouseY();
-        uiMX = mx < 0 ? -1000 : (int)((double)(mx - rx) / rw * 1920);
-        uiMY = my < 0 ? -1000 : (int)((double)(my - ry) / rh * 1080);
+        uiMX = mx < 0 ? -1000 : (int)((double)(mx - rx) / zw * 1920);
+        uiMY = my < 0 ? -1000 : (int)((double)(my - ry) / zh * 1080);
         uiClick = GetMousePressed(MOUSEBUTTON_Left) != 0;
-        uiRClick = GetMousePressed(MOUSEBUTTON_Right) != 0;
+        uiRClick = edTouch ? 0 : GetMousePressed(MOUSEBUTTON_Right) != 0;   /* --touch kommt ohne Rechtsklick aus */
         uiDown = GetMouseIsPressed(MOUSEBUTTON_Left) != 0;
         uiWheel = GetMouseWheel();
         uiClickUsed = 0;
@@ -481,6 +541,7 @@ static void EditorMain(int Canvas) {
 
         int key = GetKey();
         UiFrameInput(&key);
+        SetTextInput(uiFocus != 0);                    /* Bildschirmtastatur nur bei aktivem Eingabefeld */
         if (key == 27 && edView == EV_HERO_META) edView = EV_HEROES;
         else if (key == 27 && edView == EV_PLAYER_META) edView = EV_PLAYER;
 
@@ -497,7 +558,7 @@ static void EditorMain(int Canvas) {
 
         DrawOutput(0);
         DrawImage(VoidBG, 0, 0, ww, wh);
-        DrawImage(Canvas, rx, ry, rw, rh);
+        DrawImage(Canvas, rx, ry, zw, zh);
         if (getenv("PANOPTYCUS_SHOT") && engineStep == atoi(getenv("PANOPTYCUS_SHOT"))) {
             SaveScreenshot(getenv("PANOPTYCUS_SHOT_FILE") ? getenv("PANOPTYCUS_SHOT_FILE") : "shot.bmp");
         }

@@ -106,7 +106,7 @@ typedef struct {
     double stuckX, stuckY; int stuckT, ignoreT;   /* Festhänge-Erkennung */
     int    autoNext;                 /* nach dem ersten Sieg automatisch zur nächsten Karte */
     int    partner;                  /* zweiter Held auf derselben Karte oder -1 */
-    long   kills;
+    long long kills;
     int    wpResync;                 /* nach manueller Steuerung: nächsten Wegpunkt neu wählen */
     unsigned chestMask;              /* Bit t gesetzt = Kisten der Stufe t werden gesammelt */
 } Hero;
@@ -147,7 +147,7 @@ typedef struct {
     unsigned char cleared[MAX_STAGES];
     int    layouts[LAYOUT_COUNT][4];
     int    activeLayout;
-    long   totalKills;
+    long long totalKills;
     int    shopTimer;                /* Frames bis zum nächsten Nachschub */
     int    shopStock[TIER_COUNT][MAT_COUNT];
 } Player;

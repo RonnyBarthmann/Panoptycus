@@ -1,7 +1,7 @@
 #include "sdl_wrapper.h"
 
-#include <SDL2/SDL.h>
-#include <SDL2/SDL_image.h>
+#include <SDL.h>
+#include <SDL_image.h>
 #include <math.h>
 #include <stdlib.h>
 #include <string.h>
@@ -40,10 +40,28 @@ static int buttonReleasedFlag[3] = { 0, 0, 0 };
 
 static int firstKey    = 0;
 static int wheelDelta  = 0;   /* Mausrad seit dem letzten FlipBuffers() */
+static int textInputOn = 0;
+
+/* ---- Touch: ein Finger = linke Maustaste, zwei Finger = Zoom/Verschieben-Geste ---- */
+enum { TOUCH_NONE, TOUCH_SINGLE, TOUCH_GESTURE, TOUCH_CONSUMED };
+#define TOUCH_PRESS_DELAY 0.07   /* s: so lange wartet ein Fingerdruck, ob ein zweiter Finger dazukommt */
+static int         touchMode = TOUCH_NONE;
+static int         usingTouch = 0;      /* 1: Zeigerposition kommt vom Finger statt von der Maus */
+static SDL_FingerID fid[2];
+static double      fx[2], fy[2];        /* Fingerpositionen in Fensterpixeln */
+static double      ptrX = -1, ptrY = -1;
+static int         ptrLinger = 0;       /* Position noch einen Frame nach dem Loslassen gültig (für den Klick) */
+static int         pressPending = 0;    /* Druck erkannt, aber noch nicht an das Spiel gemeldet */
+static double      pressTime = 0;
+static int         gestureActive = 0;
+static double      g0x, g0y, g0d;       /* Geste zu Beginn des Frames */
+static double      g1x, g1y, g1d;       /* Geste aktuell */
 
 /* ---------------------------------------------------------------- */
 /* Hilfsfunktionen                                                   */
 /* ---------------------------------------------------------------- */
+
+static int SDLCALL AppEventWatch(void *userdata, SDL_Event *e);
 
 static int StoreImage(SDL_Texture *tex, SDL_Surface *surface)
 {
@@ -104,10 +122,21 @@ int SDL_Wrapper_Init(int width, int height, const char *title)
          * manche Formate fehlschlagen. */
     }
 
+    /* Finger werden hier selbst ausgewertet (Klick + Zwei-Finger-Geste);
+     * SDL soll daraus keine zusätzlichen Mausereignisse machen. */
+    SDL_SetHint(SDL_HINT_TOUCH_MOUSE_EVENTS, "0");
+    SDL_SetHint(SDL_HINT_MOUSE_TOUCH_EVENTS, "0");
+    SDL_SetHint(SDL_HINT_ORIENTATIONS, "LandscapeLeft LandscapeRight");
+    SDL_SetHint(SDL_HINT_ANDROID_TRAP_BACK_BUTTON, "1");
+
+#ifdef __ANDROID__
+    Uint32 winFlags = SDL_WINDOW_SHOWN | SDL_WINDOW_FULLSCREEN | SDL_WINDOW_RESIZABLE;
+#else
+    Uint32 winFlags = SDL_WINDOW_SHOWN | SDL_WINDOW_RESIZABLE;
+#endif
     window = SDL_CreateWindow(title,
                                SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED,
-                               width, height,
-                               SDL_WINDOW_SHOWN | SDL_WINDOW_RESIZABLE);
+                               width, height, winFlags);
     if (!window) {
         SDL_Quit();
         return 1;
@@ -127,8 +156,17 @@ int SDL_Wrapper_Init(int width, int height, const char *title)
     }
 
     SDL_SetRenderDrawBlendMode(renderer, SDL_BLENDMODE_BLEND);
+    SDL_AddEventWatch(AppEventWatch, NULL);
 
+    /* Bildschirmtastatur/Texteingabe nur bei Bedarf (SetTextInput) - sonst würde
+     * unter Android dauerhaft die Tastatur eingeblendet. */
+#ifndef __ANDROID__
     SDL_StartTextInput();
+    textInputOn = 1;
+#else
+    SDL_StopTextInput();
+    textInputOn = 0;
+#endif
 
     quitFlag = 0;
     for (int i = 0; i < 3; i++) {
@@ -184,6 +222,61 @@ int LoadImage(const char *file)
     }
 
     return StoreImage(tex, surface);
+}
+
+/* Nur für sehr große Bilder (Karten): wird nur als Textur gehalten, keine CPU-Kopie
+ * (spart bei 8192x8192 px 256 MB RAM). Unterstützt die Grafikkarte/der Treiber keine
+ * so große Textur (GL_MAX_TEXTURE_SIZE), wird das Bild schrittweise halbiert; beim
+ * Zeichnen wird es ohnehin auf die gewünschte Größe gestreckt. */
+int LoadImageGpu(const char *file)
+{
+    SDL_Surface *loaded = IMG_Load(file);
+    if (!loaded) return 0;
+
+    SDL_Surface *cur = loaded;
+    SDL_Texture *tex = SDL_CreateTextureFromSurface(renderer, cur);
+    for (int tries = 0; !tex && tries < 3; tries++) {
+        SDL_Surface *half = SDL_CreateRGBSurfaceWithFormat(0, cur->w / 2, cur->h / 2, 32, SDL_PIXELFORMAT_RGBA32);
+        if (!half) break;
+        SDL_SetSurfaceBlendMode(cur, SDL_BLENDMODE_NONE);
+        SDL_BlitScaled(cur, NULL, half, NULL);
+        if (cur != loaded) SDL_FreeSurface(cur);
+        cur = half;
+        tex = SDL_CreateTextureFromSurface(renderer, cur);
+    }
+    if (cur != loaded) SDL_FreeSurface(cur);
+    SDL_FreeSurface(loaded);
+    if (!tex) return 0;
+    return StoreImage(tex, NULL);
+}
+
+/* Liest nur den Grün-Kanal eines Bildes (Kollisionskarte) ohne Textur und ohne
+ * dauerhafte CPU-Kopie. Ergebnis mit free() freigeben. NULL bei Fehler. */
+unsigned char *LoadImageGreen(const char *file, int *outWidth, int *outHeight)
+{
+    SDL_Surface *loaded = IMG_Load(file);
+    if (!loaded) return NULL;
+    SDL_Surface *surf = loaded;
+    if (loaded->format->format != SDL_PIXELFORMAT_RGBA32) {
+        surf = SDL_ConvertSurfaceFormat(loaded, SDL_PIXELFORMAT_RGBA32, 0);
+        SDL_FreeSurface(loaded);
+        if (!surf) return NULL;
+    }
+    int w = surf->w, h = surf->h;
+    unsigned char *result = malloc((size_t)w * (size_t)h);
+    if (result) {
+        SDL_LockSurface(surf);
+        const Uint8 *pixels = (const Uint8 *)surf->pixels;
+        for (int y = 0; y < h; y++) {
+            const Uint8 *row = pixels + (size_t)y * surf->pitch;
+            for (int x = 0; x < w; x++) result[(size_t)y * w + x] = row[x * 4 + 1];
+        }
+        SDL_UnlockSurface(surf);
+        if (outWidth)  *outWidth  = w;
+        if (outHeight) *outHeight = h;
+    }
+    SDL_FreeSurface(surf);
+    return result;
 }
 
 int CreateImage(int width, int height)
@@ -406,7 +499,7 @@ unsigned char *GetImageGreenChannel(int imageID, int *outWidth, int *outHeight)
 static int TranslateKey(SDL_Keycode sym, Uint16 mod)
 {
     if (sym == SDLK_RETURN || sym == SDLK_KP_ENTER) return 10;
-    if (sym == SDLK_ESCAPE) return 27;
+    if (sym == SDLK_ESCAPE || sym == SDLK_AC_BACK) return 27;   /* Android-Zurück-Taste = Esc */
     if (sym == SDLK_BACKSPACE) return 8;
     if (sym == SDLK_TAB) return (mod & KMOD_SHIFT) ? 1001 : 9;
     if (sym == SDLK_UP) return 1002;
@@ -437,10 +530,135 @@ static Uint64 lastFrameTicks = 0;
 
 double GetTimeSeconds(void) { return (double)SDL_GetPerformanceCounter() / (double)SDL_GetPerformanceFrequency(); }
 void SetVSync(int on)   { if (renderer) SDL_RenderSetVSync(renderer, on ? 1 : 0); }
-void SetFullscreen(int on) { if (window) SDL_SetWindowFullscreen(window, on ? SDL_WINDOW_FULLSCREEN_DESKTOP : 0); }
+void SetFullscreen(int on) {
+#ifdef __ANDROID__
+    (void)on;   /* unter Android immer Vollbild */
+#else
+    if (window) SDL_SetWindowFullscreen(window, on ? SDL_WINDOW_FULLSCREEN_DESKTOP : 0);
+#endif
+}
 void SetFrameLimit(int fps) { frameLimit = fps > 0 ? fps : 0; }
 void SetClipRect(int x, int y, int w, int h) { SDL_Rect r = { x, y, w < 0 ? 0 : w, h < 0 ? 0 : h }; if (renderer) SDL_RenderSetClipRect(renderer, &r); }
 void ClearClipRect(void) { if (renderer) SDL_RenderSetClipRect(renderer, NULL); }
+
+/* ---------------------------------------------------------------- */
+/* Touch-Auswertung                                                  */
+/* ---------------------------------------------------------------- */
+
+static int fused[2] = { 0, 0 };
+
+static int FingerSlot(SDL_FingerID id)
+{
+    for (int i = 0; i < 2; i++) if (fused[i] && fid[i] == id) return i;
+    return -1;
+}
+
+static void GestureRefresh(void)
+{
+    g1x = (fx[0] + fx[1]) / 2.0;
+    g1y = (fy[0] + fy[1]) / 2.0;
+    g1d = hypot(fx[1] - fx[0], fy[1] - fy[0]);
+}
+
+/* meldet einen wartenden Fingerdruck als Druck der linken Maustaste */
+static void FirePress(void)
+{
+    if (!pressPending) return;
+    pressPending = 0;
+    if (!buttonIsDown[0]) buttonPressedFlag[0] = 1;
+    buttonIsDown[0] = 1;
+}
+
+static void HandleFinger(const SDL_Event *e)
+{
+    int w, h;
+    GetCurrentWindowSize(&w, &h);
+    /* Nur Touchscreens (direkt): Trackpads liefern ebenfalls Finger-Ereignisse (z.B. macOS),
+     * dort bedient der Mauszeiger - die dürfen keine Klicks/Gesten auslösen. */
+    SDL_TouchDeviceType tt = SDL_GetTouchDeviceType(e->tfinger.touchId);
+    if (tt == SDL_TOUCH_DEVICE_INDIRECT_ABSOLUTE || tt == SDL_TOUCH_DEVICE_INDIRECT_RELATIVE) return;
+    double x = e->tfinger.x * w, y = e->tfinger.y * h;
+    int slot = FingerSlot(e->tfinger.fingerId);
+
+    if (e->type == SDL_FINGERDOWN) {
+        usingTouch = 1;
+        if (slot >= 0) return;
+        if (touchMode == TOUCH_NONE) {
+            fused[0] = 1; fid[0] = e->tfinger.fingerId; fx[0] = x; fy[0] = y;
+            ptrX = x; ptrY = y; ptrLinger = 0;
+            touchMode = TOUCH_SINGLE;
+            pressPending = 1; pressTime = GetTimeSeconds();
+        } else if (touchMode == TOUCH_SINGLE) {
+            fused[1] = 1; fid[1] = e->tfinger.fingerId; fx[1] = x; fy[1] = y;
+            /* zweiter Finger: der erste war der Beginn einer Geste, kein Klick */
+            if (pressPending) pressPending = 0;
+            else if (buttonIsDown[0]) buttonIsDown[0] = 0;
+            touchMode = TOUCH_GESTURE;
+            gestureActive = 1;
+            GestureRefresh();
+            g0x = g1x; g0y = g1y; g0d = g1d;
+        }
+        /* weitere Finger werden ignoriert */
+    } else if (e->type == SDL_FINGERMOTION) {
+        if (slot < 0) return;
+        fx[slot] = x; fy[slot] = y;
+        if (touchMode == TOUCH_SINGLE && slot == 0) { ptrX = x; ptrY = y; }
+        else if (touchMode == TOUCH_GESTURE) GestureRefresh();
+    } else if (e->type == SDL_FINGERUP) {
+        if (slot < 0) return;
+        fused[slot] = 0;
+        if (touchMode == TOUCH_SINGLE) {
+            ptrX = x; ptrY = y;
+            FirePress();                       /* kurzes Antippen = Klick (Druck + Loslassen) */
+            if (buttonIsDown[0]) { buttonReleasedFlag[0] = 1; buttonIsDown[0] = 0; }
+            ptrLinger = 1;
+            touchMode = TOUCH_NONE;
+        } else if (touchMode == TOUCH_GESTURE) {
+            gestureActive = 0;
+            touchMode = (fused[0] || fused[1]) ? TOUCH_CONSUMED : TOUCH_NONE;
+        } else if (touchMode == TOUCH_CONSUMED) {
+            if (!fused[0] && !fused[1]) touchMode = TOUCH_NONE;
+        }
+    }
+}
+
+/* Wird beim Wechsel der App in den Hintergrund aufgerufen (Android) - synchron, noch
+ * bevor das Betriebssystem die App anhält. */
+static void (*pauseCallback)(void) = NULL;
+void SetPauseCallback(void (*cb)(void)) { pauseCallback = cb; }
+
+static int SDLCALL AppEventWatch(void *userdata, SDL_Event *e)
+{
+    (void)userdata;
+    if ((e->type == SDL_APP_WILLENTERBACKGROUND || e->type == SDL_APP_TERMINATING) && pauseCallback)
+        pauseCallback();
+    return 1;
+}
+
+int GetPinchGesture(double *ratio, double *c0x, double *c0y, double *c1x, double *c1y)
+{
+    if (!gestureActive) return 0;
+    double r = (g0d > 4.0) ? g1d / g0d : 1.0;
+    if (fabs(r - 1.0) < 1e-9 && g0x == g1x && g0y == g1y) return 0;
+    if (ratio) *ratio = r;
+    if (c0x) *c0x = g0x;
+    if (c0y) *c0y = g0y;
+    if (c1x) *c1x = g1x;
+    if (c1y) *c1y = g1y;
+    return 1;
+}
+
+void SetTextInput(int on)
+{
+#ifndef __ANDROID__
+    (void)on;   /* Desktop: Texteingabe bleibt dauerhaft aktiv (wie bisher) */
+    return;
+#endif
+    on = on != 0;
+    if (on == textInputOn) return;
+    textInputOn = on;
+    if (on) SDL_StartTextInput(); else SDL_StopTextInput();
+}
 
 void FlipBuffers(void)
 {
@@ -468,6 +686,8 @@ void FlipBuffers(void)
     }
     firstKey  = 0;
     wheelDelta = 0;
+    ptrLinger = 0;
+    if (gestureActive) { g0x = g1x; g0y = g1y; g0d = g1d; }   /* Delta gilt je Frame */
 
     SDL_Event event;
     while (SDL_PollEvent(&event)) {
@@ -476,8 +696,19 @@ void FlipBuffers(void)
                 quitFlag = 1;
                 break;
 
+            case SDL_FINGERDOWN:
+            case SDL_FINGERMOTION:
+            case SDL_FINGERUP:
+                HandleFinger(&event);
+                break;
+
+            case SDL_MOUSEMOTION:
+                if (event.motion.which != SDL_TOUCH_MOUSEID) usingTouch = 0;
+                break;
+
             case SDL_MOUSEBUTTONDOWN: {
                 int idx = ButtonToIndex(event.button.button);
+                if (event.button.which != SDL_TOUCH_MOUSEID) usingTouch = 0;
                 if (idx >= 0) {
                     if (!buttonIsDown[idx]) buttonPressedFlag[idx] = 1;
                     buttonIsDown[idx] = 1;
@@ -520,6 +751,11 @@ void FlipBuffers(void)
                 break;
         }
     }
+
+    /* Fingerdruck, bei dem kein zweiter Finger dazukam, gilt jetzt als gedrückt
+     * (gehaltener Finger = gehaltene Maustaste, z.B. zum Laufen). */
+    if (pressPending && touchMode == TOUCH_SINGLE && GetTimeSeconds() - pressTime >= TOUCH_PRESS_DELAY)
+        FirePress();
 }
 
 /* ---------------------------------------------------------------- */
@@ -528,6 +764,7 @@ void FlipBuffers(void)
 
 int GetMouseX(void)
 {
+    if (usingTouch) return (touchMode == TOUCH_SINGLE || ptrLinger) ? (int)ptrX : -1;
     if (SDL_GetMouseFocus() != window) return -1;
 
     int x, y, w, h;
@@ -539,6 +776,7 @@ int GetMouseX(void)
 
 int GetMouseY(void)
 {
+    if (usingTouch) return (touchMode == TOUCH_SINGLE || ptrLinger) ? (int)ptrY : -1;
     if (SDL_GetMouseFocus() != window) return -1;
 
     int x, y, w, h;

@@ -16,6 +16,15 @@ void SDL_Wrapper_Quit(void);
  * Rückgabe: Bild-ID (>0) bei Erfolg, 0 bei Fehler. */
 int LoadImage(const char *file);
 
+/* Wie LoadImage(), hält das Bild aber nur als Textur (keine CPU-Kopie, GetImagePixels()
+ * liefert dafür NULL). Für sehr große Bilder (Karten) - spart viel RAM. Ist die Textur
+ * für die Grafikkarte zu groß, wird sie automatisch verkleinert. */
+int LoadImageGpu(const char *file);
+
+/* Liest nur den Grün-Kanal eines Bildes (z.B. Kollisionskarte), ohne Textur und ohne
+ * dauerhafte CPU-Kopie. Ergebnis mit free() freigeben, NULL bei Fehler. */
+unsigned char *LoadImageGreen(const char *file, int *outWidth, int *outHeight);
+
 /* Erstellt ein leeres, transparentes Bild in der angegebenen Größe.
  * Rückgabe: Bild-ID (>0) bei Erfolg, 0 bei Fehler. */
 int CreateImage(int width, int height);
@@ -155,6 +164,23 @@ int GetKey(void);
 #define KEY_LEFT     1004
 #define KEY_RIGHT    1005
 double GetTimeSeconds(void);   /* monotone Zeit in Sekunden */
+
+/* ---- Touch ----
+ * Ein Finger verhält sich wie die linke Maustaste (kurzes Antippen = Klick, Halten = gedrückt).
+ * Zwei Finger bilden eine Geste und lösen keine Klicks aus. GetMouseX/Y liefern dann -1.
+ *
+ * Liefert ungleich 0, wenn sich die Zwei-Finger-Geste seit dem letzten Frame verändert hat:
+ *   ratio       neuer / alter Fingerabstand (>1 = auseinander = hineinzoomen)
+ *   c0x,c0y     Mittelpunkt der beiden Finger im letzten Frame (Fensterpixel)
+ *   c1x,c1y     Mittelpunkt jetzt */
+int GetPinchGesture(double *ratio, double *c0x, double *c0y, double *c1x, double *c1y);
+
+/* Schaltet die Texteingabe (unter Android: die Bildschirmtastatur) ein/aus. */
+void SetTextInput(int on);
+
+/* Funktion, die aufgerufen wird, sobald die App in den Hintergrund wechselt (Android),
+ * z.B. zum Speichern. */
+void SetPauseCallback(void (*cb)(void));
 
 /* ---- Fenstergröße ---- */
 

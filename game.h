@@ -12,5 +12,6 @@ void GameWindowSize(int *w, int *h);
 
 /* 1 = Savegame-Editor statt Spiel starten (Kommandozeile: --editor) */
 void GameSetEditor(int on);
+void GameSetEditorTouch(int on);   /* Editor: markieren + set/get statt Links-/Rechtsklick */
 
 #endif /* GAME_H */

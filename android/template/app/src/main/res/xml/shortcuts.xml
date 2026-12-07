@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- App Shortcuts: App-Symbol lange drücken -> "Savegame-Editor".
+     Der Eintrag lässt sich aus dem Menü auch als eigenes Symbol auf den Startbildschirm ziehen. -->
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:shortcutId="editor"
+        android:enabled="true"
+        android:icon="@mipmap/ic_launcher"
+        android:shortcutShortLabel="@string/shortcut_editor_short"
+        android:shortcutLongLabel="@string/shortcut_editor_long">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="de.ronnybarthmann.panoptycus"
+            android:targetClass="de.ronnybarthmann.panoptycus.EditorActivity" />
+    </shortcut>
+</shortcuts>

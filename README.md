@@ -4,7 +4,7 @@
 
 Idle-Spiel im Stil von "Panoptyca": mehrere Helden laufen autonom (Autopilot) durch Karten, besiegen Monster, sammeln Kisten und werden durch Ausrüstung, Handwerk und Tränke stärker.
 
-Bauen: `make` (benötigt SDL2, SDL2_image). Tests: `make -C tests` bzw. `tests/test_items.c`.
+Bauen: `make` (benötigt SDL2, SDL2_image). Android-APK: `make android` (einmalig `make android-init`, siehe `android/README.md`). Tests: `make -C tests` bzw. `tests/test_items.c`.
 
 ## Inhalt
 
@@ -52,7 +52,7 @@ Bedienung: Zahlenfelder per Klick + Tippen; `+`/`-` und Mausrad ändern den Wert
 
 ## Savegame-Editor
 
-Start mit `./panoptycus --editor`. Der Editor bearbeitet den Spielstand (vor dem ersten Speichern entsteht `panoptycus.dat.bak` daneben; mit `--local` zusammen: `--editor --local`). Das Spiel sollte dabei nicht laufen, es überschreibt den Spielstand regelmäßig.
+Start mit `./panoptycus --editor` (zusätzlich `--touch`: Slots werden nur markiert und per Buttons „Überschreiben (set)“ / „Übernehmen (get)“ bearbeitet statt per Links-/Rechtsklick). Der Editor bearbeitet den Spielstand (vor dem ersten Speichern entsteht `panoptycus.dat.bak` daneben; mit `--local` zusammen: `--editor --local`). Das Spiel sollte dabei nicht laufen, es überschreibt den Spielstand regelmäßig.
 
 - **Helden:** alle 16 Heldenplätze mit ihrer Ausrüstung. Klick auf das Klassensymbol öffnet die Held-Daten (Level, EP, Name, Karte, Kisten, Skills, ...).
 - **Spieler:** das Inventar mit 168 Slots. Das Symbol "Spieler-Daten" öffnet Gold, Level, EP, Anordnungen, geschaffte Karten, Shop-Vorrat und Timer.

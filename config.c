@@ -29,10 +29,31 @@ static char *Trim(char *s) {
     return s;
 }
 
+#ifdef __ANDROID__
+#include <SDL.h>
+/* Dateien im APK (assets/) sind keine normalen Dateien: per SDL_RWops komplett lesen und als FILE* bereitstellen */
+static FILE *OpenApkAsset(const char *path) {
+    SDL_RWops *rw = SDL_RWFromFile(path, "rb");
+    if (!rw) return NULL;
+    Sint64 n = SDL_RWsize(rw);
+    if (n < 0) { SDL_RWclose(rw); return NULL; }
+    char *buf = (char *)malloc((size_t)n + 1);
+    if (!buf) { SDL_RWclose(rw); return NULL; }
+    size_t got = SDL_RWread(rw, buf, 1, (size_t)n);
+    SDL_RWclose(rw);
+    FILE *f = fmemopen(buf, got, "r");         /* buf bleibt bewusst bestehen (kleine Dateien, einmal beim Start) */
+    if (!f) free(buf);
+    return f;
+}
+#endif
+
 int ConfLoad(ConfDoc *d, const char *path) {
     memset(d, 0, sizeof *d);
     snprintf(d->path, sizeof d->path, "%s", path);
     FILE *f = fopen(path, "r");
+#ifdef __ANDROID__
+    if (!f) f = OpenApkAsset(path);
+#endif
     if (!f) return 0;
     char line[4096];
     int ln = 0, sec = 0;
@@ -158,6 +179,17 @@ static void MakeDirs(const char *file) {              /* legt alle Ordner des Da
 }
 
 void PathsInit(int local) {
+#ifdef __ANDROID__
+    /* App-eigener Speicher (ohne Berechtigungen): Einstellungen und Spielstand */
+    {
+        const char *base = SDL_AndroidGetInternalStoragePath();
+        if (base && *base) {
+            snprintf(pathConf, sizeof pathConf, "%s/panoptycus.conf", base);
+            snprintf(pathSave, sizeof pathSave, "%s/panoptycus.dat", base);
+        }
+        return;
+    }
+#endif
     if (!local) {
 #ifdef _WIN32
         const char *base = getenv("APPDATA");

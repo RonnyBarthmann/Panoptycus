@@ -43,10 +43,11 @@ static void InitMapTiles(void) {
     SetMapTile(1, "assets/map/dev/bigmap2.png", "assets/map/dev/bigmap2Top.png", "assets/map/dev/bigmap2Alpha.png", 10000, 10000, 8192, 8192);
 }
 
+/* Die Kollisionskarte wird nur als Grün-Kanal gelesen (kein Bild/keine Textur im Speicher). */
 static void InitMapCollision(int tile) {
     if (MapTiles[tile].loaded == 0) return;
     int w = 0, h = 0;
-    unsigned char *green = GetImageGreenChannel(MapTiles[tile].collision, &w, &h);
+    unsigned char *green = LoadImageGreen(MapTiles[tile].collisionFilename, &w, &h);
     if (green == NULL) return;
     MapTiles[tile].width = w;
     MapTiles[tile].height = h;
@@ -60,10 +61,12 @@ static void InitMapCollision(int tile) {
 
 static void LoadMapTile(int tile) {
     MapTiles[tile].loaded = 1;
-    MapTiles[tile].map = LoadImage(MapTiles[tile].mapFilename);
-    MapTiles[tile].overlay = LoadImage(MapTiles[tile].overlayFilename);
-    MapTiles[tile].collision = LoadImage(MapTiles[tile].collisionFilename);
-    if (MapTiles[tile].collision != 0) InitMapCollision(tile);
+    /* erst die Kollision (kurzzeitig großer Speicherbedarf), dann die Kartengrafik nur als Textur */
+    InitMapCollision(tile);
+    MapTiles[tile].map = LoadImageGpu(MapTiles[tile].mapFilename);
+#ifndef PANOPTYCUS_NO_OVERLAY
+    MapTiles[tile].overlay = LoadImage(MapTiles[tile].overlayFilename);   /* derzeit ohne Inhalt: wird unter Android nicht geladen */
+#endif
 }
 
 static int MapTileNeeded(int i, double xPos, double yPos, int dist) {
@@ -89,7 +92,13 @@ static void DrawMapLayer(double xPos, double yPos, int overlay) {
     }
 }
 static void DrawMap(double xPos, double yPos)     { DrawMapLayer(xPos, yPos, 0); }
-static void DrawOverlay(double xPos, double yPos) { DrawMapLayer(xPos, yPos, 1); }
+static void DrawOverlay(double xPos, double yPos) {
+#ifndef PANOPTYCUS_NO_OVERLAY
+    DrawMapLayer(xPos, yPos, 1);
+#else
+    (void)xPos; (void)yPos;
+#endif
+}
 
 /* 1 = Wand / blockiert (auch außerhalb aller Karten), 0 = frei */
 static int getMapCollision(int xPos, int yPos) {

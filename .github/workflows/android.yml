@@ -1,0 +1,22 @@
+name: Android APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, master]
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: panoptycus.apk bauen
+        run: ./android/build.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: panoptycus-apk
+          path: android/build/panoptycus.apk

@@ -274,7 +274,7 @@ static int DismissStep(void) {
     int equipEmpty = 1;
     for (int s = 0; s < EQ_COUNT; s++) if (!ItemIsEmpty(&H->equip[s])) equipEmpty = 0;
     if (!H->isHero || HeroCount() <= 1 || !equipEmpty) { Toast("Entlassen nur mit leerer Ausrüstung (und nicht den letzten Helden)"); return 0; }
-    if (!confirmDismiss) { confirmDismiss = 1; Toast("Zum Entlassen erneut X drücken"); return 0; }
+    if (!confirmDismiss) { confirmDismiss = 1; Toast("Zum Entlassen nochmal auf den Button tippen (X)"); return 0; }
     LeaveInstance(selHero); ClearHero(selHero);
     for (int l = 0; l < LAYOUT_COUNT; l++) for (int c = 0; c < 4; c++) if (player.layouts[l][c] == selHero) player.layouts[l][c] = -1;
     selHero = FirstHero(); confirmDismiss = 0;
@@ -326,7 +326,7 @@ static void HeroesTab(void) {
     } }
     int equipEmpty = 1;
     for (int s = 0; s < EQ_COUNT; s++) if (!ItemIsEmpty(&H->equip[s])) equipEmpty = 0;
-    if (!equipEmpty) { confirmDismiss = 0; UiText(590, 208, 16, COL_MUTED, "Entlassen nur mit leerer Ausrüstung (alles ablegen)"); }
+    if (!equipEmpty) { confirmDismiss = 0; UiText(590, 208, 16, COL_MUTED, "Entlassen nur mit leerer Ausrüstung (Button \"Alles ablegen\")"); }
     if (UiButtonEx(1456, 166, 200, 46, confirmDismiss ? "Wirklich?" : "Entlassen", HeroCount() > 1 && equipEmpty, confirmDismiss ? 0xE8B0A8 : COL_PARCH_D)) {
         if (DismissStep()) return;
     }
@@ -361,6 +361,23 @@ static void HeroesTab(void) {
         if (res == 1) selSlot = (selSlot == slot) ? -1 : slot;
         if (res == 2 && !ItemIsEmpty(&H->equip[slot])) { if (HeroUnequip(selHero, slot)) Toast("Abgelegt"); else Toast("Inventar voll"); }
     }
+    /* Touch hat keinen Rechtsklick: Ablegen per Button (in den freien Feldern neben Ringen/Tränken) */
+    if (selSlot >= 0 && !ItemIsEmpty(&H->equip[selSlot])) {
+        if (UiButtonEx(1022, 546, 170, 56, "Ablegen", 1, 0xA8D0F0)) {
+            if (HeroUnequip(selHero, selSlot)) { Toast("Abgelegt"); selSlot = -1; } else Toast("Inventar voll");
+        }
+    }
+    {
+        int worn = 0;
+        for (int s = 0; s < EQ_COUNT; s++) if (!ItemIsEmpty(&H->equip[s])) worn++;
+        if (UiButtonEx(1022, 656, 170, 56, "Alles ablegen", worn > 0, 0xA8D0F0)) {
+            if (worn > InvFreeSlots()) Toast("Nicht genug freie Inventarplätze (%d nötig)", worn);
+            else {
+                for (int s = 0; s < EQ_COUNT; s++) HeroUnequip(selHero, s);
+                selSlot = -1; Toast("Alles abgelegt");
+            }
+        }
+    }
     /* Werte */
     UiPanel(1220, 246, 680, 520);
     UiPanelTitle(1220, 246, 680, "Werte");
@@ -376,7 +393,7 @@ static void HeroesTab(void) {
     snprintf(b, sizeof b, "%.1f / s", H->hpRegen); DrawStatLine(1244, y, "Lebensregeneration", b); y += 30;
     snprintf(b, sizeof b, "%d", H->capacity); DrawStatLine(1244, y, "Kistenkapazität", b); y += 30;
     snprintf(b, sizeof b, "%.0f%%", H->block); DrawStatLine(1244, y, "Schadensreduktion", b); y += 30;
-    snprintf(b, sizeof b, "%ld", H->kills); DrawStatLine(1244, y, "Besiegte Gegner", b);
+    snprintf(b, sizeof b, "%lld", H->kills); DrawStatLine(1244, y, "Besiegte Gegner", b);
     /* Aktionen für den gewählten Slot */
     if (selSlot >= 0 && !ItemIsEmpty(&H->equip[selSlot])) {
         Recipe r;

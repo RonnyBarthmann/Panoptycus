@@ -1,6 +1,10 @@
 #include <stdio.h>
 #include <string.h>
 
+#ifdef __ANDROID__
+#include <SDL.h>   /* definiert main() zu SDL_main() um (Einstiegspunkt der Android-App) */
+#endif
+
 #include "sdl_wrapper.h"
 #include "game.h"
 #include "config.h"
@@ -11,9 +15,10 @@
 
 int main(int argc, char **argv)
 {
-    int editor = 0, local = 0;
+    int editor = 0, local = 0, touch = 0;
     for (int i = 1; i < argc; i++) {
         if (!strcmp(argv[i], "--editor")) editor = 1;
+        else if (!strcmp(argv[i], "--touch")) touch = 1;
         else if (!strcmp(argv[i], "--debug")) gDebugFlag = 1;
         else if (!strcmp(argv[i], "--local") || !strcmp(argv[i], "--portable")) local = 1;
     }
@@ -35,6 +40,7 @@ int main(int argc, char **argv)
     }
 
     GameSetEditor(editor);
+    GameSetEditorTouch(touch);
     GameMain();
 
     SDL_Wrapper_Quit();

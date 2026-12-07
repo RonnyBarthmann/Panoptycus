@@ -1,0 +1,49 @@
+apply plugin: 'com.android.application'
+
+android {
+    namespace "org.libsdl.app"
+    compileSdkVersion 35
+
+    defaultConfig {
+        applicationId "de.ronnybarthmann.panoptycus"
+        minSdkVersion 24
+        targetSdkVersion 35
+        versionCode 1
+        versionName "1.0"
+        externalNativeBuild {
+            ndkBuild {
+                arguments "APP_PLATFORM=android-24"
+                abiFilters 'arm64-v8a', 'armeabi-v7a', 'x86_64', 'x86'
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            // "just for fun"-Build: mit dem Debug-Schlüssel signiert, damit die APK direkt installierbar ist
+            signingConfig signingConfigs.debug
+        }
+    }
+
+    // Karten/Daten unkomprimiert ablegen (schnelleres Laden, SDL liest sie per AAsset)
+    androidResources {
+        noCompress 'png', 'dat', 'conf'
+    }
+
+    sourceSets.main {
+        jniLibs.srcDir 'libs'
+    }
+    externalNativeBuild {
+        ndkBuild {
+            path 'jni/Android.mk'
+        }
+    }
+    lint {
+        abortOnError false
+    }
+}
+
+dependencies {
+    implementation fileTree(include: ['*.jar'], dir: 'libs')
+}

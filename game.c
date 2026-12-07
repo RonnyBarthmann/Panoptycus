@@ -7,6 +7,7 @@
 #include <time.h>
 
 #include "core.h"
+#include "view.h"
 
 #define DEBUG 1
 #define SAVE_MAGIC  0x50414E34u   /* "PAN4" */
@@ -195,6 +196,9 @@ void GameMain(void) {
     int quit = 0;
     double simAcc = 0, lastTime = GetTimeSeconds();
     time_t lastSave = time(NULL);
+    View view; ViewReset(&view);
+    if (getenv("PANOPTYCUS_TEST_ZOOM")) sscanf(getenv("PANOPTYCUS_TEST_ZOOM"), "%lf,%lf,%lf", &view.zoom, &view.u0, &view.v0);   /* Test-Hook: Startansicht */
+    SetPauseCallback(SaveGame);                               /* App im Hintergrund (Android): sofort speichern */
 
     /* Test-Hooks (Umgebungsvariablen) */
     if (getenv("PANOPTYCUS_SIM")) {                       /* nur simulieren, dann Statistik ausgeben */
@@ -207,10 +211,10 @@ void GameMain(void) {
         for (long f = 0; f < frames; f++) {
             SimStep(); engineStep++;
             if (f % 36000 == 35999 || f == frames - 1) {
-                printf("-- %ld min --  Spieler Lv %d, Gold %.0f, Kills %ld, geschafft:", (f + 1) / 3600, player.level, player.gold, player.totalKills);
+                printf("-- %ld min --  Spieler Lv %d, Gold %.0f, Kills %lld, geschafft:", (long)((f + 1) / 3600), player.level, player.gold, player.totalKills);
                 int cl = 0; for (int s = 0; s < StageCount; s++) cl += player.cleared[s]; printf(" %d\n", cl);
                 for (int h = 0; h < MAX_HEROES; h++) if (heroes[h].isHero)
-                    printf("  %-14s Lv %3d  Karte %-24s Kisten %2d  Kills %ld  HP %.0f/%.0f\n", heroes[h].name, heroes[h].level,
+                    printf("  %-14s Lv %3d  Karte %-24s Kisten %2d  Kills %lld  HP %.0f/%.0f\n", heroes[h].name, heroes[h].level,
                            heroes[h].stage >= 0 ? Stages[heroes[h].stage].name : "-", HeroChestTotal(h), heroes[h].kills, heroes[h].hp, heroes[h].hpMax);
                 if (getenv("PANOPTYCUS_SIM_VERBOSE")) for (int h = 0; h < MAX_HEROES; h++) if (heroes[h].isHero && heroes[h].inst >= 0) {
                     int alive = 0; for (int m = 0; m < MAX_MONSTERS; m++) alive += instances[heroes[h].inst].mon[m].alive;
@@ -235,10 +239,16 @@ void GameMain(void) {
         double sy = (double)wh / ((double)ww * renderHeight / renderWidth);
         if (sy < sx) sy = 1; else sx = 1;
         int rw = (int)((double)ww / sx), rh = (int)((double)wh / sy);
-        int rx = (ww - rw) / 2, ry = (wh - rh) / 2;
+        /* Zwei-Finger-Geste: Zoom/Verschieben der Gesamtansicht (nur hineinzoomen, Ränder bleiben außen) */
+        { double ratio, c0x, c0y, c1x, c1y;
+          if (GetPinchGesture(&ratio, &c0x, &c0y, &c1x, &c1y)) ViewApplyGesture(&view, ww, wh, rw, rh, ratio, c0x, c0y, c1x, c1y);
+          ViewClamp(&view, ww, wh, rw, rh); }
+        ViewRect vr = ViewGetRect(&view, ww, wh, rw, rh);
+        int rx = (int)floor(vr.x + 0.5), ry = (int)floor(vr.y + 0.5);
+        int zw = (int)floor(vr.w + 0.5), zh = (int)floor(vr.h + 0.5);
         int mx = GetMouseX(), my = GetMouseY();
-        uiMX = mx < 0 ? -1000 : (int)((double)(mx - rx) / rw * 1920);
-        uiMY = my < 0 ? -1000 : (int)((double)(my - ry) / rh * 1080);
+        uiMX = mx < 0 ? -1000 : (int)((double)(mx - rx) / zw * 1920);
+        uiMY = my < 0 ? -1000 : (int)((double)(my - ry) / zh * 1080);
         uiClick = GetMousePressed(MOUSEBUTTON_Left) != 0;
         uiRClick = GetMousePressed(MOUSEBUTTON_Right) != 0;
         uiDown = GetMouseIsPressed(MOUSEBUTTON_Left) != 0;
@@ -247,6 +257,7 @@ void GameMain(void) {
         uiTipItem = NULL;
         int key = GetKey();
         UiFrameInput(&key);
+        SetTextInput(uiFocus != 0);                               /* Bildschirmtastatur nur bei aktivem Eingabefeld */
         HandleKey(key, &quit);
 
         /* ---- Simulation ---- */
@@ -287,7 +298,7 @@ void GameMain(void) {
         /* ---- auf das Fenster skalieren ---- */
         DrawOutput(0);
         DrawImage(VoidBG, 0, 0, ww, wh);
-        DrawImage(Canvas, rx, ry, rw, rh);
+        DrawImage(Canvas, rx, ry, zw, zh);
         if (getenv("PANOPTYCUS_SHOT") && engineStep == atoi(getenv("PANOPTYCUS_SHOT"))) {
             SaveScreenshot(getenv("PANOPTYCUS_SHOT_FILE") ? getenv("PANOPTYCUS_SHOT_FILE") : "shot.bmp");
         }
