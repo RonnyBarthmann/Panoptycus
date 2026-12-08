@@ -21,6 +21,7 @@ static int renderWidth;
 static int renderHeight;
 
 /* Die Module werden direkt eingebunden (wie schon maps.c vorher). */
+#include "gfx.c"
 #include "ui.c"
 #include "maps.c"
 #include "data.c"

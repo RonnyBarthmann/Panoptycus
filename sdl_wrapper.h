@@ -163,7 +163,12 @@ int GetKey(void);
 #define KEY_DOWN     1003
 #define KEY_LEFT     1004
 #define KEY_RIGHT    1005
-double GetTimeSeconds(void);   /* monotone Zeit in Sekunden */
+double GetTimeSeconds(void);
+/* Bilder aus Pixeln (RGBA-Bytes) und Freigabe */
+int  CreateImageFromPixels(int width, int height, const void *rgba);
+int  CreateStreamingImage(int width, int height);
+void UpdateImagePixels(int imageID, const void *rgba);
+void DestroyImage(int imageID);   /* monotone Zeit in Sekunden */
 
 /* ---- Touch ----
  * Ein Finger verhält sich wie die linke Maustaste (kurzes Antippen = Klick, Halten = gedrückt).

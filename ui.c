@@ -19,7 +19,7 @@ static int uiClickUsed = 0;            /* Klick wurde von einem Element verbrauc
 #define COL_PARCH    0xF3D9B1   /* Pergament (Panels)                 */
 #define COL_PARCH_D  0xD9B27C
 #define COL_PARCH_L  0xFFE9CC
-#define COL_BG       0xFFC89A   /* wie assets/bg.png                  */
+#define COL_BG       0xFFC89A   /* Hintergrundfarbe der Menüs         */
 #define COL_GOOD     0x2E7D32
 #define COL_BAD      0xB3261E
 #define COL_GOLD     0xB8860B
@@ -78,7 +78,7 @@ static int   UiFontImg = 0;
 static short GlyphOf[256];
 
 static int UiInitFont(void) {
-    UiFontImg = LoadImage("assets/font/ui_font.png");
+    UiFontImg = GenFontAtlas();
     for (int i = 0; i < 256; i++) GlyphOf[i] = -1;
     for (int i = 0; i < UIFONT_COUNT; i++)
         if (UiFontCodepoints[i] < 256) GlyphOf[UiFontCodepoints[i]] = (short)i;

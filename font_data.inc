@@ -1,4 +1,4 @@
-/* generiert: assets/font/ui_font.png (Liberation Sans Bold, SIL OFL 1.1) */
+/* Glyph-Maße der Schrift (Liberation Sans Bold, (c) Red Hat, SIL OFL 1.1); Atlas: font_atlas.inc */
 #define UIFONT_CELL_W 48
 #define UIFONT_CELL_H 64
 #define UIFONT_COLS 16

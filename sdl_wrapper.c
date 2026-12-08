@@ -67,6 +67,16 @@ static int StoreImage(SDL_Texture *tex, SDL_Surface *surface)
 {
     if (!tex) return 0;
 
+    /* freigegebene Plätze (DestroyImage) wiederverwenden */
+    for (int i = 0; i < imageCount; i++) {
+        if (images[i].tex == NULL && images[i].surface == NULL) {
+            int w0 = 0, h0 = 0;
+            SDL_QueryTexture(tex, NULL, NULL, &w0, &h0);
+            SDL_SetTextureBlendMode(tex, SDL_BLENDMODE_BLEND);
+            images[i].tex = tex; images[i].surface = surface; images[i].w = w0; images[i].h = h0;
+            return i + 1;
+        }
+    }
     if (imageCount >= imageCapacity) {
         int newCapacity = (imageCapacity == 0) ? 8 : imageCapacity * 2;
         Image *newArr = realloc(images, (size_t)newCapacity * sizeof(Image));
@@ -299,6 +309,40 @@ int CreateImage(int width, int height)
     /* kein CPU-Puffer: CreateImage()-Bilder sind Render-Ziele und
      * ändern sich laufend - GetImagePixels() liefert dafür NULL. */
     return StoreImage(tex, NULL);
+}
+
+/* Statische Textur aus RGBA-Bytes (R,G,B,A je Pixel, Zeile für Zeile) */
+int CreateImageFromPixels(int width, int height, const void *rgba)
+{
+    if (width <= 0 || height <= 0 || !rgba) return 0;
+    SDL_Texture *tex = SDL_CreateTexture(renderer, SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_STATIC, width, height);
+    if (!tex) return 0;
+    SDL_UpdateTexture(tex, NULL, rgba, width * 4);
+    return StoreImage(tex, NULL);
+}
+
+/* Textur, deren Inhalt später mit UpdateImagePixels() ersetzt wird (z. B. Karten-Chunks) */
+int CreateStreamingImage(int width, int height)
+{
+    if (width <= 0 || height <= 0) return 0;
+    SDL_Texture *tex = SDL_CreateTexture(renderer, SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_STATIC, width, height);
+    return StoreImage(tex, NULL);
+}
+
+void UpdateImagePixels(int imageID, const void *rgba)
+{
+    SDL_Texture *tex = GetTexture(imageID);
+    if (tex && rgba) SDL_UpdateTexture(tex, NULL, rgba, images[imageID - 1].w * 4);
+}
+
+/* Gibt die Textur frei; die ID wird später wiederverwendet. */
+void DestroyImage(int imageID)
+{
+    if (imageID <= 0 || imageID > imageCount) return;
+    Image *im = &images[imageID - 1];
+    if (im->tex) SDL_DestroyTexture(im->tex);
+    if (im->surface) SDL_FreeSurface(im->surface);
+    im->tex = NULL; im->surface = NULL; im->w = im->h = 0;
 }
 
 /* ---------------------------------------------------------------- */

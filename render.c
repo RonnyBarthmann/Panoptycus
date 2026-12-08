@@ -1,11 +1,11 @@
 /* Darstellung: Texturen, Monster-Sprites, Heldenansicht, HUD.
  * (wird von game.c eingebunden) */
 
-static int Tex_head, Tex_handL, Tex_handR, Tex_wingL, Tex_wingR;
+static int Tex_head[CLASS_COUNT], Tex_handL, Tex_handR, Tex_wingL, Tex_wingR;
 static int Tex_arrow, Tex_arcArrow, Tex_target;
 static int Tex_autopilotOn, Tex_autopilotOff, Tex_tiled, Tex_fullscreen;
 static int Tex_won, Tex_lost;
-static int Tex_skillBG, Tex_skillKey[4], Tex_skillActive, Tex_skill5, Tex_skillCircle, Tex_skillSpray, Tex_skillShotgun;
+static int Tex_skillBG, Tex_skillActive, Tex_skill5, Tex_skillCircle, Tex_skillSpray, Tex_skillShotgun;
 static int Tex_monster[MONSTER_TYPES];
 static int Tex_glow;
 static int CanvasBG, HeroBG, VoidBG;
@@ -65,7 +65,7 @@ static void MonsterDraw(int type) {
 
 static void InitMonsterTextures(void) {
     Tex_monster[MONSTER_NULL] = 0;
-    Tex_monster[MONSTER_HUMAN] = LoadImage("assets/monsters/human.png");
+    Tex_monster[MONSTER_HUMAN] = GenHumanMonster();
     icN = 128;
     for (int t = MONSTER_SLIME; t < MONSTER_TYPES; t++) {
         for (int i = 0; i < 128 * 128; i++) icBuf[i] = 0;
@@ -78,37 +78,31 @@ static void InitMonsterTextures(void) {
     DrawOutput(0);
 }
 
-#define LOAD(var, path) do { if (((var) = LoadImage(path)) == 0) { fprintf(stderr, "Textur fehlt: %s\n", path); return 0; } } while (0)
+static int FlatTexture(unsigned int rgb, int alpha) {
+    unsigned int px[4]; for (int i = 0; i < 4; i++) px[i] = rgb | ((unsigned int)alpha << 24);
+    return CreateImageFromPixels(2, 2, px);
+}
 
+/* Alle Grafiken entstehen zur Laufzeit (gfx.c) */
 static int LoadTextures(void) {
-    LOAD(Tex_head, "assets/head.png");
-    LOAD(Tex_handL, "assets/handL.png");
-    LOAD(Tex_handR, "assets/handR.png");
-    LOAD(Tex_wingL, "assets/LeftWing1.png");
-    LOAD(Tex_wingR, "assets/RightWing1.png");
-    LOAD(Tex_arrow, "assets/arrow.png");
-    LOAD(Tex_arcArrow, "assets/arc_arrow.png");
-    LOAD(Tex_target, "assets/target.png");
-    LOAD(Tex_autopilotOn, "assets/autopilot_on.png");
-    LOAD(Tex_autopilotOff, "assets/autopilot_off.png");
-    LOAD(Tex_tiled, "assets/tiled.png");
-    LOAD(Tex_fullscreen, "assets/fullscreen.png");
-    LOAD(Tex_won, "assets/won.png");
-    LOAD(Tex_lost, "assets/lost.png");
-    LOAD(VoidBG, "assets/canvas.png");
-    LOAD(CanvasBG, "assets/bg.png");
-    LOAD(HeroBG, "assets/bgHero.png");
-    LOAD(Tex_skillBG, "assets/skill_BG.png");
-    LOAD(Tex_skillKey[0], "assets/skill_Q.png");
-    LOAD(Tex_skillKey[1], "assets/skill_W.png");
-    LOAD(Tex_skillKey[2], "assets/skill_E.png");
-    LOAD(Tex_skillKey[3], "assets/skill_R.png");
-    LOAD(Tex_skillActive, "assets/skill_active.png");
-    LOAD(Tex_skill5, "assets/skill_5.png");
-    LOAD(Tex_skillCircle, "assets/skill_circle.png");
-    LOAD(Tex_skillSpray, "assets/skill_spray.png");
-    LOAD(Tex_skillShotgun, "assets/skill_shotgun.png");
-    if (!UiInitFont()) { fprintf(stderr, "Textur fehlt: assets/font/ui_font.png\n"); return 0; }
+    for (int c = 0; c < CLASS_COUNT; c++) {
+        Gfx g = GfxNew(256, 256); HeadClass(&g, c); Tex_head[c] = GfxToImage(&g);
+    }
+    Tex_handL = GenHand(0); Tex_handR = GenHand(1);
+    Tex_wingL = GenWing(0); Tex_wingR = GenWing(1);
+    Tex_arrow = GenArrow(); Tex_arcArrow = GenArcArrow(); Tex_target = GenTarget();
+    Tex_autopilotOn = GenAutopilot(1); Tex_autopilotOff = GenAutopilot(0);
+    Tex_tiled = GenTiled(0); Tex_fullscreen = GenTiled(1);
+    Tex_won = FlatTexture(GC(0, 255, 0), 85); Tex_lost = FlatTexture(GC(255, 0, 0), 85);
+    VoidBG = FlatTexture(GC(0, 0, 0), 255); CanvasBG = FlatTexture(GC(255, 199, 153), 255); HeroBG = GenHeroBG();
+    {   /* Fertigkeiten-Hintergrund: halbtransparentes Weiß mit schwarzem Rahmen */
+        Gfx g = GfxNew(256, 256); GfxFill(&g, GC(255, 255, 255), 128);
+        for (int i = 0; i < 256; i++) for (int t = 0; t < 8; t++) { g.px[t * 256 + i] = g.px[(255 - t) * 256 + i] = g.px[i * 256 + t] = g.px[i * 256 + 255 - t] = 0xFF000000u; }
+        Tex_skillBG = GfxToImage(&g);
+    }
+    Tex_skillActive = FlatTexture(GC(255, 0, 0), 85);
+    Tex_skill5 = GenSkill(0); Tex_skillCircle = GenSkill(1); Tex_skillSpray = GenSkill(2); Tex_skillShotgun = GenSkill(3);
+    if (!UiInitFont()) { fprintf(stderr, "Schrift konnte nicht erzeugt werden\n"); return 0; }
     UiInitIcons();
     InitMonsterTextures();
     Tex_glow = MakeGlowTexture();
@@ -259,7 +253,7 @@ static void DrawHeroFigure(int h) {
             DrawSpriteTint(side ? Tex_wingR : Tex_wingL, x0 + x, y0 + y, a, 0.5, wc, alpha);
         }
     }
-    DrawSpriteTint(Tex_head, x0, y0, ang, 0.5, 0xFFFFFF, alpha);
+    DrawSpriteTint(Tex_head[H->class % CLASS_COUNT], x0, y0, ang, 0.5, 0xFFFFFF, alpha);
     /* Hände + Waffe */
     double sw = H->walking ? sin(H->walkCycle / 10) * 8 : 0;
     double aSw = H->walking ? -sin(H->walkCycle / 10) * 10 : 0;
@@ -336,7 +330,7 @@ static void DrawSkillSlot(int h, int slot, double x, double y, double size, doub
         char b[16]; snprintf(b, sizeof b, "%d", SkillManaCost(h, sk));
         UiTextR(x + size - 4 * u, y + size - 22 * u, 14 * u, 0x1030A0, b);
     }
-    DrawImageScaled(Tex_skillKey[slot], x, y, size, size);
+    { char kb[2] = { "QWER"[slot & 3], 0 }; UiText(x + size * 0.70, y + size * 0.62, 30 * u, 0x000000, kb); }
 }
 
 static void DrawHud(int h, double u) {
@@ -418,7 +412,7 @@ static void DrawHeroView(int canvas, int h, double u) {
         if (p >= 0) {
             double px = 960 + heroes[p].x - H->x, py = 540 + heroes[p].y - H->y;
             DrawGlow(px, py, 60, CLASS_COLORS[heroes[p].class % CLASS_COUNT], 150);
-            DrawSprite(Tex_head, px, py, heroes[p].angle, 0.5);
+            DrawSprite(Tex_head[heroes[p].class % CLASS_COUNT], px, py, heroes[p].angle, 0.5);
             UiTextC(px, py - 70, 22, 0xFFFFFF, heroes[p].name);
             UiBar(px - 40, py + 48, 80, 8, heroes[p].hp / heroes[p].hpMax, 0xD04040);
         }
@@ -432,6 +426,6 @@ static void DrawHeroView(int canvas, int h, double u) {
     UiBar(900, 446, 120, 10, H->hp / H->hpMax, 0xD04040);
     UiBar(900, 460, 120, 6, H->mana / H->manaMax, 0x3A6FE0);
     DrawHud(h, u);
-    if (instances[in].state == RUN_CLEARED) DrawImageScaled(Tex_won, 0, 0, 1920, 1080);
-    if (instances[in].state == RUN_LOST)    DrawImageScaled(Tex_lost, 0, 0, 1920, 1080);
+    if (instances[in].state == RUN_CLEARED) { DrawImageScaled(Tex_won, 0, 0, 1920, 1080);  UiTextC(960, 480, 96, 0x000000, "CLEAR!!!"); }
+    if (instances[in].state == RUN_LOST)    { DrawImageScaled(Tex_lost, 0, 0, 1920, 1080); UiTextC(960, 480, 96, 0x000000, "LOST !!!"); }
 }
