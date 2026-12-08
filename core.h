@@ -6,9 +6,10 @@
 
 #include "items.h"
 #include "config.h"
+#include "mapgen.h"
 
 #define MAX_HEROES      16
-#define MAX_MONSTERS    80
+#define MAX_MONSTERS    4096
 #define MAX_PROJECTILES 2048
 #define MAX_WAYPOINTS   64
 #define MAX_INV         168
@@ -116,18 +117,18 @@ enum { STAGE_STORY = 0, STAGE_TEMPLE, STAGE_RUINS };
 
 typedef struct {
     char   name[64];
-    int    kind, chapter, index, level, tmpl, partyMax;
+    int    kind, chapter, index, level, tmpl, variant, partyMax;   /* tmpl = Layout, variant = Gestaltung (0-9) */
     double hpMul, atkMul, xpMul;
     int    req;                       /* Stage-Index, der geschafft sein muss (-1 = frei) */
 } StageDef;
 
-typedef struct { int x, y, role; } Spawn;
-typedef struct { int x, y; } Pt;
-
+/* Kartenvorlage = ein Layout (Wegenetz). Koordinaten sind lokal; die Karte (Layout, Variante) liegt in der Welt
+ * bei (Layout * MAP_GRID, Variante * MAP_GRID). */
 typedef struct {
-    int    startX, startY, angle;
-    int    nSpawn;  Spawn spawn[MAX_MONSTERS];
-    int    nWay;    Pt way[MAX_WAYPOINTS];
+    double startX, startY, angle;
+    int    nSpawn;  const MgSpawn *spawn;
+    int    nWay;    const double *way;          /* x, y, x, y ... */
+    double pathLen;
 } Template;
 
 enum { RUN_PLAYING = 0, RUN_CLEARED, RUN_LOST };
@@ -135,6 +136,8 @@ enum { RUN_PLAYING = 0, RUN_CLEARED, RUN_LOST };
 typedef struct {
     int     used, stage, nHeroes, heroId[2];
     int     state, timer, nextStage;
+    int     nMon;                      /* belegte Plätze in mon[] */
+    int     nAct, act[MAX_MONSTERS];   /* Monster in Heldennähe (nur diese werden bearbeitet) */
     Monster mon[MAX_MONSTERS];
 } Instance;
 

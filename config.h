@@ -59,6 +59,10 @@ int         ConfParseNums(const char *s, double *out, int max);
  X(vsync,                  1,   0,    1, 1, "Fenster und Anzeige", "Vertikale Synchronisation (0 = aus, 1 = an)") \
  X(max_fps,               60,   0,  360, 1, "Fenster und Anzeige", "Maximale Bildrate (0 = unbegrenzt)") \
  X(floating_text,          1,   0,    1, 1, "Fenster und Anzeige", "Schadenszahlen anzeigen (0 = aus, 1 = an)") \
+ X(map_chunk_size,       512, 128, 4096, 0, "Kartenerzeugung", "Kantenlänge der erzeugten Kartenstücke (Zweierpotenz: 128 bis 4096)") \
+ X(map_workers,            0,  -1,   32, 0, "Kartenerzeugung", "Threads für die Kartenerzeugung (0 = automatisch: Kerne - 1, -1 = keine Threads)") \
+ X(map_memory_mb,          0,   0, 1e5, 0, "Kartenerzeugung", "Speichergrenze für Kartenstücke in MB (0 = automatisch: ein Viertel des freien Arbeitsspeichers, 128 bis 2048)") \
+ X(map_timeout_seconds,  120,   0, 1e6, 0, "Kartenerzeugung", "Ungenutzte Kartenstücke werden nach dieser Zeit verworfen (0 = nie)") \
  X(gamespeed,              1, 0.1,    4, 1, "Spielablauf", "Spielgeschwindigkeit (1 = normal, kleiner als 1 = Zeitlupe)") \
  X(autosave_seconds,      30,   5,  600, 1, "Spielablauf", "Automatisches Speichern alle x Sekunden") \
  X(start_gold,           150,   0, 1e12, 0, "Spielablauf", "Gold bei einem neuen Spiel") \
@@ -105,6 +109,8 @@ int         ConfParseNums(const char *s, double *out, int max);
  X(boss_speed_mul,       0.9,   0,   10, 0, "Monster", "Tempofaktor Endboss") \
  X(monster_aggro,        900,   0, 1e5, 0, "Monster", "Aggro-Reichweite normaler Monster") \
  X(boss_aggro,          1200,   0, 1e5, 0, "Monster", "Aggro-Reichweite von Bossen und Zwischenbossen") \
+ X(monster_active_range, 1400,  300, 1e5, 0, "Monster", "Nur Monster in dieser Entfernung zu einem Helden bewegen sich und kämpfen") \
+ X(monster_density,        1.0,   0,  100, 0, "Monster", "Faktor für die Anzahl der Monster auf den Karten (1 = Standard)") \
  X(chest_base_capacity,   10,   0, 1e6, 0, "Kisten und Items", "Kistenkapazität eines Helden ohne Ausrüstung") \
  X(chest_item_percent,    15,   0,  100, 0, "Kisten und Items", "Wahrscheinlichkeit (%), dass eine Kiste ein Item statt Material enthält") \
  X(chest_wings_den,      400,   1, 1e9, 0, "Kisten und Items", "Flügel: 1 von x Kisten (extrem selten)") \
@@ -125,7 +131,8 @@ int         ConfParseNums(const char *s, double *out, int max);
  X(loot_w_necklace,        5,   0, 1e6, 0, "Kisten und Items", "Gewicht Halsketten (halb so oft wie Ringe)") \
  X(shop_price_factor,     40,   0, 1e6, 0, "Shop", "Einkaufspreis Material = Verkaufswert * Faktor * Tier-Wachstum^Stufe") \
  X(shop_price_tier_growth, 2,   1,  100, 0, "Shop", "Preisanstieg je Stufe im Shop") \
- X(shop_restock_seconds, 600,   1, 1e6, 0, "Shop", "Sekunden bis zum nächsten Nachschub")
+ X(shop_restock_seconds, 600,   1, 1e6, 0, "Shop", "Sekunden bis zum nächsten Nachschub") \
+ X(offline_max_hours,       8,   0, 1e4, 0, "Spielstand", "Offline-Fortschritt: höchstens so viele Stunden werden beim Start nachgespielt (0 = aus)")
 
 typedef struct {
 #define X(n, d, mi, ma, r, g, desc) double n;

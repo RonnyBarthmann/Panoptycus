@@ -417,7 +417,7 @@ static void DrawHeroView(int canvas, int h, double u) {
             UiBar(px - 40, py + 48, 80, 8, heroes[p].hp / heroes[p].hpMax, 0xD04040);
         }
     }
-    for (int i = 0; i < MAX_MONSTERS; i++) DrawMonster(in, i, H->x, H->y);
+    for (int i = 0; i < instances[in].nMon; i++) DrawMonster(in, i, H->x, H->y);
     DrawProjectiles(in, H->x, H->y);
     DrawEffects(in, H->x, H->y);
     DrawOverlay(H->x, H->y);

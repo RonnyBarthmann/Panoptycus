@@ -444,24 +444,35 @@ static void InitMonster(Monster *m, const StageDef *S, int type, int role, doubl
     m->attackCd = 20 + Rnd(30); m->shootCd = 60 + Rnd(60); m->specialCd = 240 + Rnd(120);
 }
 
+/* Monster in Heldennähe bestimmen: nur diese bewegen sich, kämpfen und werden gezeichnet/getroffen */
+static void BuildActive(int in) {
+    Instance *I = &instances[in];
+    double r = cfg.monster_active_range, r2 = r * r;
+    int n = 0;
+    for (int i = 0; i < I->nMon; i++) {
+        Monster *m = &I->mon[i];
+        if (!m->alive) continue;
+        for (int k = 0; k < I->nHeroes; k++) {
+            const Hero *H = &heroes[I->heroId[k]];
+            double dx = m->x - H->x, dy = m->y - H->y;
+            if (dx * dx + dy * dy <= r2) { I->act[n++] = i; break; }
+        }
+    }
+    I->nAct = n;
+}
+
 static void SpawnInstanceMonsters(int in) {
     Instance *I = &instances[in];
     const StageDef *S = &Stages[I->stage];
     const Template *T = &Templates[S->tmpl];
-    memset(I->mon, 0, sizeof I->mon);
+    double ox = StageOX(S), oy = StageOY(S);
+    memset(I->mon, 0, sizeof(Monster) * (size_t)(I->nMon > 0 ? I->nMon : 0));
     int n = 0;
     for (int i = 0; i < T->nSpawn && n < MAX_MONSTERS; i++) {
-        double x = T->spawn[i].x, y = T->spawn[i].y;
+        double x = ox + T->spawn[i].x, y = oy + T->spawn[i].y;
         int role = T->spawn[i].role;
-        if (getMapCollisionBoxCenter(x, y, 24)) {          /* Position in der Wand: Umgebung absuchen */
-            int found = 0;
-            for (int r = 40; r <= 240 && !found; r += 40)
-                for (int a = 0; a < 8 && !found; a++) {
-                    double dx, dy; Dir(a * 45.0, &dx, &dy);
-                    if (!getMapCollisionBoxCenter(x + dx * r, y + dy * r, 24)) { x += dx * r; y += dy * r; found = 1; }
-                }
-            if (!found) continue;
-        }
+        /* Spawnpunkte liegen auf dem Weg (Prüfung ohne Kartenstücke) */
+        if (MapgenPathValue(x, y) > -30) continue;
         InitMonster(&I->mon[n++], S, PickMonsterType(S->level, role), role, x, y);
         /* zusätzliche Monster je Map-Level (nur normale Gegner), leicht versetzt */
         if (role == ROLE_NORMAL) {
@@ -469,17 +480,21 @@ static void SpawnInstanceMonsters(int in) {
             int cnt = (int)extra + (Rnd01() < extra - (int)extra ? 1 : 0);
             for (int k = 0; k < cnt && n < MAX_MONSTERS; k++) {
                 double ex = x + Rnd(121) - 60, ey = y + Rnd(121) - 60;
-                if (getMapCollisionBoxCenter(ex, ey, 24)) { ex = x; ey = y; }
+                if (MapgenPathValue(ex, ey) > -40) { ex = x; ey = y; }
                 InitMonster(&I->mon[n++], S, PickMonsterType(S->level, role), role, ex, ey);
             }
         }
     }
+    I->nMon = n;
+    BuildActive(in);
 }
 
-static void PlaceHeroAtStart(int h, int slot, const Template *T) {
+static void PlaceHeroAtStart(int h, int slot, const StageDef *S, const Template *T) {
     Hero *H = &heroes[h];
-    H->x = T->startX + slot * 90; H->y = T->startY + (slot ? 60 : 0);
-    if (getMapCollisionBoxCenter(H->x, H->y, HERO_RADIUS)) { H->x = T->startX; H->y = T->startY; }
+    double sx = StageOX(S) + T->startX, sy = StageOY(S) + T->startY;
+    EnsureMapAround(sx, sy, 200);
+    H->x = sx + slot * 90; H->y = sy + (slot ? 60 : 0);
+    if (getMapCollisionBoxCenter(H->x, H->y, HERO_RADIUS)) { H->x = sx; H->y = sy; }
     H->xTarget = H->x; H->yTarget = H->y;
     H->angle = T->angle;
     H->hp = H->hpMax; H->mana = H->manaMax;
@@ -493,8 +508,10 @@ static void RestartInstance(int in) {
     Instance *I = &instances[in];
     KillInstanceObjects(in);
     SpawnInstanceMonsters(in);
-    const Template *T = &Templates[Stages[I->stage].tmpl];
-    for (int k = 0; k < I->nHeroes; k++) PlaceHeroAtStart(I->heroId[k], k, T);
+    const StageDef *S = &Stages[I->stage];
+    const Template *T = &Templates[S->tmpl];
+    for (int k = 0; k < I->nHeroes; k++) PlaceHeroAtStart(I->heroId[k], k, S, T);
+    BuildActive(in);
     I->state = RUN_PLAYING; I->timer = 0; I->nextStage = -1;
 }
 
@@ -635,7 +652,7 @@ static void ProjectileUpdate(int pi) {
     p->x += dx * p->speed; p->y += dy * p->speed;
     if (getMapCollision((int)p->x, (int)p->y)) { p->valid = 0; return; }
     if (p->faction == 0) {
-        for (int m = 0; m < MAX_MONSTERS && p->valid; m++) {
+        for (int _a = 0, m = 0; _a < I->nAct && p->valid && (m = I->act[_a], 1); _a++) {
             Monster *mo = &I->mon[m];
             if (!mo->alive) continue;
             if (Dist(p->x, p->y, mo->x, mo->y) > mo->radius + p->radius) continue;
@@ -744,10 +761,10 @@ static void MonsterUpdate(int in, int mi) {
 /* Gegner schieben sich auseinander (kein Stapeln) */
 static void SeparateMonsters(int in) {
     Instance *I = &instances[in];
-    for (int i = 0; i < MAX_MONSTERS; i++) {
+    for (int _a = 0, i = 0; _a < I->nAct && (i = I->act[_a], 1); _a++) {
         Monster *a = &I->mon[i];
         if (!a->alive) continue;
-        for (int j = i + 1; j < MAX_MONSTERS; j++) {
+        for (int _b = _a + 1, j = 0; _b < I->nAct && (j = I->act[_b], 1); _b++) {
             Monster *b = &I->mon[j];
             if (!b->alive) continue;
             double dx = b->x - a->x, dy = b->y - a->y;
@@ -790,7 +807,7 @@ static int HeroNearestMonster(int h, double maxDist, double *outDist) {
     if (H->inst < 0) return -1;
     Instance *I = &instances[H->inst];
     int best = -1; double bd = maxDist;
-    for (int i = 0; i < MAX_MONSTERS; i++) {
+    for (int _a = 0, i = 0; _a < I->nAct && (i = I->act[_a], 1); _a++) {
         if (!I->mon[i].alive) continue;
         double d = Dist(H->x, H->y, I->mon[i].x, I->mon[i].y);
         if (d < bd) { bd = d; best = i; }
@@ -801,7 +818,7 @@ static int HeroNearestMonster(int h, double maxDist, double *outDist) {
 
 static int CountMonstersNear(int h, double radius) {
     Hero *H = &heroes[h]; Instance *I = &instances[H->inst]; int n = 0;
-    for (int i = 0; i < MAX_MONSTERS; i++)
+    for (int _a = 0, i = 0; _a < I->nAct && (i = I->act[_a], 1); _a++)
         if (I->mon[i].alive && Dist(H->x, H->y, I->mon[i].x, I->mon[i].y) - I->mon[i].radius < radius) n++;
     return n;
 }
@@ -811,7 +828,7 @@ static int CountMonstersNear(int h, double radius) {
 static int MeleeHit(int h, double cx, double cy, double angle, double range, double arc, int maxTargets, double mul) {
     Hero *H = &heroes[h]; Instance *I = &instances[H->inst];
     int hits = 0, best = -1; double bd = BIGFLOAT;
-    for (int i = 0; i < MAX_MONSTERS; i++) {
+    for (int _a = 0, i = 0; _a < I->nAct && (i = I->act[_a], 1); _a++) {
         Monster *m = &I->mon[i];
         if (!m->alive) continue;
         double d = Dist(cx, cy, m->x, m->y) - m->radius;
@@ -836,7 +853,7 @@ static int MeleeHit(int h, double cx, double cy, double angle, double range, dou
 static int AreaHit(int h, double cx, double cy, double facing, double radius, double arc, double mul, double poisonDps, int poisonFrames) {
     Hero *H = &heroes[h]; Instance *I = &instances[H->inst];
     int hits = 0;
-    for (int i = 0; i < MAX_MONSTERS; i++) {
+    for (int _a = 0, i = 0; _a < I->nAct && (i = I->act[_a], 1); _a++) {
         Monster *m = &I->mon[i];
         if (!m->alive) continue;
         double d = Dist(cx, cy, m->x, m->y) - m->radius * 0.6;
@@ -901,7 +918,7 @@ static void HeroBasicAttack(int h, double angle, int mi) {
             int t = (n == 0) ? first : -1;
             if (n > 0) {
                 double bd = 230;
-                for (int i = 0; i < MAX_MONSTERS; i++) {
+                for (int _a = 0, i = 0; _a < I->nAct && (i = I->act[_a], 1); _a++) {
                     if (!I->mon[i].alive || i == hit[0] || i == hit[1]) continue;
                     double d = Dist(px, py, I->mon[i].x, I->mon[i].y);
                     if (d < bd) { bd = d; t = i; }
@@ -977,7 +994,7 @@ static int HeroUseSkill(int h, int slot) {
             double nx = H->x + dx * 20, ny = H->y + dy * 20;
             if (getMapCollisionBoxCenter(nx, ny, HERO_RADIUS)) break;
             H->x = nx; H->y = ny; travelled += 20;
-            for (int i = 0; i < MAX_MONSTERS; i++) {
+            for (int _a = 0, i = 0; _a < I->nAct && (i = I->act[_a], 1); _a++) {
                 Monster *m = &I->mon[i];
                 if (!m->alive || m->hp <= 0) continue;
                 if (Dist(H->x, H->y, m->x, m->y) < m->radius + 50 && m->hitFlash != 5) {
@@ -995,7 +1012,7 @@ static int HeroUseSkill(int h, int slot) {
         double px = H->x, py = H->y;
         for (int n = 0; n < sk->n && n < 8; n++) {
             int t = -1; double bd = sk->radius;
-            for (int i = 0; i < MAX_MONSTERS; i++) {
+            for (int _a = 0, i = 0; _a < I->nAct && (i = I->act[_a], 1); _a++) {
                 if (!I->mon[i].alive) continue;
                 int used = 0; for (int k = 0; k < nh; k++) if (hit[k] == i) used = 1;
                 if (used) continue;
@@ -1022,11 +1039,11 @@ static int HeroUseSkill(int h, int slot) {
         for (int n = 0; n < sk->n; n++) {
             double tx, ty;
             int t = -1, tries = 0;
-            while (tries++ < 12) { int c = Rnd(MAX_MONSTERS); if (I->mon[c].alive && Dist(H->x, H->y, I->mon[c].x, I->mon[c].y) < sk->radius) { t = c; break; } }
+            while (tries++ < 12) { int c = I->nAct > 0 ? I->act[Rnd(I->nAct)] : 0; if (I->nAct > 0 && I->mon[c].alive && Dist(H->x, H->y, I->mon[c].x, I->mon[c].y) < sk->radius) { t = c; break; } }
             if (t >= 0) { tx = I->mon[t].x; ty = I->mon[t].y; }
             else { double dx, dy; Dir(Rnd(360), &dx, &dy); double r = Rnd01() * sk->radius; tx = H->x + dx * r; ty = H->y + dy * r; }
             AddFx(H->inst, FX_RING, tx, ty, 0, 0, 80, 16 + (n % 6), 0xFFB040);
-            for (int i = 0; i < MAX_MONSTERS; i++) {
+            for (int _a = 0, i = 0; _a < I->nAct && (i = I->act[_a], 1); _a++) {
                 Monster *m = &I->mon[i];
                 if (!m->alive || Dist(tx, ty, m->x, m->y) > 90 + m->radius * 0.5) continue;
                 dmg = HeroRollDamage(h, sk->mult, &crit);
@@ -1129,20 +1146,22 @@ static void HeroAISkills(int h, int tgt, double tgtDist) {
 /* Gehe zum Wegpunkt-Pfad; liefert 1 falls ein Ziel gesetzt wurde */
 static void HeroPatrol(int h) {
     Hero *H = &heroes[h];
-    const Template *T = &Templates[Stages[H->stage].tmpl];
+    const StageDef *S = &Stages[H->stage];
+    const Template *T = &Templates[S->tmpl];
+    const double ox = StageOX(S), oy = StageOY(S);
     if (H->wpResync) {                                 /* nach manueller Steuerung: nächsten (sichtbaren) Wegpunkt wählen */
         int best = -1, bestAny = -1; double bd = BIGFLOAT, bda = BIGFLOAT;
         for (int i = 0; i < T->nWay; i++) {
-            double d = Dist(H->x, H->y, T->way[i].x, T->way[i].y);
+            double d = Dist(H->x, H->y, ox + T->way[2 * i], oy + T->way[2 * i + 1]);
             if (d < bda) { bda = d; bestAny = i; }
-            if (d < bd && HasLineOfSight(H->x, H->y, T->way[i].x, T->way[i].y)) { bd = d; best = i; }
+            if (d < bd && HasLineOfSight(H->x, H->y, ox + T->way[2 * i], oy + T->way[2 * i + 1])) { bd = d; best = i; }
         }
         if (best < 0) best = bestAny;
         if (best >= 0) H->waypoint = best;
         H->wpResync = 0;
     }
     if (H->waypoint < T->nWay) {
-        double wx = T->way[H->waypoint].x, wy = T->way[H->waypoint].y;
+        double wx = ox + T->way[2 * H->waypoint], wy = oy + T->way[2 * H->waypoint + 1];
         if (Dist(H->x, H->y, wx, wy) < HeroMoveSpeed(h) * 1.1 + 12) { H->waypoint++; return; }
         H->walking = HeroStepTo(h, wx, wy);
         if (H->walking) H->angle = LookAt(H->x, H->y, wx, wy);
@@ -1156,7 +1175,7 @@ static void HeroPatrol(int h) {
         if (!HasLineOfSight(H->x, H->y, mo->x, mo->y)) {  /* Wand dazwischen: über den Wegpunkt gehen, der dem Gegner am nächsten und frei erreichbar ist */
             double bd = BIGFLOAT;
             for (int i = 0; i < T->nWay; i++) {
-                double wx = T->way[i].x, wy = T->way[i].y;
+                double wx = ox + T->way[2 * i], wy = oy + T->way[2 * i + 1];
                 if (Dist(H->x, H->y, wx, wy) < 40 || !HasLineOfSight(H->x, H->y, wx, wy)) continue;
                 double d = Dist(wx, wy, mo->x, mo->y);
                 if (d < bd) { bd = d; tx = wx; ty = wy; }
@@ -1164,6 +1183,8 @@ static void HeroPatrol(int h) {
         }
         H->walking = HeroStepTo(h, tx, ty);
         if (H->walking) H->angle = LookAt(H->x, H->y, tx, ty);
+    } else if (!H->attacking) {
+        H->wpResync = 1;                              /* weit und breit kein Gegner (nur Monster in Heldennähe sind aktiv): Weg erneut ablaufen */
     }
 }
 
@@ -1258,7 +1279,8 @@ static void HeroUpdate(int h) {
     if (H->autopilotEnabled && H->manualTimer <= 0) {
         if (++H->stuckT >= 150) {
             if (Dist(H->x, H->y, H->stuckX, H->stuckY) < 30 && !H->attacking && CountMonstersNear(h, 150) == 0) {
-                H->waypoint++; H->ignoreT = 240; H->focus = -1;
+                if (H->ignoreT > 0) H->waypoint++; else H->wpResync = 1;      /* erst zum nächsten sichtbaren Wegpunkt zurück, beim zweiten Mal überspringen */
+                H->ignoreT = 240; H->focus = -1;
             }
             H->stuckX = H->x; H->stuckY = H->y; H->stuckT = 0;
         }
@@ -1280,7 +1302,8 @@ static void InstanceUpdate(int in) {
     Instance *I = &instances[in];
     if (!I->used) return;
     if (I->state == RUN_PLAYING) {
-        for (int i = 0; i < MAX_MONSTERS; i++) MonsterUpdate(in, i);
+        BuildActive(in);
+        for (int _a = 0; _a < I->nAct; _a++) MonsterUpdate(in, I->act[_a]);
         SeparateMonsters(in);
         if (InstanceAliveHeroes(in) == 0) {
             I->state = RUN_LOST; I->timer = (int)(cfg.death_cooldown_seconds * 60) + 1;

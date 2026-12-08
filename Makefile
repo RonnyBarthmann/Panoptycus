@@ -3,7 +3,7 @@ CFLAGS  = -Wall -Wextra -std=c11 $(shell pkg-config --cflags sdl2 SDL2_image)
 LDFLAGS = $(shell pkg-config --libs sdl2 SDL2_image) -lm
 
 TARGET  = panoptycus
-SRCS    = main.c sdl_wrapper.c config.c items.c game.c
+SRCS    = main.c sdl_wrapper.c config.c items.c raster.c mapgen.c game.c
 OBJS    = $(SRCS:.c=.o)
 
 all: $(TARGET)
@@ -34,4 +34,15 @@ android:
 	@if [ -z "$$ANDROID_HOME" ] && [ ! -f .toolchain/.ready ]; then ./android/init.sh; fi
 	./android/build.sh
 
-.PHONY: all clean FORCE test-view android android-init
+# Test der Kartenerzeugung / Chunk-Verwaltung (Threads, Speichergrenze) und Vorschau-Bilder (PPM)
+test-mapgen:
+	mkdir -p tests/bin
+	$(CC) $(CFLAGS) -O1 -o tests/bin/test_mapgen tests/test_mapgen.c mapgen.c raster.c $(LDFLAGS)
+	tests/bin/test_mapgen
+
+mapgen-preview:
+	mkdir -p tests/bin
+	$(CC) $(CFLAGS) -O2 -o tests/bin/mapgen_preview tests/mapgen_preview.c mapgen.c raster.c $(LDFLAGS)
+	@echo "Aufruf: tests/bin/mapgen_preview STIL VARIANTE SEED PRAEFIX   (STIL 0 Feld, 1 Tempel, 2 Ruinen)"
+
+.PHONY: all clean FORCE test-view test-mapgen mapgen-preview android android-init

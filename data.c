@@ -95,76 +95,68 @@ static int LoadMonsterConf(const char *dir) {
 
 #define MAX_CHAPTERS 64
 
-static Template Templates[MAX_TEMPLATES];
-static int      TemplateCount = 0;           /* Karten je Kapitel */
+static Template  Templates[MAX_TEMPLATES];     /* je Layout */
+static MapLayout *Layouts[MAX_TEMPLATES];
+static int       LayoutStyle[MAX_TEMPLATES];
+static char      LayoutNames[MAX_TEMPLATES][40];
+static int       TemplateCount = 0;           /* Anzahl Layouts */
 
 static StageDef Stages[MAX_STAGES];
 static int      StageCount = 0;
 
 static int  StoryChapters = 0, StoryMapsPerChapter = 0, TempleCount = 0, RuinsCount = 0;
+static int  StoryLayout[MAX_TEMPLATES];        /* Layout-Nummern der Geschichts-Karten (Reihenfolge der Datei) */
+static int  TempleLayout = -1, RuinsLayout = -1;
 static char ChapterNames[MAX_CHAPTERS][40];
 static char TempleNames[MAX_CHAPTERS][40];
 static char RuinsNames[MAX_CHAPTERS][40];
 
-static void TplSpawn(Template *t, double x, double y, int role) {
-    if (t->nSpawn >= MAX_MONSTERS) return;
-    t->spawn[t->nSpawn].x = (int)x; t->spawn[t->nSpawn].y = (int)y; t->spawn[t->nSpawn].role = role;
-    t->nSpawn++;
+/* Gestaltung (0-9) der k-ten von n Karten: gleichmäßig über die zehn Varianten verteilt */
+static int VariantFor(int k, int n) {
+    if (n <= 1) return 0;
+    int v = (k * (MAPGEN_VARIANTS - 1) + (n - 1) / 2) / (n - 1);
+    return v < 0 ? 0 : v > MAPGEN_VARIANTS - 1 ? MAPGEN_VARIANTS - 1 : v;
 }
 
-/* Rolle am Ende einer Zeile (nach den n Zahlen); Standard normal */
-static int ParseRole(ConfDoc *d, int line, const char *val, int nNums) {
-    const char *p = val;
-    for (int i = 0; i < nNums; i++) {
-        while (*p == ' ' || *p == '\t') p++;
-        while (*p && *p != ' ' && *p != '\t') p++;
-    }
-    while (*p == ' ' || *p == '\t') p++;
-    if (!*p || !strcmp(p, "normal")) return ROLE_NORMAL;
-    if (!strcmp(p, "miniboss")) return ROLE_MINIBOSS;
-    if (!strcmp(p, "boss")) return ROLE_BOSS;
-    ConfError(d, line, "unbekannte Rolle '%s' (normal, miniboss oder boss)", p);
-    return ROLE_NORMAL;
+/* Weltposition (linke obere Ecke) der Karte einer Stage */
+static double StageOX(const StageDef *S) { return (double)S->tmpl * MAP_GRID; }
+static double StageOY(const StageDef *S) { return (double)S->variant * MAP_GRID; }
+
+static void FreeLayouts(void) {
+    for (int i = 0; i < MAX_TEMPLATES; i++) { if (Layouts[i]) MapgenFreeLayout(Layouts[i]); Layouts[i] = NULL; }
+    memset(Templates, 0, sizeof Templates);
 }
 
-static void ParseMap(ConfDoc *d, int sec, Template *t) {
-    double a[8];
-    int it = 0, line; const char *v;
-    int nb = ConfNums(d, sec, "start", a, 3, 1);
-    if (nb == 3) { t->startX = (int)a[0]; t->startY = (int)a[1]; t->angle = (int)a[2]; }
-    else if (nb) ConfError(d, 0, "start braucht 3 Zahlen: x y winkel");
-    /* spawn-Zeilen in Dateireihenfolge, alle Varianten */
-    for (int i = 0; i < d->n; i++) {
-        ConfEntry *e = &d->e[i];
-        if (e->sec != sec) continue;
-        int n;
-        if (!strcmp(e->key, "spawn")) {
-            n = ConfParseNums(e->val, a, 2);
-            if (n != 2) { ConfError(d, e->line, "spawn: x y [rolle]"); continue; }
-            TplSpawn(t, a[0], a[1], ParseRole(d, e->line, e->val, 2));
-        } else if (!strcmp(e->key, "spawn_line")) {
-            n = ConfParseNums(e->val, a, 5);
-            if (n != 5 || a[4] <= 0) { ConfError(d, e->line, "spawn_line: x1 y1 x2 y2 abstand [rolle]"); continue; }
-            int role = ParseRole(d, e->line, e->val, 5);
-            double len = hypot(a[2] - a[0], a[3] - a[1]);
-            int cnt = (int)(len / a[4] + 1e-6) + 1;
-            for (int k = 0; k < cnt; k++) { double f = len > 0 ? k * a[4] / len : 0; TplSpawn(t, a[0] + (a[2] - a[0]) * f, a[1] + (a[3] - a[1]) * f, role); }
-        } else if (!strcmp(e->key, "spawn_grid")) {
-            n = ConfParseNums(e->val, a, 6);
-            if (n != 6 || a[4] <= 0 || a[5] <= 0) { ConfError(d, e->line, "spawn_grid: x1 y1 x2 y2 abstand_x abstand_y [rolle]"); continue; }
-            int role = ParseRole(d, e->line, e->val, 6);
-            for (double y = a[1]; y <= a[3] + 1e-6; y += a[5])
-                for (double x = a[0]; x <= a[2] + 1e-6; x += a[4]) TplSpawn(t, x, y, role);
-        } else if (!strcmp(e->key, "waypoint")) {
-            n = ConfParseNums(e->val, a, 2);
-            if (n != 2) { ConfError(d, e->line, "waypoint: x y"); continue; }
-            if (t->nWay >= MAX_WAYPOINTS) { ConfError(d, e->line, "zu viele Wegpunkte (max. %d)", MAX_WAYPOINTS); continue; }
-            t->way[t->nWay].x = (int)a[0]; t->way[t->nWay].y = (int)a[1]; t->nWay++;
-        }
-    }
-    (void)it; (void)line; (void)v;
-    int bosses = 0; for (int i = 0; i < t->nSpawn; i++) bosses += t->spawn[i].role == ROLE_BOSS;
-    if (!bosses) ConfError(d, 0, "eine Karte hat keinen Boss (spawn ... boss)");
+static int ParseLayout(ConfDoc *d, int sec, int idx) {
+    LayoutConf c; memset(&c, 0, sizeof c);
+    const char *nm = ConfStr(d, sec, "name", 1);
+    snprintf(c.name, sizeof c.name, "%.39s", nm ? nm : "?");
+    snprintf(LayoutNames[idx], sizeof LayoutNames[idx], "%s", c.name);
+    const char *st = ConfStr(d, sec, "style", 1);
+    if (st && !strcmp(st, "temple")) c.style = MAPSTYLE_TEMPLE;
+    else if (st && !strcmp(st, "ruins")) c.style = MAPSTYLE_RUINS;
+    else if (st && strcmp(st, "field")) ConfError(d, 0, "style: field, temple oder ruins (nicht '%s')", st);
+    c.width = (int)ConfNum(d, sec, "width"); c.height = (int)ConfNum(d, sec, "height");
+    c.seed = (unsigned)ConfNum(d, sec, "seed");
+    c.spacing = (int)ConfNumOpt(d, sec, "spacing", 2400);
+    c.spineNodes = (int)ConfNumOpt(d, sec, "spine_nodes", 40);
+    c.branches = (int)ConfNumOpt(d, sec, "branches", 20);
+    c.branchMin = (int)ConfNumOpt(d, sec, "branch_min", 2);
+    c.branchMax = (int)ConfNumOpt(d, sec, "branch_max", 6);
+    c.density = ConfNumOpt(d, sec, "density", 4.0);
+    c.tourBranches = (int)ConfNumOpt(d, sec, "tour_branches", 0);
+    c.plazas = (int)ConfNumOpt(d, sec, "plazas", 8);
+    if (c.width > MAP_GRID - 512 || c.height > MAP_GRID - 512) { ConfError(d, 0, "Layout '%s': Karten dürfen höchstens %d Pixel groß sein", c.name, MAP_GRID - 512); return 0; }
+    c.density *= cfg.monster_density;
+    Layouts[idx] = MapgenBuildLayout(&c);
+    if (!Layouts[idx]) { ConfError(d, 0, "Layout '%s' konnte nicht erzeugt werden (Größe mindestens 4096, spacing mindestens 1000)", c.name); return 0; }
+    LayoutStyle[idx] = c.style;
+    MapgenRegister(idx, Layouts[idx], c.style, MAPGEN_VARIANTS);
+    Template *t = &Templates[idx];
+    double sdx, sdy;
+    MapgenLayoutInfo(Layouts[idx], &t->startX, &t->startY, &sdx, &sdy, &t->way, &t->nWay, &t->spawn, &t->nSpawn, &t->pathLen);
+    t->angle = atan2(sdx, -sdy) * 180.0 / 3.14159265358979;     /* Blickrichtung (0 = nach oben, 90 = rechts) */
+    return 1;
 }
 
 static int LoadMapsDat(const char *dir) {
@@ -172,23 +164,31 @@ static int LoadMapsDat(const char *dir) {
     char path[256]; ConfDoc d;
     snprintf(path, sizeof path, "%s%smaps.dat", dir, *dir ? "/" : "");
     if (!ConfLoad(&d, path)) { fprintf(stderr, "Fehler: %s nicht gefunden\n", path); return 1; }
-    memset(Templates, 0, sizeof Templates);
+    FreeLayouts();
     StageCount = 0;
 
-    TemplateCount = ConfSectionCount(&d, "map");
+    TemplateCount = ConfSectionCount(&d, "layout");
     StoryChapters = ConfSectionCount(&d, "chapter");
     TempleCount = ConfSectionCount(&d, "temple");
     RuinsCount = ConfSectionCount(&d, "ruins");
-    if (TemplateCount < 1 || TemplateCount > MAX_TEMPLATES) { ConfError(&d, 0, "Anzahl [map]: %d (erlaubt 1 bis %d)", TemplateCount, MAX_TEMPLATES); TemplateCount = TemplateCount < 1 ? 1 : MAX_TEMPLATES; }
+    if (TemplateCount < 1 || TemplateCount > MAX_TEMPLATES) { ConfError(&d, 0, "Anzahl [layout]: %d (erlaubt 1 bis %d)", TemplateCount, MAX_TEMPLATES); ConfFree(&d); return confErrors - before; }
     if (StoryChapters < 1 || StoryChapters > MAX_CHAPTERS) { ConfError(&d, 0, "Anzahl [chapter]: %d (erlaubt 1 bis %d)", StoryChapters, MAX_CHAPTERS); StoryChapters = StoryChapters < 1 ? 1 : MAX_CHAPTERS; }
     if (TempleCount > MAX_CHAPTERS) TempleCount = MAX_CHAPTERS;
     if (RuinsCount > MAX_CHAPTERS) RuinsCount = MAX_CHAPTERS;
-    StoryMapsPerChapter = TemplateCount;
+    StoryMapsPerChapter = 0; TempleLayout = RuinsLayout = -1;
+    for (int m = 0; m < TemplateCount; m++) {
+        if (!ParseLayout(&d, ConfSection(&d, "layout", m), m)) continue;
+        if (LayoutStyle[m] == MAPSTYLE_FIELD) StoryLayout[StoryMapsPerChapter++] = m;
+        else if (LayoutStyle[m] == MAPSTYLE_TEMPLE && TempleLayout < 0) TempleLayout = m;
+        else if (LayoutStyle[m] == MAPSTYLE_RUINS && RuinsLayout < 0) RuinsLayout = m;
+    }
+    if (StoryMapsPerChapter < 1) { ConfError(&d, 0, "mindestens ein [layout] mit style = field wird gebraucht"); ConfFree(&d); return confErrors - before; }
+    if (TempleCount && TempleLayout < 0) { ConfError(&d, 0, "[temple] braucht ein [layout] mit style = temple"); TempleCount = 0; }
+    if (RuinsCount && RuinsLayout < 0) { ConfError(&d, 0, "[ruins] braucht ein [layout] mit style = ruins"); RuinsCount = 0; }
     if (StoryChapters * StoryMapsPerChapter + TempleCount + RuinsCount > MAX_STAGES) {
         ConfError(&d, 0, "zu viele Karten insgesamt (%d, max. %d)", StoryChapters * StoryMapsPerChapter + TempleCount + RuinsCount, MAX_STAGES);
         ConfFree(&d); return confErrors - before;
     }
-    for (int m = 0; m < TemplateCount; m++) ParseMap(&d, ConfSection(&d, "map", m), &Templates[m]);
 
     for (int c = 0; c < StoryChapters; c++) {
         int sec = ConfSection(&d, "chapter", c);
@@ -197,6 +197,8 @@ static int LoadMapsDat(const char *dir) {
         double lo = ConfNum(&d, sec, "level_first"), hi = ConfNum(&d, sec, "level_last");
         int party = (int)ConfNumOpt(&d, sec, "party", 1);
         if (party < 1 || party > 2) { ConfError(&d, 0, "Kapitel %d: party muss 1 oder 2 sein", c + 1); party = 1; }
+        int variant = (int)ConfNumOpt(&d, sec, "variant", VariantFor(c, StoryChapters) + 1) - 1;
+        if (variant < 0 || variant >= MAPGEN_VARIANTS) { ConfError(&d, 0, "Kapitel %d: variant muss 1 bis %d sein", c + 1, MAPGEN_VARIANTS); variant = 0; }
         for (int m = 0; m < StoryMapsPerChapter; m++) {
             StageDef *s = &Stages[StageCount];
             memset(s, 0, sizeof *s);
@@ -205,7 +207,7 @@ static int LoadMapsDat(const char *dir) {
             s->level = (int)(lv + 0.5);
             if (s->level < 1) s->level = 1;
             if (s->level > 100) s->level = 100;
-            s->tmpl = m;
+            s->tmpl = StoryLayout[m]; s->variant = variant;
             s->partyMax = party;
             s->hpMul = party > 1 ? cfg.party_hp_mul : 1.0;
             s->atkMul = 1.0; s->xpMul = 1.0;
@@ -225,9 +227,10 @@ static int LoadMapsDat(const char *dir) {
             const char *nm = ConfStr(&d, sec, "name", 1);
             snprintf(s->name, sizeof s->name, "%.39s", nm ? nm : "?");
             snprintf(kind == 0 ? TempleNames[k] : RuinsNames[k], 40, "%.39s", s->name);
-            int map = (int)ConfNum(&d, sec, "map");
-            if (map < 1 || map > TemplateCount) { ConfError(&d, 0, "%s %d: map %d existiert nicht (1 bis %d)", sname, k + 1, map, TemplateCount); map = 1; }
-            s->tmpl = map - 1;
+            s->tmpl = kind == 0 ? TempleLayout : RuinsLayout;
+            int variant = (int)ConfNumOpt(&d, sec, "variant", VariantFor(k, cnt) + 1) - 1;
+            if (variant < 0 || variant >= MAPGEN_VARIANTS) { ConfError(&d, 0, "%s %d: variant muss 1 bis %d sein", sname, k + 1, MAPGEN_VARIANTS); variant = 0; }
+            s->variant = variant;
             s->level = (int)ConfNum(&d, sec, "level");
             if (s->level < 1) s->level = 1;
             if (s->level > 100) s->level = 100;

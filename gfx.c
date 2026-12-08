@@ -2,18 +2,8 @@
  * Ein kleiner Software-Rasterizer mit Kantenglättung zeichnet in RGBA-Puffer,
  * aus denen Texturen entstehen. (wird von game.c eingebunden) */
 
-typedef struct { int w, h; unsigned int *px; } Gfx;        /* Pixel als RGBA-Bytes: R | G<<8 | B<<16 | A<<24 */
+#include "raster.h"
 
-#define GC(r, g, b)      ((unsigned int)(((r) & 255) | (((g) & 255) << 8) | (((b) & 255) << 16)))
-#define GFX_R(c) ((int)((c) & 255))
-#define GFX_G(c) ((int)(((c) >> 8) & 255))
-#define GFX_B(c) ((int)(((c) >> 16) & 255))
-
-static Gfx GfxNew(int w, int h) {
-    Gfx g; g.w = w; g.h = h; g.px = (unsigned int *)calloc((size_t)w * h, 4);
-    return g;
-}
-static void GfxFree(Gfx *g) { free(g->px); g->px = NULL; }
 /* Entwicklungshilfe: PANOPTYCUS_GFXDUMP=<Ordner> schreibt jede erzeugte Grafik als .ppm (auf grauem Grund) */
 static void GfxDump(const Gfx *g) {
     static int n = 0;
@@ -30,128 +20,6 @@ static void GfxDump(const Gfx *g) {
     fclose(f);
 }
 static int GfxToImage(Gfx *g) { GfxDump(g); int id = CreateImageFromPixels(g->w, g->h, g->px); GfxFree(g); return id; }
-
-/* Farbe c (nur RGB) mit Deckkraft a (0..1) über den Pixel legen */
-static void GfxBlend(Gfx *g, int x, int y, unsigned int c, double a) {
-    if (x < 0 || y < 0 || x >= g->w || y >= g->h || a <= 0) return;
-    if (a > 1) a = 1;
-    unsigned int d = g->px[y * g->w + x];
-    double da = ((d >> 24) & 255) / 255.0;
-    double oa = a + da * (1 - a);
-    if (oa <= 0) return;
-    double r = (GFX_R(c) * a + GFX_R(d) * da * (1 - a)) / oa;
-    double gg = (GFX_G(c) * a + GFX_G(d) * da * (1 - a)) / oa;
-    double b = (GFX_B(c) * a + GFX_B(d) * da * (1 - a)) / oa;
-    g->px[y * g->w + x] = GC((int)(r + 0.5), (int)(gg + 0.5), (int)(b + 0.5)) | ((unsigned int)(oa * 255 + 0.5) << 24);
-}
-static double GfxCov(double d) { double a = 0.5 - d; return a < 0 ? 0 : a > 1 ? 1 : a; }   /* Kantenabdeckung aus Abstand (Pixel) */
-
-static void GfxFill(Gfx *g, unsigned int c, int a) {
-    for (int i = 0; i < g->w * g->h; i++) g->px[i] = c | ((unsigned int)a << 24);
-}
-
-/* Farbverlauf-Hilfe: t = 0..1 zwischen zwei Farben */
-static unsigned int GfxMix(unsigned int a, unsigned int b, double t) {
-    if (t < 0) t = 0;
-    if (t > 1) t = 1;
-    return GC((int)(GFX_R(a) + (GFX_R(b) - GFX_R(a)) * t), (int)(GFX_G(a) + (GFX_G(b) - GFX_G(a)) * t), (int)(GFX_B(a) + (GFX_B(b) - GFX_B(a)) * t));
-}
-
-/* Ellipse; shade > 0: Verlauf von hell (oben links) nach dunkel */
-static void GfxEllipseS(Gfx *g, double cx, double cy, double rx, double ry, unsigned int c, unsigned int c2, double alpha) {
-    int x0 = (int)(cx - rx - 2), x1 = (int)(cx + rx + 2), y0 = (int)(cy - ry - 2), y1 = (int)(cy + ry + 2);
-    double rm = rx < ry ? rx : ry;
-    for (int y = y0; y <= y1; y++) for (int x = x0; x <= x1; x++) {
-        double dx = (x + 0.5 - cx) / rx, dy = (y + 0.5 - cy) / ry;
-        double d = (sqrt(dx * dx + dy * dy) - 1.0) * rm;
-        double cv = GfxCov(d);
-        if (cv <= 0) continue;
-        double t = (dx * 0.5 + dy * 0.8 + 1.0) / 2.0;
-        GfxBlend(g, x, y, c == c2 ? c : GfxMix(c, c2, t), cv * alpha);
-    }
-}
-static void GfxEllipse(Gfx *g, double cx, double cy, double rx, double ry, unsigned int c, double alpha) { GfxEllipseS(g, cx, cy, rx, ry, c, c, alpha); }
-static void GfxCircle(Gfx *g, double cx, double cy, double r, unsigned int c, double alpha) { GfxEllipseS(g, cx, cy, r, r, c, c, alpha); }
-/* Ellipse mit schwarzem Rand (Strichstärke o) */
-static void GfxEllipseO(Gfx *g, double cx, double cy, double rx, double ry, double o, unsigned int c, unsigned int c2) {
-    GfxEllipse(g, cx, cy, rx + o, ry + o, 0, 1);
-    GfxEllipseS(g, cx, cy, rx, ry, c, c2, 1);
-}
-static void GfxRing(Gfx *g, double cx, double cy, double rx, double ry, double th, unsigned int c, double alpha) {
-    int x0 = (int)(cx - rx - th - 2), x1 = (int)(cx + rx + th + 2), y0 = (int)(cy - ry - th - 2), y1 = (int)(cy + ry + th + 2);
-    double rm = rx < ry ? rx : ry;
-    for (int y = y0; y <= y1; y++) for (int x = x0; x <= x1; x++) {
-        double dx = (x + 0.5 - cx) / rx, dy = (y + 0.5 - cy) / ry;
-        double d = fabs(sqrt(dx * dx + dy * dy) - 1.0) * rm - th / 2;
-        GfxBlend(g, x, y, c, GfxCov(d) * alpha);
-    }
-}
-/* Strecke mit runden Enden, Radius r0 -> r1 */
-static void GfxCapsule(Gfx *g, double x0, double y0, double x1, double y1, double r0, double r1, unsigned int c, double alpha) {
-    double rm = r0 > r1 ? r0 : r1;
-    int ax = (int)(fmin(x0, x1) - rm - 2), bx = (int)(fmax(x0, x1) + rm + 2), ay = (int)(fmin(y0, y1) - rm - 2), by = (int)(fmax(y0, y1) + rm + 2);
-    double vx = x1 - x0, vy = y1 - y0, l2 = vx * vx + vy * vy;
-    for (int y = ay; y <= by; y++) for (int x = ax; x <= bx; x++) {
-        double px = x + 0.5 - x0, py = y + 0.5 - y0;
-        double t = l2 > 0 ? (px * vx + py * vy) / l2 : 0; if (t < 0) t = 0; if (t > 1) t = 1;
-        double dx = px - vx * t, dy = py - vy * t;
-        double d = sqrt(dx * dx + dy * dy) - (r0 + (r1 - r0) * t);
-        GfxBlend(g, x, y, c, GfxCov(d) * alpha);
-    }
-}
-static void GfxLine(Gfx *g, double x0, double y0, double x1, double y1, double w, unsigned int c) { GfxCapsule(g, x0, y0, x1, y1, w / 2, w / 2, c, 1); }
-
-static void GfxRRect(Gfx *g, double x0, double y0, double x1, double y1, double r, unsigned int c, double alpha) {
-    double cx = (x0 + x1) / 2, cy = (y0 + y1) / 2, hx = (x1 - x0) / 2 - r, hy = (y1 - y0) / 2 - r;
-    for (int y = (int)y0 - 2; y <= (int)y1 + 2; y++) for (int x = (int)x0 - 2; x <= (int)x1 + 2; x++) {
-        double qx = fabs(x + 0.5 - cx) - hx, qy = fabs(y + 0.5 - cy) - hy;
-        double ox = qx > 0 ? qx : 0, oy = qy > 0 ? qy : 0;
-        double d = sqrt(ox * ox + oy * oy) + fmin(fmax(qx, qy), 0) - r;
-        GfxBlend(g, x, y, c, GfxCov(d) * alpha);
-    }
-}
-
-/* Polygon (gerade-ungerade-Regel) mit 3x3-Überabtastung */
-static void GfxPoly(Gfx *g, const double *pt, int n, unsigned int c, double alpha) {
-    double minx = 1e9, maxx = -1e9, miny = 1e9, maxy = -1e9;
-    for (int i = 0; i < n; i++) { minx = fmin(minx, pt[2 * i]); maxx = fmax(maxx, pt[2 * i]); miny = fmin(miny, pt[2 * i + 1]); maxy = fmax(maxy, pt[2 * i + 1]); }
-    for (int y = (int)miny - 1; y <= (int)maxy + 1; y++) for (int x = (int)minx - 1; x <= (int)maxx + 1; x++) {
-        int hit = 0;
-        for (int sy = 0; sy < 3; sy++) for (int sx = 0; sx < 3; sx++) {
-            double px = x + (sx + 0.5) / 3, py = y + (sy + 0.5) / 3; int in = 0;
-            for (int i = 0, j = n - 1; i < n; j = i++) {
-                double xi = pt[2 * i], yi = pt[2 * i + 1], xj = pt[2 * j], yj = pt[2 * j + 1];
-                if (((yi > py) != (yj > py)) && (px < (xj - xi) * (py - yi) / (yj - yi) + xi)) in = !in;
-            }
-            hit += in;
-        }
-        if (hit) GfxBlend(g, x, y, c, alpha * hit / 9.0);
-    }
-}
-
-/* Blatt/Feder von (x0,y0) nach (x1,y1): spitz zulaufend, Breite w; mit Rand */
-static void GfxLeaf(Gfx *g, double x0, double y0, double x1, double y1, double w, unsigned int c, unsigned int edge) {
-    double pt[48]; int n = 0;
-    double dx = x1 - x0, dy = y1 - y0, l = sqrt(dx * dx + dy * dy); if (l < 1e-6) return;
-    double nx = -dy / l, ny = dx / l;
-    for (int side = 0; side < 2; side++)
-        for (int i = 0; i <= 10; i++) {
-            int k = side ? 10 - i : i;
-            double t = k / 10.0, ww = w * sin(3.14159265 * pow(t, 0.75)) * 0.5 * (side ? -1 : 1);
-            pt[2 * n] = x0 + dx * t + nx * ww; pt[2 * n + 1] = y0 + dy * t + ny * ww; n++;
-        }
-    double big[48];
-    double mx = (x0 + x1) / 2, my = (y0 + y1) / 2;
-    for (int i = 0; i < n; i++) { big[2 * i] = mx + (pt[2 * i] - mx) * 1.06 + (pt[2 * i] - mx > 0 ? 1 : -1) * 0.8; big[2 * i + 1] = my + (pt[2 * i + 1] - my) * 1.06; }
-    GfxPoly(g, big, n, edge, 1);
-    GfxPoly(g, pt, n, c, 1);
-}
-
-/* einfaches, wiederholbares Hash-Rauschen (für Texturen) */
-static unsigned int GfxHash(unsigned int a, unsigned int b) {
-    unsigned int h = a * 374761393u + b * 668265263u; h = (h ^ (h >> 13)) * 1274126177u; return h ^ (h >> 16);
-}
-static double GfxRnd(unsigned int a, unsigned int b) { return (GfxHash(a, b) & 0xFFFFFF) / 16777216.0; }
 
 /* ================================================================== */
 /* Heldenköpfe (Draufsicht, 256x256; die Nase liegt im Mittelpunkt,    */

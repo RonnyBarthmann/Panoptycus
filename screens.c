@@ -124,7 +124,7 @@ static void HeroScreenInput(int h) {
     Instance *I = &instances[H->inst];
     if (uiClick || uiDown) {
         int mon = -1;
-        if (uiClick) for (int i = 0; i < MAX_MONSTERS; i++)
+        if (uiClick) for (int i = 0; i < I->nMon; i++)
             if (I->mon[i].alive && Dist(wx, wy, I->mon[i].x, I->mon[i].y) < I->mon[i].radius + 14) { mon = i; break; }
         if (mon >= 0) { H->focus = mon; H->manualTimer = 240; }
         else if (uiDown) { H->focus = -1; H->xTarget = wx; H->yTarget = wy; H->manualTimer = 120; }   /* Maus halten = dauerhaft laufen */

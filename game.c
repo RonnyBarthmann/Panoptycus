@@ -10,7 +10,8 @@
 #include "view.h"
 
 #define DEBUG 1
-#define SAVE_MAGIC  0x50414E34u   /* "PAN4" */
+#define SAVE_MAGIC     0x50414E35u   /* "PAN5": mit Zeitstempel und Kartenaufbau */
+#define SAVE_MAGIC_OLD 0x50414E34u   /* "PAN4": 10 Kapitel x 5 Karten */
 
 #define MOUSEBUTTON_Left 1
 #define MOUSEBUTTON_Right 2
@@ -33,28 +34,64 @@ static int renderHeight;
 /* Speichern / Laden                                                  */
 /* ================================================================== */
 
-typedef struct { unsigned int magic; int stageCount; int heroSize, playerSize; } SaveHeader;
+typedef struct { unsigned int magic; int stageCount, heroSize, playerSize; } SaveHeader;
+typedef struct { long long saveTime; int chapters, perChapter, tail; } SaveHeaderExt;   /* ab PAN5 */
+
+static long long gLoadedSaveTime = 0;       /* Zeitpunkt des geladenen Spielstands (0 = unbekannt) */
 
 static void SaveGame(void) {
     FILE *f = fopen(PathSave(), "wb");
     if (!f) return;
     SaveHeader h = { SAVE_MAGIC, StageCount, (int)sizeof heroes, (int)sizeof player };
+    SaveHeaderExt e = { (long long)time(NULL), StoryChapters, StoryMapsPerChapter, StageCount - StoryChapters * StoryMapsPerChapter };
     fwrite(&h, sizeof h, 1, f);
+    fwrite(&e, sizeof e, 1, f);
     fwrite(&player, sizeof player, 1, f);
     fwrite(heroes, sizeof heroes, 1, f);
     fclose(f);
+}
+
+/* Stage-Nummer eines älteren Spielstands (anderer Kartenaufbau) in die heutige umrechnen (-1 = gibt es nicht mehr) */
+static int RemapStage(int s, const SaveHeaderExt *e) {
+    if (s < 0) return s;
+    int oldStory = e->chapters * e->perChapter;
+    if (s < oldStory) {
+        int c = s / e->perChapter, m = s % e->perChapter;
+        if (c >= StoryChapters) return -1;
+        return c * StoryMapsPerChapter + m * StoryMapsPerChapter / e->perChapter;
+    }
+    int k = s - oldStory;
+    return k < StageCount - StoryChapters * StoryMapsPerChapter ? StoryChapters * StoryMapsPerChapter + k : -1;
 }
 
 /* liest nur die Rohdaten (player, heroes); 0 bei fehlender/unpassender Datei */
 static int LoadSaveRaw(void) {
     FILE *f = fopen(PathSave(), "rb");
     if (!f) return 0;
-    SaveHeader h;
-    int ok = fread(&h, sizeof h, 1, f) == 1 && h.magic == SAVE_MAGIC &&
-             h.heroSize == (int)sizeof heroes && h.playerSize == (int)sizeof player &&
-             fread(&player, sizeof player, 1, f) == 1 && fread(heroes, sizeof heroes, 1, f) == 1;
+    SaveHeader h; SaveHeaderExt e;
+    int ok = fread(&h, sizeof h, 1, f) == 1 && (h.magic == SAVE_MAGIC || h.magic == SAVE_MAGIC_OLD) &&
+             h.heroSize == (int)sizeof heroes && h.playerSize == (int)sizeof player;
+    if (ok && h.magic == SAVE_MAGIC) ok = fread(&e, sizeof e, 1, f) == 1;
+    else { e.saveTime = 0; e.chapters = 10; e.perChapter = 5; e.tail = h.stageCount - 50; }
+    ok = ok && fread(&player, sizeof player, 1, f) == 1 && fread(heroes, sizeof heroes, 1, f) == 1;
     fclose(f);
-    return ok;
+    if (!ok) return 0;
+    gLoadedSaveTime = e.saveTime;
+    if (e.chapters != StoryChapters || e.perChapter != StoryMapsPerChapter || e.tail != StageCount - StoryChapters * StoryMapsPerChapter) {
+        unsigned char old[MAX_STAGES]; memcpy(old, player.cleared, sizeof old);
+        memset(player.cleared, 0, sizeof player.cleared);
+        int oldCount = e.chapters * e.perChapter + e.tail; if (oldCount > MAX_STAGES) oldCount = MAX_STAGES;
+        for (int s = 0; s < oldCount; s++) {
+            if (!old[s]) continue;
+            int n = RemapStage(s, &e);
+            if (n < 0) continue;
+            player.cleared[n] = 1;
+            if (s < e.chapters * e.perChapter)         /* alle Karten bis zur neuen Entsprechung gelten als geschafft */
+                for (int m = n - n % StoryMapsPerChapter; m <= n; m++) player.cleared[m] = 1;
+        }
+        for (int i = 0; i < MAX_HEROES; i++) if (heroes[i].isHero) heroes[i].stage = RemapStage(heroes[i].stage, &e);
+    }
+    return 1;
 }
 
 static int LoadGame(void) {
@@ -65,7 +102,6 @@ static int LoadGame(void) {
         if (!heroes[i].isHero || stageOf[i] < 0 || heroes[i].inst >= 0) continue;
         int p = partnerOf[i];
         if (p < 0 || !heroes[p].isHero || stageOf[p] != stageOf[i] || heroes[p].inst >= 0) p = -1;
-        double hp = heroes[i].hp; (void)hp;
         StartStage(i, stageOf[i], p);
     }
     for (int i = 0; i < MAX_HEROES; i++) if (heroes[i].isHero) RecalcHero(i);
@@ -171,9 +207,74 @@ void GameSetEditor(int on) { editorMode = on; }
 
 #include "editor.c"
 
+/* Bild auf das Fenster skalieren (wie in der Hauptschleife) */
+static void PresentCanvas(int Canvas, const View *view) {
+    int ww = WindowWidth(), wh = WindowHeight();
+    double sx = (double)ww / ((double)wh * renderWidth / renderHeight);
+    double sy = (double)wh / ((double)ww * renderHeight / renderWidth);
+    if (sy < sx) sy = 1; else sx = 1;
+    int rw = (int)((double)ww / sx), rh = (int)((double)wh / sy);
+    ViewRect vr = ViewGetRect(view, ww, wh, rw, rh);
+    DrawOutput(0);
+    DrawImage(VoidBG, 0, 0, ww, wh);
+    DrawImage(Canvas, (int)floor(vr.x + 0.5), (int)floor(vr.y + 0.5), (int)floor(vr.w + 0.5), (int)floor(vr.h + 0.5));
+    { static int shot = 0; if (!shot && getenv("PANOPTYCUS_OFFLINE_SHOT")) { shot = 1; SaveScreenshot(getenv("PANOPTYCUS_OFFLINE_SHOT")); } }   /* Test-Hook */
+    FlipBuffers();
+}
+
+/* Offline-Fortschritt: die Zeit seit dem letzten Speichern (höchstens offline_max_hours) wird nachgespielt.
+ * Währenddessen liegt ein Fenster mit Fortschrittsbalken über dem Spiel; Eingaben gelten nur ESC (überspringen)
+ * und dem Schließen des Fensters. Der Hintergrund wird alle 500 ms neu gezeichnet. */
+static void OfflineProgress(int Canvas, int *heroCanvas, const View *view) {
+    if (gLoadedSaveTime <= 0 || cfg.offline_max_hours <= 0) return;
+    double away = difftime(time(NULL), (time_t)gLoadedSaveTime);
+    if (away < 30) return;
+    double maxSec = cfg.offline_max_hours * 3600.0;
+    double simSec = away > maxSec ? maxSec : away;
+    double gs = cfg.gamespeed; if (gs < 0) gs = 0; if (gs > 1000) gs = 1000;
+    double total = simSec * 60.0 * gs, done = 0;
+    if (total < 60) return;
+    MapgenSetSync(1);
+    double tStart = GetTimeSeconds(), lastDraw = -1;
+    int aborted = 0;
+    while (done < total && !aborted && !ShouldQuit()) {
+        double t0 = GetTimeSeconds();
+        while (done < total && GetTimeSeconds() - t0 < 0.5) {         /* 500 ms rechnen */
+            for (int i = 0; i < 200 && done < total; i++, done += 1.0) {
+                SimStep(); engineStep++;
+                if (++player.shopTimer >= RestockFrames()) ShopRestock();
+            }
+        }
+        MapgenFrame();
+        /* Bild: Spiel im Hintergrund, darüber der Fortschritt */
+        uiMX = uiMY = -1000; uiClick = uiRClick = uiDown = 0; uiWheel = 0; uiClickUsed = 1; uiTipItem = NULL;
+        DrawOutput(Canvas);
+        DrawImageScaled(CanvasBG, 0, 0, 1920, 1080);
+        GridScreen(heroCanvas, Canvas);
+        DrawOutput(Canvas);
+        UiFillA(0, 0, 1920, 1080, 0x000000, 170);
+        double w = 900, h = 220, x = (1920 - w) / 2, y = (1080 - h) / 2;
+        UiPanel(x, y, w, h);
+        UiTextC(960, y + 22, 38, 0xFFFFFF, "Offline-Fortschritt");
+        double frac = total > 0 ? done / total : 1;
+        UiBar(x + 40, y + 90, w - 80, 36, frac, 0x57C257);
+        char buf[160];
+        double doneSec = done / (60.0 * (gs > 0 ? gs : 1));
+        snprintf(buf, sizeof buf, "%d %%  -  %dh %02dmin von %dh %02dmin nachgespielt", (int)(frac * 100), (int)(doneSec / 3600), ((int)doneSec / 60) % 60, (int)(simSec / 3600), ((int)simSec / 60) % 60);
+        UiTextC(960, y + 140, 26, 0xE0E0E0, buf);
+        UiTextC(960, y + 178, 20, 0xA0A0A0, "ESC = überspringen");
+        (void)lastDraw; (void)tStart;
+        PresentCanvas(Canvas, view);
+        int key;
+        while ((key = GetKey()) != 0) if (key == 27) aborted = 1;      /* alle anderen Eingaben werden verworfen */
+    }
+    MapgenSetSync(0);
+    for (int i = 0; i < MAX_HEROES; i++) if (heroes[i].isHero) heroes[i].focus = -1;
+}
+
 void GameMain(void) {
     engineStep = 0;
-    InitMapTiles();
+    InitMaps();
     renderHeight = (int)cfg.render_height;
     if (renderHeight < 200) renderHeight = 200;
     ApplyDisplaySettings(1);
@@ -198,6 +299,8 @@ void GameMain(void) {
     double simAcc = 0, lastTime = GetTimeSeconds();
     time_t lastSave = time(NULL);
     View view; ViewReset(&view);
+    if (getenv("PANOPTYCUS_OFFLINE") && !getenv("PANOPTYCUS_SIM")) gLoadedSaveTime = (long long)time(NULL) - atoll(getenv("PANOPTYCUS_OFFLINE"));   /* Test-Hook */
+    if (!getenv("PANOPTYCUS_SIM")) OfflineProgress(Canvas, heroCanvas, &view);
     if (getenv("PANOPTYCUS_TEST_ZOOM")) sscanf(getenv("PANOPTYCUS_TEST_ZOOM"), "%lf,%lf,%lf", &view.zoom, &view.u0, &view.v0);   /* Test-Hook: Startansicht */
     SetPauseCallback(SaveGame);                               /* App im Hintergrund (Android): sofort speichern */
 
@@ -209,6 +312,7 @@ void GameMain(void) {
             player.level = 100;
             for (int c = 1; c < n && c < CLASS_COUNT; c++) { int h = CreateHero(c); if (h >= 0) StartStage(h, 0, -1); }
         }
+        if (getenv("PANOPTYCUS_SIM_STAGE")) { int hs = FirstHero(); memset(player.cleared, 1, sizeof player.cleared); StartStage(hs, atoi(getenv("PANOPTYCUS_SIM_STAGE")), -1); heroes[hs].level = 100; RecalcHero(hs); heroes[hs].hp = heroes[hs].hpMax; }
         for (long f = 0; f < frames; f++) {
             SimStep(); engineStep++;
             if (f % 36000 == 35999 || f == frames - 1) {
@@ -218,8 +322,8 @@ void GameMain(void) {
                     printf("  %-14s Lv %3d  Karte %-24s Kisten %2d  Kills %lld  HP %.0f/%.0f\n", heroes[h].name, heroes[h].level,
                            heroes[h].stage >= 0 ? Stages[heroes[h].stage].name : "-", HeroChestTotal(h), heroes[h].kills, heroes[h].hp, heroes[h].hpMax);
                 if (getenv("PANOPTYCUS_SIM_VERBOSE")) for (int h = 0; h < MAX_HEROES; h++) if (heroes[h].isHero && heroes[h].inst >= 0) {
-                    int alive = 0; for (int m = 0; m < MAX_MONSTERS; m++) alive += instances[heroes[h].inst].mon[m].alive;
-                    printf("    %s pos %.0f,%.0f wp %d/%d alive %d state %d walking %d retreat %d atk %d skill %d\n", heroes[h].name, heroes[h].x, heroes[h].y,
+                    int alive = 0; for (int m = 0; m < instances[heroes[h].inst].nMon; m++) alive += instances[heroes[h].inst].mon[m].alive;
+                    printf("    coll %d pathv %.1f\n", getMapCollision((int)heroes[h].x,(int)heroes[h].y), MapgenPathValue(heroes[h].x,heroes[h].y)); printf("    %s pos %.0f,%.0f wp %d/%d alive %d state %d walking %d retreat %d atk %d skill %d\n", heroes[h].name, heroes[h].x, heroes[h].y,
                            heroes[h].waypoint, Templates[Stages[heroes[h].stage].tmpl].nWay, alive, instances[heroes[h].inst].state, heroes[h].walking, heroes[h].retreat, heroes[h].attacking, heroes[h].skilling);
                 }
             }
@@ -277,6 +381,7 @@ void GameMain(void) {
         if (simAcc > 2.0 + gs * 15.0) simAcc = 2.0 + gs * 15.0;
         if (time(NULL) - lastSave >= (time_t)cfg.autosave_seconds) { SaveGame(); lastSave = time(NULL); }
         SyncLayouts();
+        MapgenFrame();
         if (!heroes[activeHero].isHero) activeHero = FirstHero();
 
         /* ---- Zeichnen ---- */
@@ -307,4 +412,5 @@ void GameMain(void) {
         engineStep++;
     }
     SaveGame();
+    ShutdownMaps();
 }

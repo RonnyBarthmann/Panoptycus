@@ -48,11 +48,10 @@ cp -r "$ROOT/android/template/." "$PROJECT/"
 # ---- Spiel-Quellen ----
 cp "$ROOT"/*.c "$ROOT"/*.h "$ROOT"/*.inc "$JNI/src/"
 
-# ---- Daten: assets/ und data/ landen im APK-Ordner assets/ (gleiche relative Pfade wie am Desktop) ----
+# ---- Daten: data/ landet im APK-Ordner assets/ (gleiche relative Pfade wie am Desktop).
+#      Grafiken und Karten werden zur Laufzeit erzeugt; assets/map enthält nur Entwickler-Material und kommt nicht ins APK.
 rm -rf "$ASSETS"
-mkdir -p "$ASSETS/assets" "$ASSETS/data"
-cp -r "$ROOT/assets/." "$ASSETS/assets/"
-find "$ASSETS/assets/map" -name '*Top.png' -delete          # Overlay-Ebenen: derzeit ohne Inhalt, unter Android ungenutzt
+mkdir -p "$ASSETS/data"
 for f in maps.dat monsters.dat strength.dat tiers.dat panoptycus.default.conf; do cp "$ROOT/data/$f" "$ASSETS/data/"; done
 
 # ---- Debug-Schlüssel sicherstellen (zum Signieren) ----

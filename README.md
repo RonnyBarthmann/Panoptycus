@@ -14,7 +14,9 @@ Bauen: `make` (benötigt SDL2, SDL2_image). Android-APK: `make android` (einmali
 - Kisten pro Kill (1/10 … 1/1M), Tragekapazität 10 + bis 60 durch Beutel/Brustrüstung
 - 14 Ausrüstungsplätze, Tränke (dauerhaft, laden sich bei Kills auf), Ringe, Amulette, Flügel
 - Handwerk, Item-Verbesserung (Stufe 0–21, 19→21 per Zufallssprung), Shop (nur Material)
-- Kapitel und Karten aus `data/maps.dat` (Standard: 10 Kapitel à 5 Karten), dazu "Tempel" und "Ruinen" (jeweils auf der 5. Originalkarte)
+- Alle Grafiken (Helden, Monster, Symbole) und alle Karten werden beim Start bzw. während des Spiels **erzeugt**; im Ordner `assets/` liegt nur noch Entwickler-Material (`assets/map`, wird nicht mehr benutzt).
+- Karten: 12 Layouts (10 Geschichts-Karten je Kapitel, 1 Tempel, 1 Ruinen) aus `data/maps.dat`, jedes in 10 Gestaltungen (Kapitel 1 = friedlich, Kapitel 10 = Endzeit; Tempel/Ruinen werden mit der Nummer dunkler). Wege sind 500 Pixel breit (100 Pixel = 1 m), Karten 16k x 32k Pixel (Tempel/Ruinen 64k x 64k) mit Seitengassen, Häusern, Bäumen, Teichen, Torbögen u.v.m. Kartenstücke (Standard 512 x 512) entstehen bei Bedarf in Hintergrund-Threads, innerhalb einer Speichergrenze (`map_*` in `panoptycus.conf`); nicht mehr gebrauchte Stücke werden verworfen.
+- Offline-Fortschritt: Beim Start wird die Zeit seit dem letzten Speichern (höchstens `offline_max_hours`, Standard 8 h) nachgespielt (Fortschrittsbalken, `ESC` überspringt).
 - Ansichten: Vollbild pro Held, 2x2-Raster mit 4 speicherbaren Anordnungen
 - Balancing aus `Strength.ods` (Y3:AU27), logarithmisch
 
@@ -46,7 +48,7 @@ Alle Balancing-Werte liegen in lesbaren Textdateien (`#` = Kommentar, `key = wer
 - `data/strength.dat` – Rechenwerte für Waffen-/Rüstungsstärke.
 - `data/tiers.dat` – Stärke je Stufe (normal … legendär), welche Waffenlevel es je Stufe gibt, stufenabhängige Monstervariablen, Shop-Nachschub (`shop_stock_base/random`, Obergrenze `shop_stock_max`). Die Zahl der Stufen ist fest. Der Nachschub wird zum Vorrat addiert, bis das Maximum erreicht ist.
 - `data/monsters.dat` – Monstertypen.
-- `data/maps.dat` – Kartenvorlagen, Kapitel (Level erste/letzte Karte, linear skaliert), Tempel und Ruinen. Anzahl der Karten, Kapitel, Tempel und Ruinen ist frei wählbar. Achtung: Ändert sich die Kartenzahl, verschieben sich Karten-Indizes alter Spielstände.
+- `data/maps.dat` – Kartenvorlagen, Kapitel (Level erste/letzte Karte, linear skaliert), Tempel und Ruinen. Anzahl der Karten, Kapitel, Tempel und Ruinen ist frei wählbar. Alte Spielstände (10 x 5 Karten) werden beim Laden automatisch auf den neuen Aufbau umgerechnet. Die Beschreibung der `[layout]`-Werte steht im Kopf der Datei.
 
 Bedienung: Zahlenfelder per Klick + Tippen; `+`/`-` und Mausrad ändern den Wert sofort. Namen von Helden sind im Spiel editierbar. Lange Listen haben Scrollbalken und Mausrad-Scrolling. Ansicht "Einstellungen" im Menü für Anzeige und Spielgeschwindigkeit; Änderung von `render_height` wirkt nach Neustart.
 
