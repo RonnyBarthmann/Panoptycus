@@ -117,6 +117,15 @@ static void HeroScreenInput(int h) {
         for (int s = 0; s < 4; s++) if (UiHover(L.skillX + s * (L.size + L.gap), L.skillY, L.size, L.size)) { HeroUseSkill(h, s); uiClickUsed = 1; }
         for (int s = 0; s < 3; s++) if (UiHover(L.potX + s * (L.size + L.gap), L.potY, L.size, L.size)) { HeroUsePotion(h, s); uiClickUsed = 1; }
     }
+    /* Kurz nach dem Öffnen der Ansicht (der Klick dazu zählt sonst als Klick in die Karte) keine Karten-Klicks.
+     * Wird die Funktion länger nicht aufgerufen (andere Ansicht), beginnt beim nächsten Aufruf ein neuer Cooldown. */
+    {
+        static double lastCall = -1, blockUntil = 0;
+        double now = GetTimeSeconds();
+        if (lastCall < 0 || now - lastCall > 0.25) blockUntil = now + cfg.view_click_cooldown_ms / 1000.0;
+        lastCall = now;
+        if (now < blockUntil) return;
+    }
     if (uiClickUsed || H->stage < 0 || H->inst < 0 || H->hp <= 0) return;
     if (HudZone(uiMX, uiMY)) return;
 

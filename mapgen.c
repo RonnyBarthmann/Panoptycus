@@ -1188,9 +1188,9 @@ static void DrawArch(Pen *p, double x, double y, double dx, double dy, unsigned 
         GfxBox(O, px, py, 40, 40, ang, Shade(st, 0.85), 1);
         GfxBox(O, px - 2, py - 2, 31, 31, ang, Shade(st, 1.12), 1);
     }
-    GfxBox(O, x, y, half, 24, ang + 1.5708, Shade(st, 0.78), 1);       /* Querbalken (Bogenkrone von oben) */
-    GfxBox(O, x, y, half - 8, 17, ang + 1.5708, Shade(st, 1.02), 1);
-    GfxBox(O, x - 1, y - 2, half - 20, 7, ang + 1.5708, Shade(st, 1.2), 1);
+    GfxBox(O, x, y, half, 24, ang, Shade(st, 0.78), 1);       /* Querbalken (Bogenkrone von oben) */
+    GfxBox(O, x, y, half - 8, 17, ang, Shade(st, 1.02), 1);
+    GfxBox(O, x - 1, y - 2, half - 20, 7, ang, Shade(st, 1.2), 1);
     for (int i = -3; i <= 3; i++) { double q = i * (half - 40) / 3.0; GfxLine(O, x + nx * q - dx * 15, y + ny * q - dy * 15, x + nx * q + dx * 15, y + ny * q + dy * 15, 2, Shade(st, 0.75)); }
     GfxBox(O, x, y, 22, 22, ang, th->trim, 1);                                  /* Schlussstein */
     GfxBox(O, x, y, 15, 15, ang, Shade(th->trim, 0.7), 1);
@@ -1676,6 +1676,23 @@ int MapgenSegmentAt(double wx, double wy, double *ax, double *ay, double *bx, do
     if (seg < 0 || v > 20) return 0;
     *ax = L->sax[seg]; *ay = L->say[seg]; *bx = L->sbx[seg]; *by = L->sby[seg];
     return 1;
+}
+
+int MapgenSegmentNodes(double wx, double wy, int *child, int *parent) {
+    int li = (int)floor(wx / MAP_GRID), vi = (int)floor(wy / MAP_GRID);
+    if (li < 0 || li >= gNumReg || !gReg[li].L || vi < 0 || vi >= gReg[li].variants) return 0;
+    const MapLayout *L = gReg[li].L;
+    int seg;
+    double v = PathField(L, wx - (double)li * MAP_GRID, wy - (double)vi * MAP_GRID, &seg, NULL);
+    if (seg < 0 || v > 20) return 0;
+    int sn = L->sNode[seg];
+    if (sn < 0) { *child = *parent = -1 - sn; }
+    else { *child = sn; *parent = L->parent[sn]; }
+    return 1;
+}
+
+void MapgenLayoutTree(const MapLayout *l, int *nNode, const double **x, const double **y, const int **parent, const int **kind, int *tourBranches) {
+    *nNode = l->nNode; *x = l->nx; *y = l->ny; *parent = l->parent; *kind = l->kind; *tourBranches = l->conf.tourBranches;
 }
 
 /* 1, wenn die Position auf einem Wegstück liegt, dessen Endpunkt (tx, ty) (Kartenkoordinaten) ist: dann ist der Weg dorthin frei */

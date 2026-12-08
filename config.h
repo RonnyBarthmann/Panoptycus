@@ -132,6 +132,8 @@ int         ConfParseNums(const char *s, double *out, int max);
  X(shop_price_factor,     40,   0, 1e6, 0, "Shop", "Einkaufspreis Material = Verkaufswert * Faktor * Tier-Wachstum^Stufe") \
  X(shop_price_tier_growth, 2,   1,  100, 0, "Shop", "Preisanstieg je Stufe im Shop") \
  X(shop_restock_seconds, 600,   1, 1e6, 0, "Shop", "Sekunden bis zum nächsten Nachschub") \
+ X(autopilot_watchdog_minutes, 10, 0, 1e4, 0, "Autopilot", "Hat ein Held so lange keinen neuen Wegpunkt erreicht (Spielminuten), wird er zum Start versetzt und alle Wegpunkte gelten wieder als unentdeckt (0 = aus)") \
+ X(view_click_cooldown_ms, 500, 0, 5000, 0, "Autopilot", "Nach dem Öffnen einer Helden-Ansicht werden Klicks auf die Karte so lange ignoriert (Millisekunden), damit der Autopilot nicht unterbrochen wird") \
  X(offline_max_hours,       8,   0, 1e4, 0, "Spielstand", "Offline-Fortschritt: höchstens so viele Stunden werden beim Start nachgespielt (0 = aus)")
 
 typedef struct {

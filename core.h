@@ -108,7 +108,7 @@ typedef struct {
     int    autoNext;                 /* nach dem ersten Sieg automatisch zur nächsten Karte */
     int    partner;                  /* zweiter Held auf derselben Karte oder -1 */
     long long kills;
-    int    wpResync;                 /* nach manueller Steuerung: nächsten Wegpunkt neu wählen */
+    int    wpResync;                 /* (unbenutzt, belegt den Platz im Spielstand) */
     unsigned chestMask;              /* Bit t gesetzt = Kisten der Stufe t werden gesammelt */
 } Hero;
 
@@ -129,6 +129,9 @@ typedef struct {
     int    nSpawn;  const MgSpawn *spawn;
     int    nWay;    const double *way;          /* x, y, x, y ... */
     double pathLen;
+    int    nNode;  const double *nodeX, *nodeY; const int *par, *kind;   /* Wegbaum (Wegpunkte), Knoten 0 = Start */
+    int    *cFirst, *cNext;           /* Kinderlisten: Seitengassen zuerst, Hauptweg zuletzt */
+    int    tour;                      /* 1 = Seitengassen werden abgelaufen */
 } Template;
 
 enum { RUN_PLAYING = 0, RUN_CLEARED, RUN_LOST };

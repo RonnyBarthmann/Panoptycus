@@ -41,6 +41,9 @@ void       MapgenFreeLayout(MapLayout *l);
 void       MapgenLayoutInfo(const MapLayout *l, double *startX, double *startY, double *startDirX, double *startDirY,
                             const double **wayXY, int *nWay, const MgSpawn **spawns, int *nSpawn, double *pathLen);
 
+/* Wegbaum: Knoten (Wegpunkte) mit Elternknoten; kind 0 = Hauptweg, 1 = Seitengasse; Knoten 0 = Start, Eltern < Kind */
+void MapgenLayoutTree(const MapLayout *l, int *nNode, const double **x, const double **y, const int **parent, const int **kind, int *tourBranches);
+
 /* ---- Chunk-Verwaltung ---- */
 typedef struct {
     int    chunkSize;               /* 256 .. 2048, Zweierpotenz */
@@ -98,6 +101,7 @@ void MapgenRenderChunk(int layoutIdx, int variant, int cx, int cy, int chunkSize
 
 double MapgenPathValue(double wx, double wy);   /* <0: auf dem Weg (ohne Chunks berechnet) */
 int MapgenSegmentAt(double wx, double wy, double *ax, double *ay, double *bx, double *by);   /* Wegstück unter der Position (Endpunkte lokal) */
+int MapgenSegmentNodes(double wx, double wy, int *child, int *parent);   /* Knoten des Wegstücks unter der Position (Platz: beide gleich); 0 = nicht auf einem Weg */
 int MapgenTargetOnSegment(double wx, double wy, double tx, double ty);
 double MapgenFreeRamMB(void);                    /* freier Arbeitsspeicher (0 = unbekannt) */
 void MapgenOverview(int layoutIdx, int step, unsigned char *out, int w, int h);

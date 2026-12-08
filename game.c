@@ -60,8 +60,10 @@ static int RemapStage(int s, const SaveHeaderExt *e) {
         if (c >= StoryChapters) return -1;
         return c * StoryMapsPerChapter + m * StoryMapsPerChapter / e->perChapter;
     }
-    int k = s - oldStory;
-    return k < StageCount - StoryChapters * StoryMapsPerChapter ? StoryChapters * StoryMapsPerChapter + k : -1;
+    int k = s - oldStory, oh = e->tail / 2, nt = StageCount - StoryChapters * StoryMapsPerChapter, nh = nt / 2;   /* Tempel zuerst, dann Ruinen */
+    int n = k < oh ? k : nh + (k - oh);
+    if (k < oh ? n >= nh : n >= nt) return -1;
+    return StoryChapters * StoryMapsPerChapter + n;
 }
 
 /* liest nur die Rohdaten (player, heroes); 0 bei fehlender/unpassender Datei */
@@ -323,8 +325,8 @@ void GameMain(void) {
                            heroes[h].stage >= 0 ? Stages[heroes[h].stage].name : "-", HeroChestTotal(h), heroes[h].kills, heroes[h].hp, heroes[h].hpMax);
                 if (getenv("PANOPTYCUS_SIM_VERBOSE")) for (int h = 0; h < MAX_HEROES; h++) if (heroes[h].isHero && heroes[h].inst >= 0) {
                     int alive = 0; for (int m = 0; m < instances[heroes[h].inst].nMon; m++) alive += instances[heroes[h].inst].mon[m].alive;
-                    { const Hero *Q=&heroes[h]; const Template *TT=&Templates[Stages[Q->stage].tmpl]; double ox=StageOX(&Stages[Q->stage]),oy=StageOY(&Stages[Q->stage]); int wi=Q->waypoint<TT->nWay?Q->waypoint:0; printf("    wp target %.0f,%.0f onseg %d ign %d man %d auto %d focus %d wpResync %d\n", TT->way[2*wi],TT->way[2*wi+1], MapgenTargetOnSegment(Q->x,Q->y,TT->way[2*wi],TT->way[2*wi+1]), Q->ignoreT, Q->manualTimer, Q->autopilotEnabled, Q->focus, Q->wpResync); (void)ox;(void)oy; } printf("    coll %d pathv %.1f\n", getMapCollision((int)heroes[h].x,(int)heroes[h].y), MapgenPathValue(heroes[h].x,heroes[h].y)); printf("    %s pos %.0f,%.0f wp %d/%d alive %d state %d walking %d retreat %d atk %d skill %d\n", heroes[h].name, heroes[h].x, heroes[h].y,
-                           heroes[h].waypoint, Templates[Stages[heroes[h].stage].tmpl].nWay, alive, instances[heroes[h].inst].state, heroes[h].walking, heroes[h].retreat, heroes[h].attacking, heroes[h].skilling);
+                    printf("    coll %d pathv %.1f\n", getMapCollision((int)heroes[h].x,(int)heroes[h].y), MapgenPathValue(heroes[h].x,heroes[h].y)); printf("    %s pos %.0f,%.0f wp %d/%d alive %d state %d walking %d retreat %d atk %d skill %d\n", heroes[h].name, heroes[h].x, heroes[h].y,
+                           heroes[h].waypoint, Templates[Stages[heroes[h].stage].tmpl].nNode, alive, instances[heroes[h].inst].state, heroes[h].walking, heroes[h].retreat, heroes[h].attacking, heroes[h].skilling);
                 }
             }
         }

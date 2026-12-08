@@ -124,6 +124,7 @@ static double StageOY(const StageDef *S) { return (double)S->variant * MAP_GRID;
 
 static void FreeLayouts(void) {
     for (int i = 0; i < MAX_TEMPLATES; i++) { if (Layouts[i]) MapgenFreeLayout(Layouts[i]); Layouts[i] = NULL; }
+    for (int i = 0; i < MAX_TEMPLATES; i++) { free(Templates[i].cFirst); free(Templates[i].cNext); }
     memset(Templates, 0, sizeof Templates);
 }
 
@@ -155,6 +156,12 @@ static int ParseLayout(ConfDoc *d, int sec, int idx) {
     Template *t = &Templates[idx];
     double sdx, sdy;
     MapgenLayoutInfo(Layouts[idx], &t->startX, &t->startY, &sdx, &sdy, &t->way, &t->nWay, &t->spawn, &t->nSpawn, &t->pathLen);
+    MapgenLayoutTree(Layouts[idx], &t->nNode, &t->nodeX, &t->nodeY, &t->par, &t->kind, &t->tour);
+    free(t->cFirst); free(t->cNext);
+    t->cFirst = (int *)malloc(sizeof(int) * (size_t)t->nNode); t->cNext = (int *)malloc(sizeof(int) * (size_t)t->nNode);
+    for (int i = 0; i < t->nNode; i++) t->cFirst[i] = t->cNext[i] = -1;
+    for (int i = t->nNode - 1; i >= 1; i--) if (t->kind[i] == 0) { t->cNext[i] = t->cFirst[t->par[i]]; t->cFirst[t->par[i]] = i; }
+    for (int i = t->nNode - 1; i >= 1; i--) if (t->kind[i] == 1) { t->cNext[i] = t->cFirst[t->par[i]]; t->cFirst[t->par[i]] = i; }
     t->angle = atan2(sdx, -sdy) * 180.0 / 3.14159265358979;     /* Blickrichtung (0 = nach oben, 90 = rechts) */
     return 1;
 }

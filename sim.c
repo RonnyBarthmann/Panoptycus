@@ -489,6 +489,7 @@ static void SpawnInstanceMonsters(int in) {
     BuildActive(in);
 }
 
+static void NavReset(int h, const Template *T);
 static void PlaceHeroAtStart(int h, int slot, const StageDef *S, const Template *T) {
     Hero *H = &heroes[h];
     double sx = StageOX(S) + T->startX, sy = StageOY(S) + T->startY;
@@ -499,7 +500,7 @@ static void PlaceHeroAtStart(int h, int slot, const StageDef *S, const Template 
     H->angle = T->angle;
     H->hp = H->hpMax; H->mana = H->manaMax;
     H->walking = H->attacking = H->skilling = 0; H->walkCycle = 0; H->attackCycle = 0;
-    H->waypoint = 0; H->retreat = 0; H->focus = -1; H->manualTimer = 0;
+    NavReset(h, T); H->retreat = 0; H->focus = -1; H->manualTimer = 0;
     for (int i = 0; i < 4; i++) { H->skillCd[i] = 0; H->buffF[i] = 0; }
     HeroFillPotions(h, -1);
 }
@@ -1151,63 +1152,123 @@ static void HeroAISkills(int h, int tgt, double tgtDist) {
     }
 }
 
-/* Gehe zum Wegpunkt-Pfad; liefert 1 falls ein Ziel gesetzt wurde */
+/* ---- Autopilot: Wegpunkte (Knoten des Wegbaums) mit Backtracking ----
+ * Jeder Held merkt sich, welche Knoten er schon erreicht hat (nicht gespeichert, nur zur Laufzeit). Ziel ist immer ein
+ * Endpunkt des Wegstücks, auf dem er steht: bevorzugt der Knoten, hinter dem noch Unentdecktes liegt ("vorwärts"),
+ * sonst der Elternknoten ("zurück"). An jedem Knoten wird der nächste noch nicht erledigte Zweig gewählt, sind alle
+ * erledigt, geht es zum Elternknoten. Siehe AUTOPILOT.md. */
+static unsigned char *gVis[MAX_HEROES];
+static int  gVisN[MAX_HEROES], gTgt[MAX_HEROES], gVisCnt[MAX_HEROES], gAllDone[MAX_HEROES];
+static long gWatch[MAX_HEROES];
+
+static void NavReset(int h, const Template *T) {
+    free(gVis[h]);
+    gVis[h] = (unsigned char *)calloc((size_t)(T->nNode > 0 ? T->nNode : 1), 1);
+    gVisN[h] = T->nNode; gTgt[h] = -1; gVisCnt[h] = 0; gAllDone[h] = 0; gWatch[h] = 0;
+    if (T->nNode > 0) { gVis[h][0] = 1; gVisCnt[h] = 1; }
+    heroes[h].waypoint = gVisCnt[h];
+}
+
+/* done[i] = 1, wenn der Knoten i und alles dahinter schon erreicht wurde */
+static void NavDoneMap(const Template *T, const unsigned char *vis, unsigned char *done) {
+    for (int i = T->nNode - 1; i >= 0; i--) {
+        int d = vis[i];
+        for (int c = T->cFirst[i]; c >= 0 && d; c = T->cNext[c]) if ((T->kind[c] == 0 || T->tour) && !done[c]) d = 0;
+        done[i] = (unsigned char)d;
+    }
+}
+
+/* nächster Knoten nach dem Erreichen von n; -1 = alles erledigt */
+static int NavNext(const Template *T, const unsigned char *vis, int n) {
+    unsigned char *done = (unsigned char *)malloc((size_t)T->nNode);
+    NavDoneMap(T, vis, done);
+    int r = -1;
+    for (int c = T->cFirst[n]; c >= 0; c = T->cNext[c]) if ((T->kind[c] == 0 || T->tour) && !done[c]) { r = c; break; }
+    if (r < 0 && n > 0 && !done[0]) r = T->par[n];            /* Sackgasse / fertiger Zweig: zurück zum Abzweig */
+    free(done);
+    return r;
+}
+
+static void NavArrive(int h, const Template *T, int n) {
+    if (!gVis[h][n]) { gVis[h][n] = 1; gVisCnt[h]++; heroes[h].waypoint = gVisCnt[h]; gWatch[h] = 0; }
+    int nx = NavNext(T, gVis[h], n);
+    gTgt[h] = nx; gAllDone[h] = nx < 0;
+}
+
+/* Ziel prüfen und ggf. neu wählen (nach Kampf, manueller Steuerung, Festhängen ...) */
+static void NavValidate(int h, const Template *T, double ox, double oy) {
+    Hero *H = &heroes[h];
+    int tg = gTgt[h], c, p;
+    if (MapgenSegmentNodes(H->x, H->y, &c, &p)) {
+        if (tg >= 0) {
+            if (c == p) { if (tg == c || T->par[tg] == c || (c > 0 && T->par[c] == tg)) return; }      /* auf einem Platz: Nachbarn gelten */
+            else {
+                if (tg == c || tg == p) return;
+                const int ends[2] = { c, p };
+                for (int k = 0; k < 2; k++) {                                                              /* kurz vor der Kreuzung: Nachbarzweig ok */
+                    int s = ends[k];
+                    if ((T->par[tg] == s || (s > 0 && T->par[s] == tg)) && Dist(H->x, H->y, ox + T->nodeX[s], oy + T->nodeY[s]) < 500) return;
+                }
+            }
+        }
+        if (c == p) tg = c;
+        else {
+            unsigned char *done = (unsigned char *)malloc((size_t)T->nNode);
+            NavDoneMap(T, gVis[h], done);
+            tg = done[c] ? p : c;                                    /* "vorwärts" (nächster Knoten) vor "zurück" */
+            free(done);
+        }
+        gTgt[h] = tg; gAllDone[h] = 0;
+        return;
+    }
+    /* abseits der Wege (Gedränge, Kampf): freien Knoten ansteuern */
+    if (tg >= 0 && HasLineOfSight(H->x, H->y, ox + T->nodeX[tg], oy + T->nodeY[tg])) return;
+    int best = -1, bestAny = -1; double bd = BIGFLOAT, bda = BIGFLOAT;
+    for (int i = 0; i < T->nNode; i++) {
+        double d = Dist(H->x, H->y, ox + T->nodeX[i], oy + T->nodeY[i]);
+        if (d < bda) { bda = d; bestAny = i; }
+        if (d < bd && HasLineOfSight(H->x, H->y, ox + T->nodeX[i], oy + T->nodeY[i])) { bd = d; best = i; }
+    }
+    gTgt[h] = best >= 0 ? best : bestAny; gAllDone[h] = 0;
+}
+
 static void HeroPatrol(int h) {
     Hero *H = &heroes[h];
     const StageDef *S = &Stages[H->stage];
     const Template *T = &Templates[S->tmpl];
     const double ox = StageOX(S), oy = StageOY(S);
-    /* Wegpunkte nur entlang des Wegnetzes ansteuern (nie querfeldein): Der Held bestimmt das Wegstück, auf dem er steht,
-     * und läuft zu dessen näherem Endpunkt (Kreuzung, Ecke oder Sackgasse). Ist sein Ziel ohnehin ein Endpunkt dieses
-     * Wegstücks, bleibt alles wie es ist. */
-    {
-        double ax, ay, bx, by;
-        int onSeg = MapgenSegmentAt(H->x, H->y, &ax, &ay, &bx, &by);
-        int ok = 0;
-        if (onSeg && H->waypoint < T->nWay && !H->wpResync) {
-            double tx = T->way[2 * H->waypoint], ty = T->way[2 * H->waypoint + 1];
-            ok = MapgenTargetOnSegment(H->x, H->y, tx, ty);
-        }
-        if (onSeg && !ok && (H->wpResync || H->waypoint < T->nWay)) {
-            int best = -1; double bd = BIGFLOAT; int bi = 1 << 30;
-            for (int i = 0; i < T->nWay; i++) {
-                double wx = T->way[2 * i], wy = T->way[2 * i + 1];
-                int isA = fabs(wx - ax) < 3 && fabs(wy - ay) < 3, isB = fabs(wx - bx) < 3 && fabs(wy - by) < 3;
-                if (!isA && !isB) continue;
-                double d = Dist(H->x, H->y, ox + wx, oy + wy);
-                int di = abs(i - H->waypoint);
-                if (d < bd - 1 || (d < bd + 1 && di < bi)) { bd = d; bi = di; best = i; }
+    if (T->nNode <= 0) return;
+    if (gVisN[h] != T->nNode || !gVis[h]) NavReset(h, T);
+    if (gAllDone[h]) {
+        /* Weg zu Ende: übrige Gegner direkt ansteuern (kein Pathfinding) */
+        int m = HeroNearestMonster(h, BIGFLOAT, NULL);
+        if (m >= 0) {
+            Monster *mo = &instances[H->inst].mon[m];
+            double tx = mo->x, ty = mo->y;
+            if (!HasLineOfSight(H->x, H->y, mo->x, mo->y)) {  /* Wand dazwischen: über den Knoten gehen, der dem Gegner am nächsten und frei erreichbar ist */
+                double bd = BIGFLOAT;
+                for (int i = 0; i < T->nNode; i++) {
+                    double wx = ox + T->nodeX[i], wy = oy + T->nodeY[i];
+                    if (Dist(H->x, H->y, wx, wy) < 40 || !HasLineOfSight(H->x, H->y, wx, wy)) continue;
+                    double d = Dist(wx, wy, mo->x, mo->y);
+                    if (d < bd) { bd = d; tx = wx; ty = wy; }
+                }
             }
-            if (best >= 0) H->waypoint = best;
+            H->walking = HeroStepTo(h, tx, ty);
+            if (H->walking) H->angle = LookAt(H->x, H->y, tx, ty);
+        } else if (!H->attacking) {
+            int keep = gVisCnt[h]; (void)keep;               /* weit und breit kein Gegner: Rundgang von vorn */
+            memset(gVis[h], 0, (size_t)T->nNode); gVis[h][0] = 1; gVisCnt[h] = 1; gAllDone[h] = 0; gTgt[h] = -1;
         }
-        H->wpResync = 0;
-    }
-    if (H->waypoint < T->nWay) {
-        double wx = ox + T->way[2 * H->waypoint], wy = oy + T->way[2 * H->waypoint + 1];
-        if (Dist(H->x, H->y, wx, wy) < HeroMoveSpeed(h) * 1.1 + 12) { H->waypoint++; return; }
-        H->walking = HeroStepTo(h, wx, wy);
-        if (H->walking) H->angle = LookAt(H->x, H->y, wx, wy);
         return;
     }
-    /* Weg zu Ende: übrige Gegner direkt ansteuern (kein Pathfinding) */
-    int m = HeroNearestMonster(h, BIGFLOAT, NULL);
-    if (m >= 0) {
-        Monster *mo = &instances[H->inst].mon[m];
-        double tx = mo->x, ty = mo->y;
-        if (!HasLineOfSight(H->x, H->y, mo->x, mo->y)) {  /* Wand dazwischen: über den Wegpunkt gehen, der dem Gegner am nächsten und frei erreichbar ist */
-            double bd = BIGFLOAT;
-            for (int i = 0; i < T->nWay; i++) {
-                double wx = ox + T->way[2 * i], wy = oy + T->way[2 * i + 1];
-                if (Dist(H->x, H->y, wx, wy) < 40 || !HasLineOfSight(H->x, H->y, wx, wy)) continue;
-                double d = Dist(wx, wy, mo->x, mo->y);
-                if (d < bd) { bd = d; tx = wx; ty = wy; }
-            }
-        }
-        H->walking = HeroStepTo(h, tx, ty);
-        if (H->walking) H->angle = LookAt(H->x, H->y, tx, ty);
-    } else if (!H->attacking) {
-        H->wpResync = 1;                              /* weit und breit kein Gegner (nur Monster in Heldennähe sind aktiv): Weg erneut ablaufen */
-    }
+    if (gTgt[h] >= 0 && Dist(H->x, H->y, ox + T->nodeX[gTgt[h]], oy + T->nodeY[gTgt[h]]) < HeroMoveSpeed(h) * 1.1 + 12) { NavArrive(h, T, gTgt[h]); return; }
+    NavValidate(h, T, ox, oy);
+    if (gTgt[h] < 0) return;
+    double wx = ox + T->nodeX[gTgt[h]], wy = oy + T->nodeY[gTgt[h]];
+    if (Dist(H->x, H->y, wx, wy) < HeroMoveSpeed(h) * 1.1 + 12) { NavArrive(h, T, gTgt[h]); return; }
+    H->walking = HeroStepTo(h, wx, wy);
+    if (H->walking) H->angle = LookAt(H->x, H->y, wx, wy);
 }
 
 static void HeroAI(int h) {
@@ -1265,7 +1326,7 @@ static void HeroAI(int h) {
 static void HeroManual(int h) {
     Hero *H = &heroes[h];
     H->walking = 0;
-    H->wpResync = 1;
+    gTgt[h] = -1; gAllDone[h] = 0;                       /* beim Zurückschalten auf Autopilot Ziel neu wählen */
     if (H->focus >= 0 && instances[H->inst].mon[H->focus].alive) {
         Monster *m = &instances[H->inst].mon[H->focus];
         double range = ClassAttackRange(H->class);
@@ -1301,12 +1362,25 @@ static void HeroUpdate(int h) {
     if (H->autopilotEnabled && H->manualTimer <= 0) {
         if (++H->stuckT >= 150) {
             if (Dist(H->x, H->y, H->stuckX, H->stuckY) < 30 && !H->attacking && CountMonstersNear(h, 150) == 0) {
-                if (H->ignoreT > 0) H->waypoint++; else H->wpResync = 1;      /* erst zum nächsten sichtbaren Wegpunkt zurück, beim zweiten Mal überspringen */
+                if (H->ignoreT > 0 && gTgt[h] >= 0 && gVis[h]) {            /* zweites Mal: Knoten überspringen */
+                    const Template *T = &Templates[Stages[H->stage].tmpl];
+                    NavArrive(h, T, gTgt[h]);
+                } else gTgt[h] = -1;                                         /* erst: Ziel neu wählen */
                 H->ignoreT = 240; H->focus = -1;
             }
             H->stuckX = H->x; H->stuckY = H->y; H->stuckT = 0;
         }
-    }
+        /* Watchdog: zu lange kein neuer Wegpunkt -> zurück zum Start, alles wieder unentdeckt */
+        if (cfg.autopilot_watchdog_minutes > 0 && ++gWatch[h] > (long)(cfg.autopilot_watchdog_minutes * 3600)) {
+            const StageDef *S = &Stages[H->stage]; const Template *T = &Templates[S->tmpl];
+            double sx = StageOX(S) + T->startX, sy = StageOY(S) + T->startY;
+            EnsureMapAround(sx, sy, 200);
+            H->x = sx; H->y = sy;
+            if (getMapCollisionBoxCenter(H->x, H->y, HERO_RADIUS)) { H->x = sx; H->y = sy; }
+            H->xTarget = H->x; H->yTarget = H->y; H->focus = -1; H->angle = T->angle; H->ignoreT = 0;
+            NavReset(h, T);
+        }
+    } else gWatch[h] = 0;
     if (H->walking) H->walkCycle++; else H->walkCycle = 0;
 }
 

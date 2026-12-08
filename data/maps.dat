@@ -107,21 +107,45 @@ after_chapter = 1
 
 [temple]
 name = Tempel des Feuers
+level = 15
+party = 1
+after_chapter = 2
+
+[temple]
+name = Tempel des Wassers
 level = 25
 party = 1
 after_chapter = 3
 
 [temple]
 name = Tempel des Sturms
+level = 35
+party = 2
+after_chapter = 4
+
+[temple]
+name = Tempel der Erde
 level = 45
 party = 2
 after_chapter = 5
 
 [temple]
 name = Tempel der Schatten
+level = 55
+party = 2
+after_chapter = 6
+
+[temple]
+name = Tempel des Lichts
 level = 65
 party = 2
 after_chapter = 7
+
+[temple]
+name = Tempel der Zeit
+level = 75
+party = 2
+after_chapter = 8
 
 [temple]
 name = Tempel des Himmels
@@ -129,33 +153,69 @@ level = 85
 party = 2
 after_chapter = 9
 
+[temple]
+name = Tempel der Ewigkeit
+level = 95
+party = 2
+after_chapter = 10
+
 [ruins]
 name = Ruinen I
 level = 10
 party = 1
-after_chapter = 2
+after_chapter = 1
 
 [ruins]
 name = Ruinen II
-level = 30
+level = 20
 party = 1
-after_chapter = 4
+after_chapter = 2
 
 [ruins]
 name = Ruinen III
+level = 30
+party = 1
+after_chapter = 3
+
+[ruins]
+name = Ruinen IV
+level = 40
+party = 2
+after_chapter = 4
+
+[ruins]
+name = Ruinen V
 level = 50
+party = 2
+after_chapter = 5
+
+[ruins]
+name = Ruinen VI
+level = 60
 party = 2
 after_chapter = 6
 
 [ruins]
-name = Ruinen IV
+name = Ruinen VII
 level = 70
+party = 2
+after_chapter = 7
+
+[ruins]
+name = Ruinen VIII
+level = 80
 party = 2
 after_chapter = 8
 
 [ruins]
-name = Ruinen V
+name = Ruinen IX
 level = 90
+party = 2
+after_chapter = 9
+
+[ruins]
+name = Ruinen X
+level = 100
 party = 2
 after_chapter = 10
 
