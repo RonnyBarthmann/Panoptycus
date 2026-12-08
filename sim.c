@@ -1088,9 +1088,17 @@ static int HeroStepTo(int h, double tx, double ty) {
         double s = step / sub;
         double nx = H->x + dx * s, ny = H->y + dy * s;
         if (!getMapCollisionBoxCenter(nx, ny, HERO_RADIUS)) { H->x = nx; H->y = ny; moved = 1; }
-        else if (!getMapCollisionBoxCenter(H->x, ny, HERO_RADIUS)) { H->y = ny; moved = 1; }
-        else if (!getMapCollisionBoxCenter(nx, H->y, HERO_RADIUS)) { H->x = nx; moved = 1; }
-        else break;
+        else {
+            /* Hindernis (Zaun, Fass, Kiste ...): in leicht abgewinkelten Richtungen daran vorbeilaufen */
+            static const double off[6] = { 30, -30, 60, -60, 100, -100 };
+            int done = 0;
+            for (int k = 0; k < 6 && !done; k++) {
+                double ddx, ddy; Dir(ang + off[k], &ddx, &ddy);
+                double ax = H->x + ddx * s, ay = H->y + ddy * s;
+                if (!getMapCollisionBoxCenter(ax, ay, HERO_RADIUS)) { H->x = ax; H->y = ay; moved = 1; done = 1; }
+            }
+            if (!done) break;
+        }
     }
     return moved;
 }
@@ -1149,15 +1157,29 @@ static void HeroPatrol(int h) {
     const StageDef *S = &Stages[H->stage];
     const Template *T = &Templates[S->tmpl];
     const double ox = StageOX(S), oy = StageOY(S);
-    if (H->wpResync) {                                 /* nach manueller Steuerung: nächsten (sichtbaren) Wegpunkt wählen */
-        int best = -1, bestAny = -1; double bd = BIGFLOAT, bda = BIGFLOAT;
-        for (int i = 0; i < T->nWay; i++) {
-            double d = Dist(H->x, H->y, ox + T->way[2 * i], oy + T->way[2 * i + 1]);
-            if (d < bda) { bda = d; bestAny = i; }
-            if (d < bd && HasLineOfSight(H->x, H->y, ox + T->way[2 * i], oy + T->way[2 * i + 1])) { bd = d; best = i; }
+    /* Wegpunkte nur entlang des Wegnetzes ansteuern (nie querfeldein): Der Held bestimmt das Wegstück, auf dem er steht,
+     * und läuft zu dessen näherem Endpunkt (Kreuzung, Ecke oder Sackgasse). Ist sein Ziel ohnehin ein Endpunkt dieses
+     * Wegstücks, bleibt alles wie es ist. */
+    {
+        double ax, ay, bx, by;
+        int onSeg = MapgenSegmentAt(H->x, H->y, &ax, &ay, &bx, &by);
+        int ok = 0;
+        if (onSeg && H->waypoint < T->nWay && !H->wpResync) {
+            double tx = T->way[2 * H->waypoint], ty = T->way[2 * H->waypoint + 1];
+            ok = MapgenTargetOnSegment(H->x, H->y, tx, ty);
         }
-        if (best < 0) best = bestAny;
-        if (best >= 0) H->waypoint = best;
+        if (onSeg && !ok && (H->wpResync || H->waypoint < T->nWay)) {
+            int best = -1; double bd = BIGFLOAT; int bi = 1 << 30;
+            for (int i = 0; i < T->nWay; i++) {
+                double wx = T->way[2 * i], wy = T->way[2 * i + 1];
+                int isA = fabs(wx - ax) < 3 && fabs(wy - ay) < 3, isB = fabs(wx - bx) < 3 && fabs(wy - by) < 3;
+                if (!isA && !isB) continue;
+                double d = Dist(H->x, H->y, ox + wx, oy + wy);
+                int di = abs(i - H->waypoint);
+                if (d < bd - 1 || (d < bd + 1 && di < bi)) { bd = d; bi = di; best = i; }
+            }
+            if (best >= 0) H->waypoint = best;
+        }
         H->wpResync = 0;
     }
     if (H->waypoint < T->nWay) {

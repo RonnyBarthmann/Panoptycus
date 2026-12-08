@@ -97,6 +97,8 @@ void MapgenRenderChunk(int layoutIdx, int variant, int cx, int cy, int chunkSize
                        unsigned char *coll, unsigned int *ground, unsigned int *overlay, int *hasOverlay);
 
 double MapgenPathValue(double wx, double wy);   /* <0: auf dem Weg (ohne Chunks berechnet) */
+int MapgenSegmentAt(double wx, double wy, double *ax, double *ay, double *bx, double *by);   /* Wegstück unter der Position (Endpunkte lokal) */
+int MapgenTargetOnSegment(double wx, double wy, double tx, double ty);
 double MapgenFreeRamMB(void);                    /* freier Arbeitsspeicher (0 = unbekannt) */
 void MapgenOverview(int layoutIdx, int step, unsigned char *out, int w, int h);
 

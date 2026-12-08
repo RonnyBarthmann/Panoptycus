@@ -287,7 +287,7 @@ void GameMain(void) {
     for (int i = 0; i < 4; i++) { heroCanvas[i] = CreateImage(renderWidth, renderHeight); if (!heroCanvas[i]) return; }
     if (LoadTextures() == 0) return;
 
-    srand((unsigned)time(NULL));
+    srand(getenv("PANOPTYCUS_SEED") ? (unsigned)atoi(getenv("PANOPTYCUS_SEED")) : (unsigned)time(NULL));
     if (editorMode) { EditorMain(Canvas); return; }
     if (!LoadGame()) NewGame();
     if (HeroCount() == 0) NewGame();
@@ -323,7 +323,7 @@ void GameMain(void) {
                            heroes[h].stage >= 0 ? Stages[heroes[h].stage].name : "-", HeroChestTotal(h), heroes[h].kills, heroes[h].hp, heroes[h].hpMax);
                 if (getenv("PANOPTYCUS_SIM_VERBOSE")) for (int h = 0; h < MAX_HEROES; h++) if (heroes[h].isHero && heroes[h].inst >= 0) {
                     int alive = 0; for (int m = 0; m < instances[heroes[h].inst].nMon; m++) alive += instances[heroes[h].inst].mon[m].alive;
-                    printf("    coll %d pathv %.1f\n", getMapCollision((int)heroes[h].x,(int)heroes[h].y), MapgenPathValue(heroes[h].x,heroes[h].y)); printf("    %s pos %.0f,%.0f wp %d/%d alive %d state %d walking %d retreat %d atk %d skill %d\n", heroes[h].name, heroes[h].x, heroes[h].y,
+                    { const Hero *Q=&heroes[h]; const Template *TT=&Templates[Stages[Q->stage].tmpl]; double ox=StageOX(&Stages[Q->stage]),oy=StageOY(&Stages[Q->stage]); int wi=Q->waypoint<TT->nWay?Q->waypoint:0; printf("    wp target %.0f,%.0f onseg %d ign %d man %d auto %d focus %d wpResync %d\n", TT->way[2*wi],TT->way[2*wi+1], MapgenTargetOnSegment(Q->x,Q->y,TT->way[2*wi],TT->way[2*wi+1]), Q->ignoreT, Q->manualTimer, Q->autopilotEnabled, Q->focus, Q->wpResync); (void)ox;(void)oy; } printf("    coll %d pathv %.1f\n", getMapCollision((int)heroes[h].x,(int)heroes[h].y), MapgenPathValue(heroes[h].x,heroes[h].y)); printf("    %s pos %.0f,%.0f wp %d/%d alive %d state %d walking %d retreat %d atk %d skill %d\n", heroes[h].name, heroes[h].x, heroes[h].y,
                            heroes[h].waypoint, Templates[Stages[heroes[h].stage].tmpl].nWay, alive, instances[heroes[h].inst].state, heroes[h].walking, heroes[h].retreat, heroes[h].attacking, heroes[h].skilling);
                 }
             }
