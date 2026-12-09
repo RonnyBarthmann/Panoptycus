@@ -72,3 +72,9 @@ Ronny Barthmann (Germany/Schulzendorf)
 ### License:
 
 GNU General Public License v3.0 or later
+
+## Karten-Werkzeuge (Desktop)
+
+* `./panoptycus --livemap` – Live-Vorschau: links die komplette Karte (immer eingepasst), rechts alle `[layout]`-Parameter, Variation (1-10), Ansicht (Map, Overlay, Collision Map, Map mit Overlay, Markers, Map mit Marker). `export` speichert ein PNG in Originalgröße (Overlay/Markers mit Transparenz), `dump` gibt den `[layout]`-Block auf stdout aus und speichert ihn; Dateiname jeweils `YYYYMMDD_HHmmss`.
+* `./panoptycus --dumpmaps [Ordner]` – rendert alle Layouts in allen Variationen (Map mit Overlay) ohne Fenster als `Nr_Layout - Nr_Kapitel.png`, Fortschritt im Terminal.
+* Benötigt zlib (`-lz`). Hintergrund: siehe `MAPGEN.md`, Autopilot: `AUTOPILOT.md`.

@@ -103,6 +103,8 @@ double MapgenPathValue(double wx, double wy);   /* <0: auf dem Weg (ohne Chunks 
 int MapgenSegmentAt(double wx, double wy, double *ax, double *ay, double *bx, double *by);   /* Wegstück unter der Position (Endpunkte lokal) */
 int MapgenSegmentNodes(double wx, double wy, int *child, int *parent);   /* Knoten des Wegstücks unter der Position (Platz: beide gleich); 0 = nicht auf einem Weg */
 int MapgenTargetOnSegment(double wx, double wy, double tx, double ty);
+const LayoutConf *MapgenLayoutConfOf(int idx);   /* Parameter eines registrierten Layouts (NULL = keines) */
+void MapgenRenderMarkers(int layoutIdx, int variant, int cx, int cy, int S, unsigned *rgba);   /* Marker-Ebene eines Chunks (RGBA, transparent) */
 double MapgenFreeRamMB(void);                    /* freier Arbeitsspeicher (0 = unbekannt) */
 void MapgenOverview(int layoutIdx, int step, unsigned char *out, int w, int h);
 

@@ -14,4 +14,8 @@ void GameWindowSize(int *w, int *h);
 void GameSetEditor(int on);
 void GameSetEditorTouch(int on);   /* Editor: markieren + set/get statt Links-/Rechtsklick */
 
+/* Werkzeuge (nur Desktop): --livemap (Fenster) und --dumpmaps (alle Karten als PNG, ohne Fenster; nach GameLoadConfigs) */
+void GameLivemap(void);
+int  GameDumpMaps(const char *dir);
+
 #endif /* GAME_H */

@@ -8,3 +8,7 @@ data/panoptycus.dat.bak
 savegame.dat
 android/build/
 /.toolchain/
+
+# Ausgaben der Werkzeuge
+[0-9]*_[0-9]*.png
+[0-9]*_[0-9]*.txt

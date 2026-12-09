@@ -208,6 +208,7 @@ static int editorMode = 0;
 void GameSetEditor(int on) { editorMode = on; }
 
 #include "editor.c"
+#include "livemap.c"
 
 /* Bild auf das Fenster skalieren (wie in der Hauptschleife) */
 static void PresentCanvas(int Canvas, const View *view) {

@@ -1328,6 +1328,71 @@ void MapgenRenderChunk(int layoutIdx, int variant, int cx, int cy, int S, unsign
     if (hasOverlay) *hasOverlay = ho;
 }
 
+
+const LayoutConf *MapgenLayoutConfOf(int idx) {
+    if (idx < 0 || idx >= gNumReg || !gReg[idx].L) return NULL;
+    return &gReg[idx].L->conf;
+}
+
+/* Marker (nur engine-intern, für Werkzeuge): Wegmitten, Wegpunkte, Monster-Spawns, Torbögen, Start, Kartenrand.
+ * rgba: S*S Pixel, wird transparent gefüllt und dann bemalt. */
+void MapgenRenderMarkers(int layoutIdx, int variant, int cx, int cy, int S, unsigned *rgba) {
+    memset(rgba, 0, (size_t)S * S * 4);
+    if (layoutIdx < 0 || layoutIdx >= gNumReg || !gReg[layoutIdx].L) return;
+    Ctx c; CtxInit(&c, gReg[layoutIdx].L, layoutIdx, variant);
+    const MapLayout *L = c.L;
+    double lx0 = (double)cx * S - c.wox, ly0 = (double)cy * S - c.woy, lx1 = lx0 + S, ly1 = ly0 + S;
+    Gfx G = { S, S, lx0, ly0, rgba };
+    const unsigned white = GC(255, 255, 255);
+    /* Kartenrand */
+    double W = L->conf.width, H = L->conf.height;
+    if (lx0 <= 12 && lx1 >= -12) GfxLine(&G, 0, -20, 0, H + 20, 10, GC(255, 60, 60));
+    if (lx0 <= W + 12 && lx1 >= W - 12) GfxLine(&G, W, -20, W, H + 20, 10, GC(255, 60, 60));
+    if (ly0 <= 12 && ly1 >= -12) GfxLine(&G, -20, 0, W + 20, 0, 10, GC(255, 60, 60));
+    if (ly0 <= H + 12 && ly1 >= H - 12) GfxLine(&G, -20, H, W + 20, H, 10, GC(255, 60, 60));
+    /* Wegstücke: Mittellinien, Plätze als Ringe */
+    for (int s = 0; s < L->nSeg; s++) {
+        double r = L->sr[s] + 20;
+        double minx = fmin(L->sax[s], L->sbx[s]) - r, maxx = fmax(L->sax[s], L->sbx[s]) + r, miny = fmin(L->say[s], L->sby[s]) - r, maxy = fmax(L->say[s], L->sby[s]) + r;
+        if (maxx < lx0 || minx > lx1 || maxy < ly0 || miny > ly1) continue;
+        if (L->sNode[s] < 0) GfxRing(&G, L->sax[s], L->say[s], L->sr[s], L->sr[s], 6, GC(255, 255, 255), 0.7);
+        else {
+            GfxLine(&G, L->sax[s], L->say[s], L->sbx[s], L->sby[s], 8, L->kind[L->sNode[s]] ? GC(0, 170, 220) : GC(240, 200, 0));
+            double dx = L->sbx[s] - L->sax[s], dy = L->sby[s] - L->say[s], len = hypot(dx, dy);       /* Torbögen */
+            int n = (int)(len / 1800);
+            for (int k = 0; k < n; k++) {
+                double x, y, ddx, ddy;
+                if (!ArchAt(&c, s, k, &x, &y, &ddx, &ddy)) continue;
+                if (x < lx0 - 300 || x > lx1 + 300 || y < ly0 - 300 || y > ly1 + 300) continue;
+                GfxBox(&G, x, y, PATH_HALF + 40, 14, atan2(ddy, ddx) + 1.5708, GC(190, 90, 255), 0.9);
+            }
+        }
+    }
+    /* Wegpunkte */
+    for (int i = 0; i < L->nNode; i++) {
+        double x = L->nx[i], y = L->ny[i];
+        if (x < lx0 - 80 || x > lx1 + 80 || y < ly0 - 80 || y > ly1 + 80) continue;
+        unsigned col = i == 0 ? GC(60, 230, 90) : i == L->boss ? GC(255, 40, 40) : L->kind[i] ? GC(0, 210, 255) : GC(255, 235, 40);
+        GfxCircle(&G, x, y, 58, white, 1);
+        GfxCircle(&G, x, y, 46, col, 1);
+    }
+    /* Monster-Spawns */
+    for (int i = 0; i < L->nSpawn; i++) {
+        double x = L->spawn[i].x, y = L->spawn[i].y;
+        if (x < lx0 - 60 || x > lx1 + 60 || y < ly0 - 60 || y > ly1 + 60) continue;
+        int role = L->spawn[i].role;
+        unsigned col = role == SPAWN_BOSS ? GC(255, 0, 0) : role == SPAWN_MINIBOSS ? GC(255, 0, 255) : GC(255, 140, 0);
+        double r = role == SPAWN_BOSS ? 60 : role == SPAWN_MINIBOSS ? 40 : 22;
+        GfxCircle(&G, x, y, r + 6, GC(0, 0, 0), 0.8);
+        GfxCircle(&G, x, y, r, col, 1);
+    }
+    /* Start mit Blickrichtung */
+    if (L->startX > lx0 - 400 && L->startX < lx1 + 400 && L->startY > ly0 - 400 && L->startY < ly1 + 400) {
+        GfxLine(&G, L->startX, L->startY, L->startX + L->startDx * 320, L->startY + L->startDy * 320, 14, GC(60, 230, 90));
+        GfxCircle(&G, L->startX + L->startDx * 320, L->startY + L->startDy * 320, 30, GC(60, 230, 90), 1);
+    }
+}
+
 /* Übersicht (Werkzeuge/Tests): 1 = Weg, je step Pixel ein Wert */
 void MapgenOverview(int layoutIdx, int step, unsigned char *out, int w, int h) {
     if (layoutIdx < 0 || layoutIdx >= gNumReg || !gReg[layoutIdx].L) return;

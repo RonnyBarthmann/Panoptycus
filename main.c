@@ -15,10 +15,12 @@
 
 int main(int argc, char **argv)
 {
-    int editor = 0, local = 0, touch = 0;
+    int editor = 0, local = 0, touch = 0, livemap = 0, dumpmaps = 0; const char *dumpDir = "";
     for (int i = 1; i < argc; i++) {
         if (!strcmp(argv[i], "--editor")) editor = 1;
         else if (!strcmp(argv[i], "--touch")) touch = 1;
+        else if (!strcmp(argv[i], "--livemap")) livemap = 1;
+        else if (!strcmp(argv[i], "--dumpmaps")) { dumpmaps = 1; if (i + 1 < argc && argv[i + 1][0] != '-') dumpDir = argv[++i]; }
         else if (!strcmp(argv[i], "--debug")) gDebugFlag = 1;
         else if (!strcmp(argv[i], "--local") || !strcmp(argv[i], "--portable")) local = 1;
     }
@@ -29,6 +31,7 @@ int main(int argc, char **argv)
         fprintf(stderr, "\n%d Fehler in den Konfigurationsdateien - Spiel wird nicht gestartet.\n", cfgErrors);
         return 1;
     }
+    if (dumpmaps) return GameDumpMaps(dumpDir);       /* kein Fenster: Fortschritt im Terminal */
     int winW, winH;
     GameWindowSize(&winW, &winH);
     if (winW < 320) winW = 320;
@@ -39,6 +42,7 @@ int main(int argc, char **argv)
         return 1;
     }
 
+    if (livemap) { GameLivemap(); SDL_Wrapper_Quit(); return 0; }
     GameSetEditor(editor);
     GameSetEditorTouch(touch);
     GameMain();
