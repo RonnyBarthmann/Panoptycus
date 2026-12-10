@@ -206,6 +206,9 @@ void FillRect(int x, int y, int w, int h, int c);
 
 /* Wie DrawImage(), multipliziert das Bild aber mit der Farbe c
  * (0xRRGGBBAA, Weiß = unverändert) - z.B. um Schrift einzufärben. */
+/* Screen-Blending (Glühen, Zauber): Textur = Helligkeitskarte, Mittelpunkt (cx,cy), Größe w x h in Pixeln, Drehung in Grad, Farbe+Stärke c (0xRRGGBBAA) */
+void DrawImageScreen(int imageID, double cx, double cy, double w, double h, double angleDegree, int c);
+int  KeyHeldF1(void);   /* 1, solange F1 gehalten wird */
 void DrawImageTint(int imageID, int x, int y, int width, int height, int c);
 
 /* Zeichnet nur den Ausschnitt (sx,sy,sw,sh) des Bildes nach (dx,dy,dw,dh),

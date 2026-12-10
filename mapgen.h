@@ -81,6 +81,7 @@ typedef struct {
 void MapgenStart(const MapgenSettings *s, const MapgenHooks *hooks);   /* nach dem Aufbau aller Layouts */
 void MapgenStop(void);
 void MapgenRegister(int layoutIdx, MapLayout *l, int style, int variantCount);
+void MapgenInterestAdd(double wx, double wy);                          /* Hauptthread, je Bild und Ansicht: Weltposition der Bildmitte (Priorität der Chunks) */
 void MapgenFrame(void);                                                 /* Hauptthread, je Bild */
 
 int  MapgenChunkSize(void);

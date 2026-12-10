@@ -329,6 +329,7 @@ static void HeroesTab(void) {
     if (UiButtonEx(1456, 108, 200, 46, H->autopilotEnabled ? "Autopilot: AN" : "Autopilot: AUS", 1, H->autopilotEnabled ? 0xBFE3A8 : 0xE8B0A8)) { H->autopilotEnabled = !H->autopilotEnabled; H->manualTimer = 0; }
     if (UiButton(1672, 108, 214, 46, "Karte wählen")) { screen = SCR_MENU; menuTab = TAB_MAPS; mapHeroA = selHero; }
     if (UiButton(1240, 166, 200, 46, H->autoNext ? "Auto-Weiter: AN" : "Auto-Weiter: AUS")) H->autoNext = !H->autoNext;
+    if (UiButton(1456, 166, 200, 46, H->mainOnly ? "Nur Hauptweg" : "Alle Abzweige")) H->mainOnly = !H->mainOnly;
     { int w = HeroDeathWait(selHero); if (w >= 0) {
         UiTextf(1240, 224, 18, COL_INK, "Gefallen: Neustart in %d:%02d", w / 60, w % 60);
         if (UiButton(1672, 224, 214, 40, "Überspringen")) HeroSkipDeath(selHero);
@@ -944,5 +945,40 @@ static void ScreenKeys(int key) {
     case TAB_HEROES: KeysHeroesTab(key); break;
     case TAB_INV:    KeysInventoryTab(key); break;
     case TAB_SHOP:   KeysShopTab(key); break;
+    }
+}
+
+/* F1-Hilfe: alle Skill-Icons mit Name, Freischalt-Level und Beschreibung (solange F1 gehalten wird). */
+static void UiTextWrapped(double x, double y, double w, double size, unsigned rgb, const char *s) {
+    char line[256] = ""; int n = 0, ln = 0; const char *p = s;
+    while (*p) {
+        const char *e = p; while (*e && *e != ' ') e++;
+        char word[96]; int wl = (int)(e - p); if (wl > 95) wl = 95; memcpy(word, p, wl); word[wl] = 0;
+        char t[352]; snprintf(t, sizeof t, "%s%s%s", line, n ? " " : "", word);
+        if (n && UiTextWidth(t, size) > w) { UiText(x, y + ln * (size + 2), size, rgb, line); ln++; snprintf(line, sizeof line, "%s", word); }
+        else snprintf(line, sizeof line, "%s", t);
+        n = 1; p = e; while (*p == ' ') p++;
+    }
+    if (n) UiText(x, y + ln * (size + 2), size, rgb, line);
+}
+
+static void DrawSkillHelp(int highlightClass) {
+    UiPanel(20, 14, 1880, 1052);
+    UiPanelTitle(20, 14, 1880, "Skill-Hilfe (F1 gedrückt halten)");
+    double colW = 1880.0 / 4;
+    for (int c = 0; c < CLASS_COUNT; c++) {
+        double x0 = 36 + (c % 4) * colW, y0 = 70 + (c / 4) * 500;
+        if (c == highlightClass) UiFill(x0 - 8, y0 - 6, colW - 8, 494, 0xF0E4B8);
+        UiText(x0, y0, 26, COL_INK, ClassName(c));
+        for (int i = 0; i < SKILLS_PER_CLASS; i++) {
+            int id = SKILL_ID(c, i);
+            const SkillDef *sk = &SkillDefs[id];
+            double y = y0 + 34 + i * 76;
+            UiFill(x0 - 2, y - 2, 68, 68, COL_INK);
+            UiFill(x0, y, 64, 64, 0x20202C);
+            DrawImageScaled(Tex_skillIcon[id], (int)x0 + 2, (int)y + 2, 60, 60);
+            UiTextf(x0 + 74, y - 2, 18, COL_INK, "%s (Lv %d)", sk->name, sk->unlock);
+            UiTextWrapped(x0 + 74, y + 20, colW - 100, 16, COL_MUTED, sk->desc);
+        }
     }
 }

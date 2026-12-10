@@ -108,7 +108,7 @@ typedef struct {
     int    autoNext;                 /* nach dem ersten Sieg automatisch zur nächsten Karte */
     int    partner;                  /* zweiter Held auf derselben Karte oder -1 */
     long long kills;
-    int    wpResync;                 /* (unbenutzt, belegt den Platz im Spielstand) */
+    int    mainOnly;                 /* 1 = Autopilot folgt nur dem Hauptweg, 0 = läuft auch alle Abzweige ab (Platz des früheren wpResync im Spielstand) */
     unsigned chestMask;              /* Bit t gesetzt = Kisten der Stufe t werden gesammelt */
 } Hero;
 

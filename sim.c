@@ -12,7 +12,7 @@ static FloatText  floatTexts[MAX_FLOATTEXT];
 static int        engineStep;
 
 /* Visuelle Effekte (Blitze, Ringe, Kegel) */
-enum { FX_BOLT = 0, FX_RING, FX_CONE, FX_FLASH };
+enum { FX_BOLT = 0, FX_RING, FX_CONE, FX_FLASH, FX_CIRCLE, FX_CLOUD, FX_STRIKE, FX_HEAL, FX_AURA, FX_STREAK };
 typedef struct { int used, inst, kind, life, maxLife; double x, y, x2, y2, r; unsigned int color; } Effect;
 #define MAX_FX 256
 static Effect fxs[MAX_FX];
@@ -382,7 +382,7 @@ static int HeroUsePotion(int h, int slot) {
     case POT_ATKSPEED: if (HeroBuffActive(h, BUFF_ATKSPEED)) return 0; HeroSetBuff(h, BUFF_ATKSPEED, e, PotionDurationFrames(p->tier)); break;
     }
     p->count -= cost;
-    AddFx(H->inst, FX_FLASH, H->x, H->y, 0, 0, 50, 15, p->kind == POT_MANA ? 0x4060FF : 0x40E060);
+    AddFx(H->inst, p->kind == POT_HEALTH ? FX_HEAL : FX_AURA, H->x, H->y, 0, 0, 50, 28, p->kind == POT_MANA ? 0x4080FF : p->kind == POT_HEALTH ? 0x40E060 : p->kind == POT_SPEED ? 0x60E060 : p->kind == POT_ARMOR ? 0x80C0FF : 0xFFE040);
     return 1;
 }
 
@@ -877,7 +877,7 @@ static void HeroHealSelfAndPartner(int h, double pctOfMax) {
         double heal = T->hpMax * pctOfMax / 100.0 * (1.0 + H->healPower / 100.0);
         T->hp += heal; if (T->hp > T->hpMax) T->hp = T->hpMax;
         AddFloat(T->inst, T->x, T->y - 40, heal, 0x40D060, 1);
-        AddFx(T->inst, FX_FLASH, T->x, T->y, 0, 0, 60, 18, 0x40E070);
+        AddFx(T->inst, FX_HEAL, T->x, T->y, 0, 0, 60, 34, 0x40E070);
     }
 }
 
@@ -978,7 +978,7 @@ static int HeroUseSkill(int h, int slot) {
         break; }
     case SKT_NOVA:
         AreaHit(h, H->x, H->y, H->angle, sk->radius, sk->angle, sk->mult, 0, 0);
-        AddFx(H->inst, FX_RING, H->x, H->y, 0, 0, sk->radius, 14, 0xFFFFFF);
+        AddFx(H->inst, FX_CIRCLE, H->x, H->y, 0, 0, sk->radius, 26, sk->cls == CLASS_Priest ? 0xFFE890 : sk->cls == CLASS_Knight ? 0xC0D0FF : 0xFFC080);
         break;
     case SKT_CONE:
         AreaHit(h, H->x, H->y, H->angle, sk->radius, sk->angle, sk->mult, 0, 0);
@@ -986,7 +986,7 @@ static int HeroUseSkill(int h, int slot) {
         break;
     case SKT_POISON:
         AreaHit(h, H->x, H->y, H->angle, sk->radius, 360, sk->mult * 0.3, H->atk * sk->mult, sk->dur);
-        AddFx(H->inst, FX_RING, H->x, H->y, 0, 0, sk->radius, 20, 0x60D040);
+        AddFx(H->inst, FX_CLOUD, H->x, H->y, 0, 0, sk->radius, 36, 0x60D040);
         break;
     case SKT_DASH: {
         double dx, dy; Dir(H->angle, &dx, &dy);
@@ -1005,7 +1005,7 @@ static int HeroUseSkill(int h, int slot) {
                 }
             }
         }
-        AddFx(H->inst, FX_BOLT, sx, sy, H->x, H->y, 0, 10, 0xFFFFFF);
+        AddFx(H->inst, FX_STREAK, sx, sy, H->x, H->y, 0, 14, 0xC0A0FF);
         H->xTarget = H->x; H->yTarget = H->y;
         break; }
     case SKT_CHAIN: {
@@ -1034,7 +1034,7 @@ static int HeroUseSkill(int h, int slot) {
         break;
     case SKT_BUFF:
         HeroSetBuff(h, sk->buff, sk->pct, sk->dur);
-        AddFx(H->inst, FX_FLASH, H->x, H->y, 0, 0, 70, 20, 0xFFE040);
+        { static const unsigned bc[4] = { 0x60E060, 0x80C0FF, 0xFF6040, 0xFFE040 }; AddFx(H->inst, FX_AURA, H->x, H->y, 0, 0, 70, 30, bc[sk->buff & 3]); }
         break;
     case SKT_RAIN:
         for (int n = 0; n < sk->n; n++) {
@@ -1043,7 +1043,7 @@ static int HeroUseSkill(int h, int slot) {
             while (tries++ < 12) { int c = I->nAct > 0 ? I->act[Rnd(I->nAct)] : 0; if (I->nAct > 0 && I->mon[c].alive && Dist(H->x, H->y, I->mon[c].x, I->mon[c].y) < sk->radius) { t = c; break; } }
             if (t >= 0) { tx = I->mon[t].x; ty = I->mon[t].y; }
             else { double dx, dy; Dir(Rnd(360), &dx, &dy); double r = Rnd01() * sk->radius; tx = H->x + dx * r; ty = H->y + dy * r; }
-            AddFx(H->inst, FX_RING, tx, ty, 0, 0, 80, 16 + (n % 6), 0xFFB040);
+            AddFx(H->inst, FX_STRIKE, tx, ty, 0, 0, 80, 22 + (n % 8), sk->cls == CLASS_Priest ? 0xFFF0A0 : sk->cls == CLASS_Shaman ? 0x90C0FF : sk->cls == CLASS_Archer ? 0xE0E0C0 : 0xFFB040);
             for (int _a = 0, i = 0; _a < I->nAct && (i = I->act[_a], 1); _a++) {
                 Monster *m = &I->mon[i];
                 if (!m->alive || Dist(tx, ty, m->x, m->y) > 90 + m->radius * 0.5) continue;
@@ -1121,7 +1121,8 @@ static void HeroAIPotions(int h, int nNear, int bossNear) {
         if ((s = HeroPotionSlotOfKind(h, POT_ARMOR)) >= 0)    HeroUsePotion(h, s);
         if ((s = HeroPotionSlotOfKind(h, POT_ATKSPEED)) >= 0) HeroUsePotion(h, s);
     }
-    if (nNear >= 1 && H->hp < H->hpMax * 0.7 && (s = HeroPotionSlotOfKind(h, POT_SPEED)) >= 0) HeroUsePotion(h, s);
+    /* Lauftrank: auf dem Marsch (kein Gegner in der Nähe) und auf der Flucht / bei wenig Leben im Kampf */
+    if (((nNear == 0 && H->walking && !H->attacking) || (nNear >= 1 && H->hp < H->hpMax * 0.7) || H->retreat) && (s = HeroPotionSlotOfKind(h, POT_SPEED)) >= 0) HeroUsePotion(h, s);
 }
 
 static void HeroAISkills(int h, int tgt, double tgtDist) {
@@ -1170,20 +1171,20 @@ static void NavReset(int h, const Template *T) {
 }
 
 /* done[i] = 1, wenn der Knoten i und alles dahinter schon erreicht wurde */
-static void NavDoneMap(const Template *T, const unsigned char *vis, unsigned char *done) {
+static void NavDoneMap(const Template *T, int tour, const unsigned char *vis, unsigned char *done) {
     for (int i = T->nNode - 1; i >= 0; i--) {
         int d = vis[i];
-        for (int c = T->cFirst[i]; c >= 0 && d; c = T->cNext[c]) if ((T->kind[c] == 0 || T->tour) && !done[c]) d = 0;
+        for (int c = T->cFirst[i]; c >= 0 && d; c = T->cNext[c]) if ((T->kind[c] == 0 || tour) && !done[c]) d = 0;
         done[i] = (unsigned char)d;
     }
 }
 
 /* nächster Knoten nach dem Erreichen von n; -1 = alles erledigt */
-static int NavNext(const Template *T, const unsigned char *vis, int n) {
+static int NavNext(const Template *T, int tour, const unsigned char *vis, int n) {
     unsigned char *done = (unsigned char *)malloc((size_t)T->nNode);
-    NavDoneMap(T, vis, done);
+    NavDoneMap(T, tour, vis, done);
     int r = -1;
-    for (int c = T->cFirst[n]; c >= 0; c = T->cNext[c]) if ((T->kind[c] == 0 || T->tour) && !done[c]) { r = c; break; }
+    for (int c = T->cFirst[n]; c >= 0; c = T->cNext[c]) if ((T->kind[c] == 0 || tour) && !done[c]) { r = c; break; }
     if (r < 0 && n > 0 && !done[0]) r = T->par[n];            /* Sackgasse / fertiger Zweig: zurück zum Abzweig */
     free(done);
     return r;
@@ -1191,7 +1192,7 @@ static int NavNext(const Template *T, const unsigned char *vis, int n) {
 
 static void NavArrive(int h, const Template *T, int n) {
     if (!gVis[h][n]) { gVis[h][n] = 1; gVisCnt[h]++; heroes[h].waypoint = gVisCnt[h]; gWatch[h] = 0; }
-    int nx = NavNext(T, gVis[h], n);
+    int nx = NavNext(T, T->tour && !heroes[h].mainOnly, gVis[h], n);
     gTgt[h] = nx; gAllDone[h] = nx < 0;
 }
 
@@ -1214,7 +1215,7 @@ static void NavValidate(int h, const Template *T, double ox, double oy) {
         if (c == p) tg = c;
         else {
             unsigned char *done = (unsigned char *)malloc((size_t)T->nNode);
-            NavDoneMap(T, gVis[h], done);
+            NavDoneMap(T, T->tour && !H->mainOnly, gVis[h], done);
             tg = done[c] ? p : c;                                    /* "vorwärts" (nächster Knoten) vor "zurück" */
             free(done);
         }

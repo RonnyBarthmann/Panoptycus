@@ -106,6 +106,7 @@ static int LoadTextures(void) {
     UiInitIcons();
     InitMonsterTextures();
     Tex_glow = MakeGlowTexture();
+    InitFxTextures();
     return 1;
 }
 
@@ -119,10 +120,15 @@ static void DrawSprite(int img, double x, double y, double angle, double s) {
 static void DrawSpriteTint(int img, double x, double y, double angle, double s, unsigned int rgb, int alpha) {
     DrawImageRotatedTint(img, (int)(x * scale), (int)(y * scale), angle, s * scale, RGBA((rgb >> 16) & 255, (rgb >> 8) & 255, rgb & 255, alpha));
 }
+/* Screen-Blending-Helfer (Mittelpunkt, Größe, Drehung, Farbe 0xRRGGBB, Stärke 0..1) */
+static void DrawScreenFx(int tex, double x, double y, double w, double h, double angle, unsigned int rgb, double power) {
+    if (power <= 0 || tex <= 0) return;
+    if (power > 1) power = 1;
+    DrawImageScreen(tex, x * scale, y * scale, w * scale, h * scale, angle, RGBA((rgb >> 16) & 255, (rgb >> 8) & 255, rgb & 255, (int)(power * 255)));
+}
+/* weiches Leuchten; alpha 0..255 wie bisher */
 static void DrawGlow(double x, double y, double radius, unsigned int rgb, int alpha) {
-    DrawImageTint(Tex_glow, (int)((x - radius) * scale), (int)((y - radius) * scale),
-                  (int)(radius * 2 * scale), (int)(radius * 2 * scale),
-                  RGBA((rgb >> 16) & 255, (rgb >> 8) & 255, rgb & 255, alpha));
+    DrawScreenFx(Fx_glow, x, y, radius * 2, radius * 2, 0, rgb, alpha / 255.0);
 }
 static void DrawRing(double x, double y, double r, unsigned int rgb, int alpha) {
     int c = RGBA((rgb >> 16) & 255, (rgb >> 8) & 255, rgb & 255, alpha);
@@ -180,41 +186,109 @@ static void DrawProjectiles(int in, double cx, double cy) {
         if (sx < -50 || sx > 1970 || sy < -50 || sy > 1130) continue;
         switch (p->visual) {
         case PROJ_ARROW:  DrawSprite(Tex_arrow, sx, sy, p->angle, 0.5); break;
-        case PROJ_ARCANE: DrawSprite(Tex_arcArrow, sx, sy, p->angle, 0.5); break;
+        case PROJ_ARCANE: DrawGlow(sx, sy, 30, 0xA060FF, 200); DrawSprite(Tex_arcArrow, sx, sy, p->angle, 0.5); break;
         case PROJ_DAGGER: DrawSpriteTint(Tex_arrow, sx, sy, p->angle, 0.5, 0x606070, 255); break;
         case PROJ_HOLY:   DrawGlow(sx, sy, 26, 0xFFF0A0, 230); DrawSpriteTint(Tex_arcArrow, sx, sy, p->angle, 0.5, 0xFFE060, 255); break;
-        case PROJ_VENOM:  DrawSpriteTint(Tex_arrow, sx, sy, p->angle, 0.5, 0x60E040, 255); break;
+        case PROJ_VENOM:  DrawGlow(sx, sy, 24, 0x50FF30, 170); DrawSpriteTint(Tex_arrow, sx, sy, p->angle, 0.5, 0x60E040, 255); break;
         default:          DrawGlow(sx, sy, 22, 0xFF3030, 230); break;     /* PROJ_ENEMY */
         }
     }
+}
+
+/* Effekte: Texturen mit Screen-Blending (siehe fx.c). Textur-Zeichenrichtung: 0 Grad = oben (wie Dir()). */
+static void DrawFxBoltSeg(double x1, double y1, double x2, double y2, unsigned rgb, double power, double thick) {
+    double len = hypot(x2 - x1, y2 - y1);
+    if (len < 1) return;
+    double ang = atan2(y2 - y1, x2 - x1) * 180.0 / M_PIMALDAUMEN;
+    DrawScreenFx(Fx_bolt, (x1 + x2) / 2, (y1 + y2) / 2, len + 16, thick, ang, rgb, power);
+    DrawScreenFx(Fx_bolt, (x1 + x2) / 2, (y1 + y2) / 2, len + 10, thick * 0.4, ang, 0xFFFFFF, power);
 }
 
 static void DrawEffects(int in, double cx, double cy) {
     for (int i = 0; i < MAX_FX; i++) {
         Effect *e = &fxs[i];
         if (!e->used || e->inst != in) continue;
-        double f = (double)e->life / e->maxLife;
-        int alpha = (int)(255 * f);
+        double f = (double)e->life / e->maxLife, t = 1.0 - f;
         double sx = 960 + e->x - cx, sy = 540 + e->y - cy;
+        double fadeIn = fmin(1.0, t * 6.0);
         switch (e->kind) {
         case FX_BOLT: {
             double x2 = 960 + e->x2 - cx, y2 = 540 + e->y2 - cy;
-            double mx = (sx + x2) / 2 + Rnd(20) - 10, my = (sy + y2) / 2 + Rnd(20) - 10;
-            DrawWorldLine(sx, sy, mx, my, e->color, alpha); DrawWorldLine(mx, my, x2, y2, e->color, alpha);
-            DrawWorldLine(sx + 1, sy, mx + 1, my, 0xFFFFFF, alpha); DrawWorldLine(mx + 1, my, x2 + 1, y2, 0xFFFFFF, alpha);
-            break; }
-        case FX_RING:  DrawRing(sx, sy, e->r * (1.0 - 0.3 * f), e->color, alpha); DrawRing(sx, sy, e->r * (0.8 - 0.3 * f), e->color, alpha / 2); break;
-        case FX_FLASH: DrawGlow(sx, sy, e->r * (1.3 - 0.3 * f), e->color, alpha); break;
-        case FX_CONE: {
-            double a0 = e->x2 - e->y2 / 2, a1 = e->x2 + e->y2 / 2;     /* x2 = Blickwinkel, y2 = Öffnungswinkel */
-            double px = 0, py = 0;
-            for (int k = 0; k <= 12; k++) {
-                double a = a0 + (a1 - a0) * k / 12, dx, dy; Dir(a, &dx, &dy);
-                double nx = sx + dx * e->r, ny = sy + dy * e->r;
-                if (k > 0) DrawWorldLine(px, py, nx, ny, e->color, alpha);
-                if (k == 0 || k == 12) DrawWorldLine(sx, sy, nx, ny, e->color, alpha);
-                px = nx; py = ny;
+            double dx = x2 - sx, dy = y2 - sy, len = hypot(dx, dy);
+            if (len < 1) break;
+            double nx = -dy / len, ny = dx / len, px = sx, py = sy;
+            int n = (int)(len / 40) + 2; if (n > 14) n = 14;
+            for (int k = 1; k <= n; k++) {
+                double u = (double)k / n, j = k == n ? 0 : Rnd(26) - 13;
+                double qx = sx + dx * u + nx * j, qy = sy + dy * u + ny * j;
+                DrawFxBoltSeg(px, py, qx, qy, e->color, f, 30);
+                px = qx; py = qy;
             }
+            DrawGlow(sx, sy, 38, e->color, (int)(200 * f)); DrawGlow(x2, y2, 46, e->color, (int)(230 * f));
+            break; }
+        case FX_RING: {                                          /* Druckwelle */
+            double r = e->r * (1.0 - 0.3 * f);
+            DrawScreenFx(Fx_ring, sx, sy, r * 2.5, r * 2.5, 0, e->color, f);
+            DrawScreenFx(Fx_glow, sx, sy, r * 2.0, r * 2.0, 0, e->color, 0.25 * f);
+            break; }
+        case FX_CIRCLE: {                                        /* Magic Circle */
+            double w = e->r * 2.15, p = fadeIn * fmin(1.0, f * 2.2);
+            DrawScreenFx(Fx_circle, sx, sy, w, w, t * 140.0, e->color, p);
+            DrawScreenFx(Fx_circle, sx, sy, w * 0.72, w * 0.72, -t * 220.0, e->color, p * 0.55);
+            DrawScreenFx(Fx_glow, sx, sy, w * 0.9, w * 0.9, 0, e->color, 0.35 * p);
+            DrawScreenFx(Fx_ring, sx, sy, e->r * (1.2 + 0.8 * t), e->r * (1.2 + 0.8 * t), 0, e->color, 0.6 * f);
+            break; }
+        case FX_FLASH: {
+            double r = e->r * (1.3 - 0.3 * f);
+            DrawScreenFx(Fx_glow, sx, sy, r * 2, r * 2, 0, e->color, f);
+            DrawScreenFx(Fx_star, sx, sy, r * 2.6, r * 2.6, t * 50.0, 0xFFFFFF, 0.8 * f);
+            break; }
+        case FX_CONE: {                                          /* Hieb (Halbmond), bei breitem Kegel mehrfach */
+            double span = e->y2, ang = e->x2 + (0.5 - f) * fmin(span, 120) * 0.5;
+            int copies = span > 130 ? 2 : 1;
+            for (int k = 0; k < copies; k++) {
+                double off = copies == 1 ? 0 : (k ? 1 : -1) * (span - 120) / 2;
+                double w = e->r * 2.4;
+                DrawScreenFx(Fx_slash, sx, sy, w, w, ang + off, e->color, f);
+                DrawScreenFx(Fx_slash, sx, sy, w * 0.9, w * 0.9, ang + off - 4, 0xFFFFFF, 0.6 * f);
+            }
+            break; }
+        case FX_CLOUD: {                                         /* Giftwolke */
+            double w = e->r * 2.3, p = fmin(1.0, t * 5.0) * fmin(1.0, f * 2.5) * 0.85;
+            DrawScreenFx(Fx_cloud, sx, sy, w, w, t * 40.0, e->color, p);
+            DrawScreenFx(Fx_cloud, sx, sy, w * 0.8, w * 0.8, -t * 70.0 + 90, e->color, p * 0.7);
+            DrawScreenFx(Fx_ring, sx, sy, e->r * 2.4, e->r * 2.4, 0, e->color, 0.4 * f);
+            break; }
+        case FX_STRIKE: {                                        /* Einschlag: Lichtstrahl von oben, dann Aufprall */
+            double beam = t < 0.4 ? t / 0.4 : 1.0, hit = t < 0.3 ? 0 : (t - 0.3) / 0.7;
+            double bh = 460;
+            if (t < 0.6) DrawScreenFx(Fx_pillar, sx, sy - bh / 2 * beam, 74 * (1.2 - t), bh * beam, 0, e->color, 1.0 - t * 0.6);
+            if (t >= 0.3) {
+                DrawScreenFx(Fx_glow, sx, sy, e->r * 2.4 * (0.6 + hit * 0.6), e->r * 2.4 * (0.6 + hit * 0.6), 0, e->color, 1.0 - hit);
+                DrawScreenFx(Fx_ring, sx, sy, e->r * 2.8 * (0.4 + hit), e->r * 2.8 * (0.4 + hit), 0, e->color, 1.0 - hit);
+                DrawScreenFx(Fx_star, sx, sy, e->r * 1.6, e->r * 1.6, hit * 40, 0xFFFFFF, 0.9 * (1.0 - hit));
+            }
+            break; }
+        case FX_HEAL: {                                          /* aufsteigende Kreuze */
+            DrawScreenFx(Fx_glow, sx, sy, e->r * 3, e->r * 3, 0, e->color, 0.55 * f);
+            DrawScreenFx(Fx_aura, sx, sy, e->r * 2.6 * (0.7 + 0.5 * t), e->r * 2.6 * (0.7 + 0.5 * t), 0, e->color, 0.8 * f);
+            for (int k = 0; k < 4; k++) {
+                double ph = fmod(t * 1.0 + k * 0.25, 1.0), x = sx + sin(k * 2.1 + t * 5) * e->r * 0.8, y = sy + e->r * 0.4 - ph * e->r * 2.0;
+                DrawScreenFx(Fx_cross, x, y, 34, 34, 0, e->color, f * (1.0 - ph) * 1.2);
+            }
+            break; }
+        case FX_AURA: {                                          /* Aufwertung: Ring dehnt sich, Funken steigen */
+            double s = e->r * 2.2 * (0.55 + 0.9 * t);
+            DrawScreenFx(Fx_aura, sx, sy, s, s, t * 90, e->color, f);
+            DrawScreenFx(Fx_glow, sx, sy, e->r * 2.2, e->r * 2.2, 0, e->color, 0.45 * f);
+            for (int k = 0; k < 6; k++) { double a = k * 1.047 + t * 3, rr = e->r * (0.5 + 0.7 * t); DrawScreenFx(Fx_ember, sx + cos(a) * rr, sy + sin(a) * rr - t * 30, 22, 22, 0, e->color, f); }
+            break; }
+        case FX_STREAK: {                                        /* Sturmspur */
+            double x2 = 960 + e->x2 - cx, y2 = 540 + e->y2 - cy, len = hypot(x2 - sx, y2 - sy);
+            if (len < 1) break;
+            double ang = atan2(y2 - sy, x2 - sx) * 180.0 / M_PIMALDAUMEN;
+            DrawScreenFx(Fx_streak, (sx + x2) / 2, (sy + y2) / 2, len + 70, 90 * (0.4 + 0.6 * f), ang, e->color, f);
+            DrawScreenFx(Fx_glow, x2, y2, 90, 90, 0, e->color, 0.6 * f);
             break; }
         }
     }
@@ -272,11 +346,17 @@ static void DrawHeroFigure(int h) {
         double ox = -48, oy = -8; rotate_point(&ox, &oy, ang);
         DrawImageRotated(UiIcon[OFFHAND_ICON[H->class % CLASS_COUNT]], (int)((x0 + ox + lx * 0.2) * scale), (int)((y0 + oy + ly * 0.2) * scale), ang, 1.1 * scale);
     }
-    /* Buff-Anzeige */
-    if (H->buffF[BUFF_ARMOR] > 0) DrawRing(x0, y0, 52, 0x80C0FF, 200);
-    if (H->buffF[BUFF_ATTACK] > 0) DrawRing(x0, y0, 58, 0xFF6040, 200);
-    if (H->buffF[BUFF_ATKSPEED] > 0) DrawRing(x0, y0, 64, 0xFFE040, 200);
-    if (H->buffF[BUFF_SPEED] > 0) DrawRing(x0, y0, 70, 0x60E060, 200);
+    /* Buff-Anzeige: Auren, überlagern sich per Screen-Blending */
+    {
+        static const unsigned col[4] = { 0x60E060, 0x80C0FF, 0xFF6040, 0xFFE040 };      /* BUFF_SPEED, ARMOR, ATTACK, ATKSPEED */
+        static const double rad[4] = { 94, 70, 78, 86 };
+        for (int b = 0; b < 4; b++) {
+            if (H->buffF[b] <= 0) continue;
+            double pulse = 0.65 + 0.3 * sin(engineStep * 0.12 + b * 1.7);
+            DrawScreenFx(Fx_aura, x0, y0, rad[b] * 2, rad[b] * 2, engineStep * (b + 1) * 0.7, col[b], pulse);
+            DrawScreenFx(Fx_glow, x0, y0, rad[b] * 1.6, rad[b] * 1.6, 0, col[b], 0.22);
+        }
+    }
 }
 
 /* ================================================================== */
@@ -284,14 +364,6 @@ static void DrawHeroFigure(int h) {
 /* ================================================================== */
 
 static const int KEY_LETTER[4] = { 'Q', 'W', 'E', 'R' };
-
-static int SkillTexture(const SkillDef *sk) {
-    if (sk->type == SKT_FAN && sk->n == 5) return Tex_skill5;
-    if (sk->type == SKT_CIRCLE) return Tex_skillCircle;
-    if (sk->type == SKT_CHANNEL) return Tex_skillSpray;
-    if (sk->type == SKT_FAN && sk->n >= 40) return Tex_skillShotgun;
-    return 0;
-}
 
 /* HUD-Layout. u = Vergrößerung (1 = Vollbild, 2 = Kachelansicht) */
 typedef struct { double size, gap, skillX, skillY, potX, potY, stripY, stripH; } HudLayout;
@@ -314,8 +386,8 @@ static void DrawSkillSlot(int h, int slot, double x, double y, double size, doub
     DrawImageScaled(Tex_skillBG, x, y, size, size);
     if (id >= 0) {
         const SkillDef *sk = &SkillDefs[id];
-        int tex = SkillTexture(sk);
-        if (tex) DrawImageScaled(tex, x, y, size, size);
+        int tex = Tex_skillIcon[id];
+        if (tex) DrawImageScaled(tex, x + size * 0.04, y + size * 0.04, size * 0.92, size * 0.92);
         else {
             char buf[32]; snprintf(buf, sizeof buf, "%s", sk->name);
             char *sp = strchr(buf, ' ');

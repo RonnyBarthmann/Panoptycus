@@ -1443,6 +1443,37 @@ static MapChunk *Pop(MapChunk **head, MapChunk **tail, int useReq) {
     return c;
 }
 
+/* Interessenspunkte (Mitten der Ansichten): Hauptthread sammelt je Bild, MapgenFrame übergibt sie unter dem Mutex an die Worker */
+#define MAX_INTEREST 16
+static double gIntBuild[MAX_INTEREST][2], gInt[MAX_INTEREST][2];
+static int gIntBuildN = 0, gIntN = 0;
+void MapgenInterestAdd(double wx, double wy) {
+    if (gIntBuildN < MAX_INTEREST) { gIntBuild[gIntBuildN][0] = wx; gIntBuild[gIntBuildN][1] = wy; gIntBuildN++; }
+}
+/* Abstand (zum Quadrat) der Chunk-Mitte zum nächsten Interessenspunkt; ohne Punkte 0 */
+static double ChunkScore(const MapChunk *c) {
+    if (gIntN == 0) return 0;
+    double px = ((double)c->cx + 0.5) * gS, py = ((double)c->cy + 0.5) * gS, best = 1e300;
+    for (int i = 0; i < gIntN; i++) { double dx = px - gInt[i][0], dy = py - gInt[i][1], d = dx * dx + dy * dy; if (d < best) best = d; }
+    return best;
+}
+/* wie Pop, aber nimmt den Auftrag mit dem kleinsten Abstand (Aufruf unter gMu; durchsucht höchstens 512 Einträge) */
+static MapChunk *PopBest(MapChunk **head, MapChunk **tail) {
+    if (!*head) return NULL;
+    if (gIntN == 0) return Pop(head, tail, 0);
+    MapChunk *best = *head, *bestPrev = NULL, *prev = *head;
+    double bs = ChunkScore(best);
+    int n = 1;
+    for (MapChunk *c = (*head)->qnext; c && n < 512; prev = c, c = c->qnext, n++) {
+        double s = ChunkScore(c);
+        if (s < bs) { bs = s; best = c; bestPrev = prev; }
+    }
+    if (bestPrev) bestPrev->qnext = best->qnext; else *head = best->qnext;
+    if (*tail == best) *tail = bestPrev;
+    best->qnext = NULL;
+    return best;
+}
+
 static int StampNow(void) { return (int)(gHooks.now() * 1000.0); }
 
 /* ------------------------------------------------------------------ */
@@ -1498,8 +1529,8 @@ static int WorkerMain(void *arg) {
         MapChunk *c = NULL; int gfx = 0;
         SDL_LockMutex(gMu);
         while (!gQuit) {
-            if ((c = Pop(&gCollHead, &gCollTail, 0))) { gfx = 0; break; }
-            if ((c = Pop(&gGfxHead, &gGfxTail, 0))) { gfx = 1; break; }
+            if ((c = PopBest(&gCollHead, &gCollTail))) { gfx = 0; break; }
+            if ((c = PopBest(&gGfxHead, &gGfxTail))) { gfx = 1; break; }
             SDL_CondWait(gCond, gMu);
         }
         SDL_UnlockMutex(gMu);
@@ -1626,15 +1657,25 @@ void MapgenFrame(void) {
     if (!gRunning) return;
     gNow = gHooks.now();
     /* fertige Grafiken in Texturen laden (begrenzt je Bild) */
-    int budget = 3;
-    for (int i = 0; i < HBUCKETS && budget > 0; i++) for (MapChunk *c = gTab[i]; c && budget > 0; c = c->hnext) {
-        if (!c->uploaded && atomic_load(&c->state) >= 2 && c->ground) {
+    /* Interessenspunkte an die Worker übergeben */
+    SDL_LockMutex(gMu);
+    memcpy(gInt, gIntBuild, sizeof gInt); gIntN = gIntBuildN;
+    SDL_UnlockMutex(gMu);
+    gIntBuildN = 0;
+    /* die (höchstens 3) am dringendsten gebrauchten fertigen Grafiken laden: nächste zur Ansicht zuerst */
+    for (int budget = 3; budget > 0; budget--) {
+        MapChunk *best = NULL; double bs = 1e300;
+        for (int i = 0; i < HBUCKETS; i++) for (MapChunk *c = gTab[i]; c; c = c->hnext) {
+            if (c->uploaded || atomic_load(&c->state) < 2 || !c->ground) continue;
             if (gNow - c->lastUse > 3.0) continue;                      /* nicht mehr gebraucht: nicht mehr hochladen */
-            gHooks.upload(c);
-            c->uploaded = 1; budget--;
-            /* Pixelpuffer sind jetzt frei, Texturspeicher gleich groß */
-            free(c->ground); c->ground = NULL; free(c->overlay); c->overlay = NULL;
+            double s = ChunkScore(c);
+            if (!best || s < bs) { best = c; bs = s; }
         }
+        if (!best) break;
+        gHooks.upload(best);
+        best->uploaded = 1;
+        /* Pixelpuffer sind jetzt frei, Texturspeicher gleich groß */
+        free(best->ground); best->ground = NULL; free(best->overlay); best->overlay = NULL;
     }
     if (gS && gSet.workers <= 0) {                                     /* ohne Threads: je Bild ein Auftrag im Hauptthread */
         MapChunk *c;

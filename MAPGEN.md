@@ -73,7 +73,7 @@ Rechnerisch billig (die Listen sind klein: nur Chunks, die im Sichtfeld liegen),
 * **Upload-Budget** (3/Frame) nach Priorität statt Hash-Reihenfolge sortieren (aktuell iteriert `MapgenFrame` über Buckets – zufällige Reihenfolge!). Das ist wahrscheinlich ein Teil des beobachteten Aufbau-Effekts und billig zu beheben.
 * **Livemap** (`--livemap`) nutzt dasselbe System; Interessenspunkt = Bildmitte, Priorität von innen nach außen.
 
-### Empfehlung
+### Empfehlung (Punkte 1 und 2 sind umgesetzt: Upload nach Abstand, Interessenspunkte via `MapgenInterestAdd`)
 1. Upload-Reihenfolge nach Abstand sortieren (klein, sofort).
 2. Variante A mit Interessenspunkten (mittlerer Aufwand, ~100 Zeilen), TSAN-Lauf zur Kontrolle.
 3. Danach messen (Anzahl Chunks "zu spät" bei Flügeln), erst dann Vorausschau/Grobvorschau.

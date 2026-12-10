@@ -58,6 +58,7 @@ static void DrawMapLayer(double xPos, double yPos, int overlay) {
     double x0 = xPos - 960, y0 = yPos - 540, x1 = xPos + 960, y1 = yPos + 540;
     if (!overlay) {
         FillRect(0, 0, renderWidth, renderHeight, 0x0E0C10);
+        MapgenInterestAdd(xPos, yPos);
         double m = MapRenderDistance * 0.5;                              /* Vorladen */
         int px0 = (int)floor((x0 - m) / S), px1 = (int)floor((x1 + m) / S), py0 = (int)floor((y0 - m) / S), py1 = (int)floor((y1 + m) / S);
         for (int cy = py0; cy <= py1; cy++) for (int cx = px0; cx <= px1; cx++) MapgenGetChunk(cx, cy, 1);

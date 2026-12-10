@@ -23,7 +23,8 @@ Bauen: `make` (benötigt SDL2, SDL2_image). Android-APK: `make android` (einmali
 ## Tasten
 
 - Global: `Tab` / `Shift+Tab` blättert durch Vollbild, Raster, Helden, Inventar, Handwerk, Shop, Karten, Einstellungen; `g` alle Kisten einsammeln; `ESC` zurück/beenden; `9` Raster
-- Vollbild-Held: `.` / `,` nächster/voriger Held, `1-3` Tränke, `q w e r` Skills, `a` Autopilot, `n` Auto-Weiter, `f` Kisten des Helden
+- `F1` (gehalten): Skill-Hilfe mit allen Icons, Level und Beschreibung
+- Vollbild-Held: `.` / `,` nächster/voriger Held, `1-3` Tränke, `q w e r` Skills, `a` Autopilot, `n` Auto-Weiter, `f` Kisten des Helden; im Reiter Helden Schalter "Nur Hauptweg / Alle Abzweige" je Held
 - Reiter Helden: `↑`/`↓` Held wählen, `a` Autopilot, `n` Auto-Weiter, `f` Kisten einsammeln, `x` entlassen (zweimal drücken)
 - Reiter Inventar: Pfeiltasten wählen, `Enter`/`e` anlegen, `s` verkaufen (Stapel: eins), `Shift+S` ganzer Stapel, `o` sortieren, `v` verbessern
 - Reiter Shop: `n m s e b l` kauft von jedem Material der Stufe (Normal, Magisch, Selten, Einzigartig, Boss, Legendär) reihum eines, solange Vorrat und Gold reichen

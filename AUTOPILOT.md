@@ -63,3 +63,7 @@ Manuelle Steuerung setzt `gTgt = -1`; beim Zurückschalten wird neu gewählt (�
 * **Boss tot, aber Runde läuft**: nicht relevant – Ende der Karte kommt mit dem Boss-Tod.
 * **Offline-Fortschritt** nutzt dieselbe Logik (synchrone Chunks); der Watchdog zählt Spielzeit, nicht Echtzeit.
 * **Fortschrittsanzeige**: `Hero.waypoint` = Anzahl erreichter Knoten; eine Anzeige "x / n Knoten" in der UI wäre billig.
+
+## Option "Nur Hauptweg"
+
+Je Held (`Hero.mainOnly`, Reiter Helden bzw. Editor): bei 1 werden Seitengassen übersprungen, der Autopilot folgt nur dem Hauptweg bis zum Boss.

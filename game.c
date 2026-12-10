@@ -26,6 +26,7 @@ static int renderHeight;
 #include "ui.c"
 #include "maps.c"
 #include "data.c"
+#include "fx.c"
 #include "sim.c"
 #include "render.c"
 #include "screens.c"
@@ -258,14 +259,14 @@ static void OfflineProgress(int Canvas, int *heroCanvas, const View *view) {
         UiFillA(0, 0, 1920, 1080, 0x000000, 170);
         double w = 900, h = 220, x = (1920 - w) / 2, y = (1080 - h) / 2;
         UiPanel(x, y, w, h);
-        UiTextC(960, y + 22, 38, 0xFFFFFF, "Offline-Fortschritt");
+        UiTextC(960, y + 22, 38, COL_INK, "Offline-Fortschritt");
         double frac = total > 0 ? done / total : 1;
         UiBar(x + 40, y + 90, w - 80, 36, frac, 0x57C257);
         char buf[160];
         double doneSec = done / (60.0 * (gs > 0 ? gs : 1));
         snprintf(buf, sizeof buf, "%d %%  -  %dh %02dmin von %dh %02dmin nachgespielt", (int)(frac * 100), (int)(doneSec / 3600), ((int)doneSec / 60) % 60, (int)(simSec / 3600), ((int)simSec / 60) % 60);
-        UiTextC(960, y + 140, 26, 0xE0E0E0, buf);
-        UiTextC(960, y + 178, 20, 0xA0A0A0, "ESC = überspringen");
+        UiTextC(960, y + 140, 26, COL_INK, buf);
+        UiTextC(960, y + 178, 20, COL_MUTED, "ESC = überspringen");
         (void)lastDraw; (void)tStart;
         PresentCanvas(Canvas, view);
         if (GetKey() == 27) { aborted = 1; ClearKey(); }      /* GetKey liefert die Taste dieses Bildes (keine Warteschlange); alle anderen Eingaben werden verworfen */
@@ -404,6 +405,7 @@ void GameMain(void) {
             MenuScreen();
             DrawNavBar(1);
         }
+        if (KeyHeldF1() || getenv("PANOPTYCUS_HELP")) DrawSkillHelp(heroes[activeHero].isHero ? heroes[activeHero].class : -1);
         DrawToast();
         UiDrawTooltip();
 

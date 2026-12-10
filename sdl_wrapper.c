@@ -908,6 +908,38 @@ void FillRect(int x, int y, int w, int h, int c)
     SDL_RenderFillRect(renderer, &r);
 }
 
+/* Screen-Blending: aus = 1 - (1 - alt) * (1 - neu) = neu + alt * (1 - neu). Die Textur ist eine Helligkeitskarte (schwarz = keine Wirkung);
+ * die Farbe c (0xRRGGBBAA) wird mit dem Alpha multipliziert (Blenden/Überblenden), das Textur-Alpha wird nicht benutzt.
+ * Fehlt dem Renderer der freie Mischmodus (z. B. Software), wird auf additiv zurückgegriffen. */
+void DrawImageScreen(int imageID, double cx, double cy, double w, double h, double angleDegree, int c)
+{
+    SDL_Texture *tex = GetTexture(imageID);
+    if (!tex) return;
+    static SDL_BlendMode screenMode = SDL_BLENDMODE_INVALID;
+    static int screenOk = -1;
+    if (screenMode == SDL_BLENDMODE_INVALID)
+        screenMode = SDL_ComposeCustomBlendMode(SDL_BLENDFACTOR_ONE, SDL_BLENDFACTOR_ONE_MINUS_SRC_COLOR, SDL_BLENDOPERATION_ADD,
+                                                SDL_BLENDFACTOR_ZERO, SDL_BLENDFACTOR_ONE, SDL_BLENDOPERATION_ADD);
+    if (screenOk != 0 && SDL_SetTextureBlendMode(tex, screenMode) != 0) {
+        screenOk = 0;
+        SDL_SetTextureBlendMode(tex, SDL_BLENDMODE_ADD);
+    } else if (screenOk != 0) screenOk = 1;
+    if (screenOk == 0) SDL_SetTextureBlendMode(tex, SDL_BLENDMODE_ADD);
+    int a = c & 0xFF;
+    SDL_SetTextureColorMod(tex, (Uint8)(Red(c) * a / 255), (Uint8)(Green(c) * a / 255), (Uint8)(Blue(c) * a / 255));
+    SDL_SetTextureAlphaMod(tex, 255);
+    SDL_Rect dst = { (int)floor(cx - w / 2), (int)floor(cy - h / 2), (int)ceil(w), (int)ceil(h) };
+    SDL_RenderCopyEx(renderer, tex, NULL, &dst, fmod(angleDegree, 360.0), NULL, SDL_FLIP_NONE);
+    SDL_SetTextureColorMod(tex, 255, 255, 255);
+    SDL_SetTextureBlendMode(tex, SDL_BLENDMODE_BLEND);
+}
+
+int KeyHeldF1(void)
+{
+    const Uint8 *ks = SDL_GetKeyboardState(NULL);
+    return ks && ks[SDL_SCANCODE_F1];
+}
+
 void DrawImageTint(int imageID, int x, int y, int width, int height, int c)
 {
     SDL_Texture *tex = GetTexture(imageID);

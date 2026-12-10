@@ -357,6 +357,7 @@ static void EdHeroMetaView(void) {
     EdNum(1006, x, y, 215, 100, "Partner (-1=keiner)", T_INT, &H->partner, -1, MAX_HEROES - 1); y += 52;
     EdCheck(x, y, "Autopilot", &H->autopilotEnabled); y += 44;
     EdCheck(x, y, "Auto-Weiter (nächste Karte)", &H->autoNext); y += 52;
+    EdCheck(x, y, "Nur Hauptweg (keine Abzweige)", &H->mainOnly); y += 52;
     /* Warnungen */
     for (int s = EQ_WEAPON; s <= EQ_OFFHAND; s++)
         if (!ItemIsEmpty(&H->equip[s]) && H->equip[s].kind != H->class) { UiText(x, y, 18, COL_BAD, s == EQ_WEAPON ? "Achtung: Waffe passt nicht zur Klasse." : "Achtung: Nebenhand passt nicht zur Klasse."); y += 26; }
