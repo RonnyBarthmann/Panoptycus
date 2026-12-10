@@ -14,3 +14,4 @@ android/build/
 [0-9]*_[0-9]*.txt
 /savegame-parser
 /savegame-parser.exe
+/pkg/

@@ -21,12 +21,12 @@ jobs:
         run: make -j"$(nproc)" CFLAGS="-O2 -Wall -Wextra -std=c11 $(pkg-config --cflags sdl2 SDL2_image)" all savegame-parser
       - name: Paket
         run: |
-          d=panoptycus
+          d=pkg/panoptycus
           mkdir -p "$d"
           cp panoptycus savegame-parser panoptycus-portable.sh README.md LICENSE "$d"/
           cp -r data "$d"/
           rm -f "$d"/data/panoptycus.conf "$d"/data/panoptycus.dat "$d"/data/panoptycus.dat.bak
-          tar czf panoptycus-linux-x86_64.tar.gz "$d"
+          tar czf panoptycus-linux-x86_64.tar.gz -C pkg panoptycus
       - uses: actions/upload-artifact@v4
         with:
           name: panoptycus-linux
@@ -54,12 +54,12 @@ jobs:
           mkdir -p dll && cp "$SDL/bin/"*.dll "$IMG/bin/"*.dll dll/
       - name: Paket
         run: |
-          d=panoptycus
+          d=pkg/panoptycus
           mkdir -p "$d"
           cp panoptycus.exe savegame-parser.exe dll/*.dll panoptycus-portable.bat README.md LICENSE "$d"/
           cp -r data "$d"/
           rm -f "$d"/data/panoptycus.conf "$d"/data/panoptycus.dat "$d"/data/panoptycus.dat.bak
-          zip -r panoptycus-windows-x64.zip "$d"
+          (cd pkg && zip -r ../panoptycus-windows-x64.zip panoptycus)
       - uses: actions/upload-artifact@v4
         with:
           name: panoptycus-windows
