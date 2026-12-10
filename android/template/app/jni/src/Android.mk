@@ -5,7 +5,7 @@ include $(CLEAR_VARS)
 LOCAL_MODULE := main
 
 # Spiel-Quellen (build.sh kopiert sie hierher; game.c bindet die übrigen .c-Dateien selbst ein)
-LOCAL_SRC_FILES := main.c sdl_wrapper.c config.c items.c raster.c mapgen.c pngout.c export.c game.c
+LOCAL_SRC_FILES := main.c sdl_wrapper.c config.c items.c raster.c mapgen.c pngout.c export.c savegame-parser.c game.c
 LOCAL_C_INCLUDES += $(LOCAL_PATH)
 
 LOCAL_CFLAGS := -std=gnu11 -O2

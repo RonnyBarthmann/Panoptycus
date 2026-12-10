@@ -329,7 +329,7 @@ static void HeroesTab(void) {
     if (UiButtonEx(1456, 108, 200, 46, H->autopilotEnabled ? "Autopilot: AN" : "Autopilot: AUS", 1, H->autopilotEnabled ? 0xBFE3A8 : 0xE8B0A8)) { H->autopilotEnabled = !H->autopilotEnabled; H->manualTimer = 0; }
     if (UiButton(1672, 108, 214, 46, "Karte wählen")) { screen = SCR_MENU; menuTab = TAB_MAPS; mapHeroA = selHero; }
     if (UiButton(1240, 166, 200, 46, H->autoNext ? "Auto-Weiter: AN" : "Auto-Weiter: AUS")) H->autoNext = !H->autoNext;
-    if (UiButton(1456, 166, 200, 46, H->mainOnly ? "Nur Hauptweg" : "Alle Abzweige")) H->mainOnly = !H->mainOnly;
+    if (UiButton(1672, 166, 214, 46, H->mainOnly ? "Nur Hauptweg" : "Alle Abzweige")) H->mainOnly = !H->mainOnly;
     { int w = HeroDeathWait(selHero); if (w >= 0) {
         UiTextf(1240, 224, 18, COL_INK, "Gefallen: Neustart in %d:%02d", w / 60, w % 60);
         if (UiButton(1672, 224, 214, 40, "Überspringen")) HeroSkipDeath(selHero);

@@ -3,7 +3,7 @@ CFLAGS  = -Wall -Wextra -std=c11 $(shell pkg-config --cflags sdl2 SDL2_image)
 LDFLAGS = $(shell pkg-config --libs sdl2 SDL2_image) -lz -lm
 
 TARGET  = panoptycus
-SRCS    = main.c sdl_wrapper.c config.c items.c raster.c mapgen.c pngout.c export.c game.c
+SRCS    = main.c sdl_wrapper.c config.c items.c raster.c mapgen.c pngout.c export.c savegame-parser.c game.c
 OBJS    = $(SRCS:.c=.o)
 
 all: $(TARGET)
@@ -15,7 +15,11 @@ $(TARGET): $(OBJS)
 	$(CC) $(CFLAGS) -c $< -o $@
 
 clean:
-	rm -f $(OBJS) $(TARGET)
+	rm -f $(OBJS) $(TARGET) savegame-parser
+
+# Eigenständiger Spielstand-Disassembler (ohne SDL): ./savegame-parser [--local] [--all] [Datei]
+savegame-parser: savegame-parser.c savegame-parser.h items.c config.c
+	$(CC) $(CFLAGS) -DSAVEPARSER_MAIN -o $@ savegame-parser.c items.c config.c -lm
 
 # Test der Zwei-Finger-Zoom-Geste (ohne Display)
 test-view:
@@ -45,4 +49,4 @@ mapgen-preview:
 	$(CC) $(CFLAGS) -O2 -o tests/bin/mapgen_preview tests/mapgen_preview.c mapgen.c raster.c $(LDFLAGS)
 	@echo "Aufruf: tests/bin/mapgen_preview STIL VARIANTE SEED PRAEFIX   (STIL 0 Feld, 1 Tempel, 2 Ruinen)"
 
-.PHONY: all clean FORCE test-view test-mapgen mapgen-preview android android-init
+.PHONY: all clean savegame-parser FORCE test-view test-mapgen mapgen-preview android android-init

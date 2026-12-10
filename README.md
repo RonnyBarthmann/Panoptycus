@@ -76,6 +76,11 @@ GNU General Public License v3.0 or later
 
 ## Karten-Werkzeuge (Desktop)
 
-* `./panoptycus --livemap` – Live-Vorschau: links die komplette Karte (immer eingepasst), rechts alle `[layout]`-Parameter, Variation (1-10), Ansicht (Map, Overlay, Collision Map, Map mit Overlay, Markers, Map mit Marker). `export` speichert ein PNG in Originalgröße (Overlay/Markers mit Transparenz), `dump` gibt den `[layout]`-Block auf stdout aus und speichert ihn; Dateiname jeweils `YYYYMMDD_HHmmss`.
+* `./panoptycus --livemap` (Alias `--mapview`) – Live-Vorschau: links die komplette Karte (immer eingepasst), rechts alle `[layout]`-Parameter, Variation (1-10), Ansicht (Map, Overlay, Collision Map, Map mit Overlay, Markers, Map mit Marker). `export` speichert ein PNG in Originalgröße (Overlay/Markers mit Transparenz), `dump` gibt den `[layout]`-Block auf stdout aus und speichert ihn; Dateiname jeweils `YYYYMMDD_HHmmss`.
+* `./panoptycus --showsave [--local] [--all]` – Spielstand-"Disassembler": schreibt ohne Fenster ein Listing nach stdout (Adresse, Bytes, Deutung je Feld, z. B. `0740: 1C 00 00 00 - Level = 28`). `--all` zeigt auch unbenutzte Heldenplätze. Dieselbe Funktion gibt es als eigenständiges Programm `make savegame-parser` -> `./savegame-parser [--local] [--all] [Datei]` (Quelltext `savegame-parser.c`; die Feldadressen kommen per `offsetof` aus den Strukturen, das Listing bleibt bei Änderungen am Spielstandformat automatisch passend).
 * `./panoptycus --dumpmaps [Ordner]` – rendert alle Layouts in allen Variationen (Map mit Overlay) ohne Fenster als `Nr_Layout - Nr_Kapitel.png`, Fortschritt im Terminal.
 * Benötigt zlib (`-lz`). Hintergrund: siehe `MAPGEN.md`, Autopilot: `AUTOPILOT.md`.
+
+## Fertige Pakete (GitHub Actions)
+
+Jeder Push baut automatisch (Reiter *Actions*, Artifacts): `panoptycus-apk` (Android), `panoptycus-windows` (`panoptycus-windows-x64.zip`: `panoptycus.exe`, SDL2-DLLs, `data/`, `panoptycus-portable.bat`, `savegame-parser.exe`) und `panoptycus-linux` (`panoptycus-linux-x86_64.tar.gz`: `panoptycus`, `data/`, `panoptycus-portable.sh`, `savegame-parser`; benötigt installierte `libsdl2` und `libsdl2-image`).

@@ -12,3 +12,5 @@ android/build/
 # Ausgaben der Werkzeuge
 [0-9]*_[0-9]*.png
 [0-9]*_[0-9]*.txt
+/savegame-parser
+/savegame-parser.exe
