@@ -130,21 +130,6 @@ static void DrawScreenFx(int tex, double x, double y, double w, double h, double
 static void DrawGlow(double x, double y, double radius, unsigned int rgb, int alpha) {
     DrawScreenFx(Fx_glow, x, y, radius * 2, radius * 2, 0, rgb, alpha / 255.0);
 }
-static void DrawRing(double x, double y, double r, unsigned int rgb, int alpha) {
-    int c = RGBA((rgb >> 16) & 255, (rgb >> 8) & 255, rgb & 255, alpha);
-    int segs = 40;
-    double px = x + r, py = y;
-    for (int i = 1; i <= segs; i++) {
-        double a = i * 2 * M_PIMALDAUMEN / segs;
-        double nx = x + cos(a) * r, ny = y + sin(a) * r;
-        DrawLine((int)(px * scale), (int)(py * scale), (int)(nx * scale), (int)(ny * scale), c);
-        px = nx; py = ny;
-    }
-}
-static void DrawWorldLine(double x1, double y1, double x2, double y2, unsigned int rgb, int alpha) {
-    DrawLine((int)(x1 * scale), (int)(y1 * scale), (int)(x2 * scale), (int)(y2 * scale),
-             RGBA((rgb >> 16) & 255, (rgb >> 8) & 255, rgb & 255, alpha));
-}
 
 /* ================================================================== */
 /* Welt                                                               */
@@ -476,6 +461,7 @@ static void DrawHeroView(int canvas, int h, double u) {
     }
     int in = H->inst;
     DrawMap(H->x, H->y);
+    if (cfg.mapgen_lookahead > 0) { double fx, fy; HeroFuturePos(h, cfg.mapgen_lookahead, &fx, &fy); MapgenInterestAdd(fx, fy); }   /* Vorausschau: Karte dort zuerst erzeugen */
     if (H->walking && (!H->autopilotEnabled || H->manualTimer > 0))
         DrawSprite(Tex_target, 960 + H->xTarget - H->x, 540 + H->yTarget - H->y, 0, 1.0);
     DrawHeroFigure(h);

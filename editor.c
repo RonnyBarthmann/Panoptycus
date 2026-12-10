@@ -422,7 +422,16 @@ static void EdPlayerMetaView(void) {
     EdNum(2005, x, y, 190, 120, "Aktive Anordnung", T_INT, &player.activeLayout, 0, LAYOUT_COUNT - 1);
     UiText(x + 190 + 38 + 120 + 50, y + 6, 16, COL_MUTED, "0-3"); y += 52;
     EdNum(2006, x, y, 190, 120, "Shop-Timer", T_INT, &player.shopTimer, 0, RestockFrames());
-    UiText(x + 190 + 38 + 120 + 50, y + 6, 16, COL_MUTED, "60 = 1 s"); y += 62;
+    UiText(x + 190 + 38 + 120 + 50, y + 6, 16, COL_MUTED, "60 = 1 s"); y += 52;
+    /* Zeitpunkt des Spielstands (Header); bestimmt den Offline-Fortschritt beim nächsten Start */
+    EdNum(2007, x, y, 190, 240, "Spielstand-Zeit (Unix)", T_LONG, &gLoadedSaveTime, 0, 4e12); y += 46;
+    if (gLoadedSaveTime > 0) { time_t tt = (time_t)gLoadedSaveTime; char tb[64]; strftime(tb, sizeof tb, "%d.%m.%Y %H:%M:%S", localtime(&tt)); UiText(x, y, 18, COL_MUTED, tb); }
+    else UiText(x, y, 18, COL_MUTED, "unbekannt (kein Offline-Fortschritt)");
+    y += 30;
+    if (UiButton(x, y, 130, 38, "Jetzt")) gLoadedSaveTime = (long long)time(NULL);
+    if (UiButton(x + 140, y, 130, 38, "-1 Stunde")) { if (gLoadedSaveTime <= 0) gLoadedSaveTime = (long long)time(NULL); gLoadedSaveTime -= 3600; }
+    if (UiButton(x + 280, y, 130, 38, "-8 Stunden")) { if (gLoadedSaveTime <= 0) gLoadedSaveTime = (long long)time(NULL); gLoadedSaveTime -= 8 * 3600; }
+    y += 62;
 
     UiText(x, y, 20, COL_INK, "Shop-Vorrat"); y += 34;
     for (int k = 0; k < MAT_COUNT; k++) UiTextC(x + 150 + k * 110 + 50, y, 16, COL_MUTED, MaterialName(k));
@@ -463,15 +472,22 @@ static void EdPlayerMetaView(void) {
     if (UiButton(ax, y, 220, 40, "Alle freischalten")) for (int s = 0; s < StageCount; s++) player.cleared[s] = 1;
     if (UiButton(ax + 236, y, 220, 40, "Alle zurücksetzen")) for (int s = 0; s < StageCount; s++) player.cleared[s] = 0;
     y += 60;
-    for (int s = 0; s < StageCount; s++) {
-        const StageDef *S = &Stages[s];
-        char b[32];
-        if (S->kind == STAGE_STORY) snprintf(b, sizeof b, "%d-%d", S->chapter + 1, S->index + 1);
-        else if (S->kind == STAGE_TEMPLE) snprintf(b, sizeof b, "Tempel %d", S->chapter + 1);
-        else snprintf(b, sizeof b, "Ruinen %d", S->chapter + 1);
-        double bx = ax + (s % 10) * 122, by = y + (s / 10) * 50;
-        if (UiButtonEx(bx, by, 112, 42, b, 1, player.cleared[s] ? 0xBFE3A8 : 0xE8B0A8)) player.cleared[s] = !player.cleared[s];
-        if (UiHover(bx, by, 112, 42)) UiText(ax, y + ((StageCount + 9) / 10) * 50 + 8, 20, COL_MUTED, S->name);
+    {   /* Matrix passt sich der Kartenzahl an: 12 Spalten, Zeilenhöhe so, dass alles ins Feld passt */
+        const int cols = 12;
+        int rows = (StageCount + cols - 1) / cols; if (rows < 1) rows = 1;
+        double rowH = (1000 - y - 30) / rows; if (rowH > 50) rowH = 50;
+        double bh = rowH - 6; if (bh < 20) bh = 20;
+        double stepX = 1230.0 / cols, bw = stepX - 8;
+        for (int s = 0; s < StageCount; s++) {
+            const StageDef *S = &Stages[s];
+            char b[32];
+            if (S->kind == STAGE_STORY) snprintf(b, sizeof b, "%d-%d", S->chapter + 1, S->index + 1);
+            else if (S->kind == STAGE_TEMPLE) snprintf(b, sizeof b, "Tempel %d", S->chapter + 1);
+            else snprintf(b, sizeof b, "Ruinen %d", S->chapter + 1);
+            double bx = ax + (s % cols) * stepX, by = y + (s / cols) * rowH;
+            if (UiButtonEx(bx, by, bw, bh, b, 1, player.cleared[s] ? 0xBFE3A8 : 0xE8B0A8)) player.cleared[s] = !player.cleared[s];
+            if (UiHover(bx, by, bw, bh)) UiText(ax, 1006, 20, COL_MUTED, S->name);
+        }
     }
 }
 

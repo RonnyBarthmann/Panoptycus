@@ -39,12 +39,13 @@ typedef struct { unsigned int magic; int stageCount, heroSize, playerSize; } Sav
 typedef struct { long long saveTime; int chapters, perChapter, tail; } SaveHeaderExt;   /* ab PAN5 */
 
 static long long gLoadedSaveTime = 0;       /* Zeitpunkt des geladenen Spielstands (0 = unbekannt) */
+static int editorMode = 0;
 
 static void SaveGame(void) {
     FILE *f = fopen(PathSave(), "wb");
     if (!f) return;
     SaveHeader h = { SAVE_MAGIC, StageCount, (int)sizeof heroes, (int)sizeof player };
-    SaveHeaderExt e = { (long long)time(NULL), StoryChapters, StoryMapsPerChapter, StageCount - StoryChapters * StoryMapsPerChapter };
+    SaveHeaderExt e = { (editorMode && gLoadedSaveTime > 0) ? gLoadedSaveTime : (long long)time(NULL), StoryChapters, StoryMapsPerChapter, StageCount - StoryChapters * StoryMapsPerChapter };
     fwrite(&h, sizeof h, 1, f);
     fwrite(&e, sizeof e, 1, f);
     fwrite(&player, sizeof player, 1, f);
@@ -205,7 +206,6 @@ static void HandleKey(int key, int *quit) {
 
 void GameWindowSize(int *w, int *h) { *w = (int)cfg.window_width; *h = (int)cfg.window_height; }
 
-static int editorMode = 0;
 void GameSetEditor(int on) { editorMode = on; }
 
 #include "editor.c"
@@ -222,14 +222,14 @@ static void PresentCanvas(int Canvas, const View *view) {
     DrawOutput(0);
     DrawImage(VoidBG, 0, 0, ww, wh);
     DrawImage(Canvas, (int)floor(vr.x + 0.5), (int)floor(vr.y + 0.5), (int)floor(vr.w + 0.5), (int)floor(vr.h + 0.5));
-    { static int shot = 0; if (!shot && getenv("PANOPTYCUS_OFFLINE_SHOT")) { shot = 1; SaveScreenshot(getenv("PANOPTYCUS_OFFLINE_SHOT")); } }   /* Test-Hook */
+    { static int shot = 0; if (!shot && engineStep > 30000 && getenv("PANOPTYCUS_OFFLINE_SHOT")) { shot = 1; SaveScreenshot(getenv("PANOPTYCUS_OFFLINE_SHOT")); } }   /* Test-Hook */
     FlipBuffers();
 }
 
 /* Offline-Fortschritt: die Zeit seit dem letzten Speichern (höchstens offline_max_hours) wird nachgespielt.
- * Währenddessen liegt ein Fenster mit Fortschrittsbalken über dem Spiel; Eingaben gelten nur ESC (überspringen)
- * und dem Schließen des Fensters. Der Hintergrund wird alle 500 ms neu gezeichnet. */
-static void OfflineProgress(int Canvas, int *heroCanvas, const View *view) {
+ * Eigene Maske ohne Spielansicht (die Karten würden bei dem Tempo nicht nachkommen): Fortschrittsbalken, Zeit,
+ * Zusammenfassung der Beute und ein Abbrechen-Knopf (ESC geht auch). */
+static void OfflineProgress(int Canvas, const View *view) {
     if (gLoadedSaveTime <= 0 || cfg.offline_max_hours <= 0) return;
     double away = difftime(time(NULL), (time_t)gLoadedSaveTime);
     if (away < 30) return;
@@ -238,39 +238,64 @@ static void OfflineProgress(int Canvas, int *heroCanvas, const View *view) {
     double gs = cfg.gamespeed; if (gs < 0) gs = 0; if (gs > 1000) gs = 1000;
     double total = simSec * 60.0 * gs, done = 0;
     if (total < 60) return;
-    MapgenSetSync(1);
-    double tStart = GetTimeSeconds(), lastDraw = -1;
+    gStatHeroXp = gStatPlayerXp = 0; memset(gStatChests, 0, sizeof gStatChests);
+    long long kills0 = player.totalKills; int lvl0 = player.level;
+    MapgenSetSync(1);                                        /* die Simulation braucht die Kollision sofort */
+    double tStart = GetTimeSeconds();
     int aborted = 0;
     while (done < total && !aborted && !ShouldQuit()) {
         double t0 = GetTimeSeconds();
-        while (done < total && GetTimeSeconds() - t0 < 0.5) {         /* 500 ms rechnen */
-            for (int i = 0; i < 200 && done < total; i++, done += 1.0) {
+        while (done < total && GetTimeSeconds() - t0 < 0.08) {
+            for (int i = 0; i < 100 && done < total; i++, done += 1.0) {
                 SimStep(); engineStep++;
                 if (++player.shopTimer >= RestockFrames()) ShopRestock();
             }
         }
         MapgenFrame();
-        /* Bild: Spiel im Hintergrund, darüber der Fortschritt */
-        uiMX = uiMY = -1000; uiClick = uiRClick = uiDown = 0; uiWheel = 0; uiClickUsed = 1; uiTipItem = NULL;
+        /* Eingabe: Maus auf Canvas-Koordinaten umrechnen */
+        int ww = WindowWidth(), wh = WindowHeight();
+        double sx = (double)ww / ((double)wh * renderWidth / renderHeight), sy = (double)wh / ((double)ww * renderHeight / renderWidth);
+        if (sy < sx) sy = 1; else sx = 1;
+        int rw = (int)((double)ww / sx), rh = (int)((double)wh / sy);
+        ViewRect vr = ViewGetRect(view, ww, wh, rw, rh);
+        int rx = (int)floor(vr.x + 0.5), ry = (int)floor(vr.y + 0.5), zw = (int)floor(vr.w + 0.5), zh = (int)floor(vr.h + 0.5);
+        int mx = GetMouseX(), my = GetMouseY();
+        uiMX = mx < 0 ? -1000 : (int)((double)(mx - rx) / zw * 1920);
+        uiMY = my < 0 ? -1000 : (int)((double)(my - ry) / zh * 1080);
+        uiClick = GetMousePressed(MOUSEBUTTON_Left) != 0; uiRClick = 0; uiDown = 0; uiWheel = 0; uiClickUsed = 0; uiTipItem = NULL;
+        /* Bild */
         DrawOutput(Canvas);
         DrawImageScaled(CanvasBG, 0, 0, 1920, 1080);
-        GridScreen(heroCanvas, Canvas);
-        DrawOutput(Canvas);
-        UiFillA(0, 0, 1920, 1080, 0x000000, 170);
-        double w = 900, h = 220, x = (1920 - w) / 2, y = (1080 - h) / 2;
+        double w = 1000, h = 800, x = (1920 - w) / 2, y = (1080 - h) / 2;
         UiPanel(x, y, w, h);
-        UiTextC(960, y + 22, 38, COL_INK, "Offline-Fortschritt");
+        UiTextC(960, y + 20, 40, COL_INK, "Offline-Fortschritt");
         double frac = total > 0 ? done / total : 1;
-        UiBar(x + 40, y + 90, w - 80, 36, frac, 0x57C257);
-        char buf[160];
+        UiBar(x + 40, y + 84, w - 80, 36, frac, 0x57C257);
+        char buf[200];
         double doneSec = done / (60.0 * (gs > 0 ? gs : 1));
-        snprintf(buf, sizeof buf, "%d %%  -  %dh %02dmin von %dh %02dmin nachgespielt", (int)(frac * 100), (int)(doneSec / 3600), ((int)doneSec / 60) % 60, (int)(simSec / 3600), ((int)simSec / 60) % 60);
-        UiTextC(960, y + 140, 26, COL_INK, buf);
-        UiTextC(960, y + 178, 20, COL_MUTED, "ESC = überspringen");
-        (void)lastDraw; (void)tStart;
+        snprintf(buf, sizeof buf, "%d %%  -  %dh %02dmin %02ds von %dh %02dmin nachgespielt", (int)(frac * 100), (int)(doneSec / 3600), ((int)doneSec / 60) % 60, (int)doneSec % 60, (int)(simSec / 3600), ((int)simSec / 60) % 60);
+        UiTextC(960, y + 132, 26, COL_INK, buf);
+        UiFill(x + 40, y + 180, w - 80, 3, COL_INK);
+        UiText(x + 40, y + 194, 30, COL_INK, "Zusammenfassung");
+        double ty = y + 244;
+        UiText(x + 40, ty, 22, COL_MUTED, "Kisten (alle Helden)");
+        for (int t = 0; t < TIER_COUNT; t++) {
+            double cx = x + 40 + (t % 3) * 310, cy = ty + 34 + (t / 3) * 44;
+            UiFill(cx, cy, 8, 34, TierColor(t));
+            UiTextf(cx + 18, cy + 4, 22, COL_INK, "%s: %lld", TierName(t), gStatChests[t]);
+        }
+        ty += 34 + 2 * 44 + 24;
+        UiTextf(x + 40, ty, 24, COL_INK, "Spieler-EXP: %.0f", gStatPlayerXp);
+        UiTextf(x + 40 + 480, ty, 22, COL_MUTED, "Spieler-Level %d%s", player.level, player.level > lvl0 ? " (aufgestiegen)" : "");
+        ty += 40;
+        UiTextf(x + 40, ty, 24, COL_INK, "Helden-EXP (alle Helden): %.0f", gStatHeroXp);
+        ty += 40;
+        UiTextf(x + 40, ty, 24, COL_INK, "Besiegte Gegner: %lld", player.totalKills - kills0);
+        if (UiButtonEx(x + w / 2 - 130, y + h - 90, 260, 60, "Abbrechen", 1, 0xE8B0A8)) aborted = 1;
+        UiTextC(960, y + h - 24, 18, COL_MUTED, "ESC = abbrechen");
         PresentCanvas(Canvas, view);
-        if (GetKey() == 27) { aborted = 1; ClearKey(); }      /* GetKey liefert die Taste dieses Bildes (keine Warteschlange); alle anderen Eingaben werden verworfen */
-        if (getenv("PANOPTYCUS_OFFLINE_ABORT") && GetTimeSeconds() - tStart > atof(getenv("PANOPTYCUS_OFFLINE_ABORT"))) aborted = 1;   /* Test-Hook */      /* alle anderen Eingaben werden verworfen */
+        if (GetKey() == 27) { aborted = 1; ClearKey(); }      /* GetKey liefert die Taste dieses Bildes (keine Warteschlange) */
+        if (getenv("PANOPTYCUS_OFFLINE_ABORT") && GetTimeSeconds() - tStart > atof(getenv("PANOPTYCUS_OFFLINE_ABORT"))) aborted = 1;   /* Test-Hook */
     }
     MapgenSetSync(0);
     for (int i = 0; i < MAX_HEROES; i++) if (heroes[i].isHero) heroes[i].focus = -1;
@@ -305,7 +330,7 @@ void GameMain(void) {
     View view; ViewReset(&view);
     double lastTime0 = GetTimeSeconds();
     if (getenv("PANOPTYCUS_OFFLINE") && !getenv("PANOPTYCUS_SIM")) gLoadedSaveTime = (long long)time(NULL) - atoll(getenv("PANOPTYCUS_OFFLINE"));   /* Test-Hook */
-    if (!getenv("PANOPTYCUS_SIM")) OfflineProgress(Canvas, heroCanvas, &view);
+    if (!getenv("PANOPTYCUS_SIM")) OfflineProgress(Canvas, &view);
     if (getenv("PANOPTYCUS_TEST_ZOOM")) sscanf(getenv("PANOPTYCUS_TEST_ZOOM"), "%lf,%lf,%lf", &view.zoom, &view.u0, &view.v0);   /* Test-Hook: Startansicht */
     SetPauseCallback(SaveGame);                               /* App im Hintergrund (Android): sofort speichern */
 

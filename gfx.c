@@ -146,7 +146,7 @@ static int GenArrow(void) {
     GfxLine(&g, 255, 258, 255, 378, 3.2, GC(40, 40, 46));
     double tip[6] = { 255, 246, 249, 262, 261, 262 };
     GfxPoly(&g, tip, 3, GC(120, 124, 132), 1);
-    for (int k = 0; k < 3; k++) { double y = 354 + k * 9; GfxLine(&g, 255, y, 248, y - 9, 2.2, GC(30, 30, 36)); GfxLine(&g, 255, y, 262, y - 9, 2.2, GC(30, 30, 36)); }
+    for (int k = 0; k < 3; k++) { double y = 354 + k * 9; GfxLine(&g, 255, y, 248, y + 9, 2.2, GC(30, 30, 36)); GfxLine(&g, 255, y, 262, y + 9, 2.2, GC(30, 30, 36)); }
     return GfxToImage(&g);
 }
 static int GenArcArrow(void) {

@@ -91,6 +91,7 @@ int         ConfParseNums(const char *s, double *out, int max);
  X(hero_mana_growth,     1.2,   0,   20, 0, "Helden", "Manawachstum: 10^(growth * Level / 100)") \
  X(hero_atk_base,          3,   0, 1e12, 0, "Helden", "Angriff bei Level 0 (mal Klassenfaktor)") \
  X(hero_atk_growth,        3,   0,   20, 0, "Helden", "Angriffswachstum: 10^(growth * Level / 100)") \
+ X(mapgen_lookahead,       1.0,   0,   10, 0, "Karten", "Vorausschau in Sekunden: Karten werden dort zuerst erzeugt, wo der Held voraussichtlich sein wird (0 = aus)") \
  X(hero_aggro_range,     720,   0, 1e5, 0, "Helden", "Entfernung, ab der der Autopilot Gegner angreift") \
  X(hero_retreat_hp,     0.22,   0,    1, 0, "Helden", "Autopilot zieht sich zurück, wenn das Leben darunter fällt (Anteil) und kein Heiltrank da ist") \
  X(hero_retreat_resume_hp, 0.6, 0,    1, 0, "Helden", "Autopilot kämpft wieder, wenn das Leben darüber liegt (Anteil)") \

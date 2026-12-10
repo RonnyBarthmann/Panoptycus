@@ -255,9 +255,14 @@ static int HeroUnequip(int h, int slot) {
     return 1;
 }
 
+/* Statistik für den Offline-Fortschritt (Zusammenfassung) */
+static double gStatHeroXp = 0, gStatPlayerXp = 0;
+static long long gStatChests[TIER_COUNT];
+
 static void HeroGainXp(int h, double xp) {
     Hero *H = &heroes[h];
     if (H->level >= HERO_MAX_LEVEL) return;
+    gStatHeroXp += xp;
     H->xp += xp;
     while (H->level < HERO_MAX_LEVEL && H->xp >= XpNeeded(H->level)) {
         H->xp -= XpNeeded(H->level);
@@ -270,6 +275,7 @@ static void HeroGainXp(int h, double xp) {
 }
 static void PlayerGainXp(double xp) {
     if (player.level >= PLAYER_MAX_LEVEL) return;
+    gStatPlayerXp += xp;
     player.xp += xp;
     while (player.level < PLAYER_MAX_LEVEL && player.xp >= PlayerXpNeeded(player.level)) {
         player.xp -= PlayerXpNeeded(player.level);
@@ -318,7 +324,7 @@ static void AddChest(int h, int tier, int mapLevel) {
     Hero *H = &heroes[h];
     if (!(H->chestMask & (1u << tier))) return;         /* Stufe abgewählt: Kiste wird nicht aufgehoben */
     if (HeroChestTotal(h) >= H->capacity) return;      /* Rucksack voll: Kiste verfällt */
-    H->chests[tier]++;
+    H->chests[tier]++; gStatChests[tier]++;
     if (mapLevel > H->chestLevel[tier]) H->chestLevel[tier] = mapLevel;
 }
 
@@ -803,6 +809,19 @@ static int HasLineOfSight(double x1, double y1, double x2, double y2) {
     return 1;
 }
 
+/* freier Schuss: Sichtlinie auch für die Breite des Geschosses (Mittellinie + zwei seitliche Linien) */
+static int HasClearShot(double x1, double y1, double x2, double y2, double halfW) {
+    double d = Dist(x1, y1, x2, y2);
+    if (d < 1) return 1;
+    double nx = -(y2 - y1) / d * halfW, ny = (x2 - x1) / d * halfW;
+    int n = (int)(d / 12.0);
+    for (int i = 1; i < n; i++) {
+        double t = (double)i / n, px = x1 + (x2 - x1) * t, py = y1 + (y2 - y1) * t;
+        if (getMapCollision((int)px, (int)py) || getMapCollision((int)(px + nx), (int)(py + ny)) || getMapCollision((int)(px - nx), (int)(py - ny))) return 0;
+    }
+    return 1;
+}
+
 static int HeroNearestMonster(int h, double maxDist, double *outDist) {
     Hero *H = &heroes[h];
     if (H->inst < 0) return -1;
@@ -1196,6 +1215,33 @@ static void NavArrive(int h, const Template *T, int n) {
     gTgt[h] = nx; gAllDone[h] = nx < 0;
 }
 
+/* Voraussichtliche Position des Helden in `sec` Sekunden (für das Vorladen der Karte).
+ * Autopilot: entlang des Wegbaums (ohne den Zustand zu verändern); manuell: Richtung des Laufziels. */
+static void HeroFuturePos(int h, double sec, double *ox_, double *oy_) {
+    Hero *H = &heroes[h];
+    double x = H->x, y = H->y, left = HeroMoveSpeed(h) * 60.0 * sec;
+    *ox_ = x; *oy_ = y;
+    if (sec <= 0 || left <= 0 || H->stage < 0 || H->inst < 0) return;
+    if (!(H->autopilotEnabled && H->manualTimer <= 0)) {
+        if (H->walking) { double d = Dist(x, y, H->xTarget, H->yTarget); if (d > 1) { double k = left < d ? left / d : 1; *ox_ = x + (H->xTarget - x) * k; *oy_ = y + (H->yTarget - y) * k; } }
+        return;
+    }
+    const StageDef *S = &Stages[H->stage];
+    const Template *T = &Templates[S->tmpl];
+    if (T->nNode <= 0 || gVisN[h] != T->nNode || !gVis[h] || gTgt[h] < 0 || gAllDone[h]) return;
+    unsigned char *vis = (unsigned char *)malloc((size_t)T->nNode);
+    memcpy(vis, gVis[h], (size_t)T->nNode);
+    int tour = T->tour && !H->mainOnly, tg = gTgt[h];
+    for (int hop = 0; hop < 16 && tg >= 0 && left > 0; hop++) {
+        double wx = StageOX(S) + T->nodeX[tg], wy = StageOY(S) + T->nodeY[tg], d = Dist(x, y, wx, wy);
+        if (d >= left) { double k = left / d; x += (wx - x) * k; y += (wy - y) * k; left = 0; break; }
+        x = wx; y = wy; left -= d; vis[tg] = 1;
+        tg = NavNext(T, tour, vis, tg);
+    }
+    free(vis);
+    *ox_ = x; *oy_ = y;
+}
+
 /* Ziel prüfen und ggf. neu wählen (nach Kampf, manueller Steuerung, Festhängen ...) */
 static void NavValidate(int h, const Template *T, double ox, double oy) {
     Hero *H = &heroes[h];
@@ -1294,12 +1340,34 @@ static void HeroAI(int h) {
     if (H->hp > H->hpMax * cfg.hero_retreat_resume_hp || nNear == 0) H->retreat = 0;
 
     HeroAIPotions(h, nNear, bossNear);
-    HeroAISkills(h, tgt, tgtDist);
+    /* Fernkämpfer: ohne freien Schuss (Ecke im Weg) weder Skills noch Angriffe; stattdessen seitlich ausweichen bzw. näher ran */
+    int blockedShot = 0;
+    if (tgt >= 0 && ClassIsRanged(H->class)) {
+        Monster *bm = &instances[H->inst].mon[tgt];
+        blockedShot = !HasClearShot(H->x, H->y, bm->x, bm->y, 16);
+    }
+    HeroAISkills(h, blockedShot ? -1 : tgt, blockedShot ? BIGFLOAT : tgtDist);
 
     H->walking = 0;
     if (tgt < 0) { HeroPatrol(h); return; }
 
     Monster *m = &instances[H->inst].mon[tgt];
+    if (blockedShot) {
+        double face0 = LookAt(H->x, H->y, m->x, m->y), best = -1, bx = m->x, by = m->y;
+        static const double offs[6] = { 70, -70, 130, -130, 190, -190 };
+        double dx, dy; Dir(face0 + 90, &dx, &dy);
+        int start = (H->ignoreT > 0 || (engineStep / 90) & 1) ? 1 : 0;               /* Seite wechseln, falls eine Seite nicht hilft */
+        for (int k = 0; k < 6; k++) {
+            double o = offs[(k + start) % 6];
+            double cx = H->x + dx * o, cy = H->y + dy * o;
+            if (getMapCollision((int)cx, (int)cy) || !HasClearShot(H->x, H->y, cx, cy, 14)) continue;
+            if (HasClearShot(cx, cy, m->x, m->y, 16)) { best = k; bx = cx; by = cy; break; }
+        }
+        (void)best;
+        H->walking = HeroStepTo(h, bx, by);
+        H->angle = face0;
+        return;
+    }
     double face = LookAt(H->x, H->y, m->x, m->y);
     double surface = tgtDist - m->radius;
     int ranged = ClassIsRanged(H->class);

@@ -182,11 +182,13 @@ static void UiBar(double x, double y, double w, double h, double frac, unsigned 
 enum {
     IC_SWORD, IC_AXE, IC_DAGGER, IC_BOW, IC_STAFF, IC_TOTEM, IC_MACE,
     IC_SHIELD, IC_ORB, IC_QUIVER, IC_THROWAXE, IC_THROWDAGGER, IC_RATTLE, IC_BOOK,
-    IC_HELM, IC_ARMOR, IC_GLOVES, IC_BOOTS, IC_BAG, IC_RING, IC_NECK,
+    IC_HELM, IC_ARMOR, IC_GLOVES, IC_BOOTS, IC_BAG, IC_RING, IC_RING1, IC_RING2, IC_RING3, IC_NECK, IC_NECK1, IC_NECK2, IC_NECK3,
     IC_POT_RED, IC_POT_BLUE, IC_POT_GREEN, IC_POT_GRAY, IC_POT_YELLOW,
     IC_WINGS, IC_ORE, IC_WOOD, IC_LEATHER, IC_ESSENCE, IC_CHESTBOX, IC_COUNT
 };
 
+/* Edelsteinfarben je Schmuckart: Krieger hellblau, Assassine lila, Elementar hellgrün, Leben rubinrot */
+static const unsigned GEM_COL[4] = { 0x60C8FF, 0xA050E8, 0x70E070, 0xE01040 };
 #define IC_SIZE 64
 static int  UiIcon[IC_COUNT];
 static int  icBuf[128 * 128];
@@ -244,10 +246,12 @@ static void IcDraw(int id) {
     case IC_GLOVES: IcRect(20, 30, 26, 22, 0xB07840); for (int i = 0; i < 4; i++) IcRect(20 + i * 6, 12 + (i == 1 || i == 2 ? 0 : 4), 5, 20, 0xB07840); IcRect(46, 34, 8, 6, 0xB07840); IcRect(18, 46, 30, 6, GOLDC); break;
     case IC_BOOTS:  IcRect(20, 8, 20, 32, 0xA06830); IcRect(20, 34, 34, 16, 0xA06830); IcRect(18, 48, 38, 5, 0x3A2A1A); IcRect(20, 12, 20, 4, GOLDC); break;
     case IC_BAG:    IcCircle(32, 40, 19, 0xA97C50); IcRect(26, 12, 12, 14, 0xA97C50); IcRect(24, 12, 16, 4, GOLDC); IcLine(20, 36, 44, 36, 1, GOLDC); break;
-    case IC_RING:   for (int a = 0; a < 16; a++) { double t = a * 6.2831853 / 16; IcCircle(32 + (int)(14 * cos(t)), 36 + (int)(14 * sin(t)), 3, GOLDC); }
-                    IcCircle(32, 20, 6, 0xE03050); break;
-    case IC_NECK:   for (int i = 0; i <= 12; i++) { double t = i / 12.0; int x = 12 + (int)(40 * t); int y = 10 + (int)(36 * (1 - (2 * t - 1) * (2 * t - 1))); IcCircle(x, y, 3, GOLDC); }
-                    IcCircle(32, 50, 8, 0x40A0F0); break;
+    case IC_RING: case IC_RING1: case IC_RING2: case IC_RING3:
+                    for (int a = 0; a < 16; a++) { double t = a * 6.2831853 / 16; IcCircle(32 + (int)(14 * cos(t)), 36 + (int)(14 * sin(t)), 3, GOLDC); }
+                    IcCircle(32, 20, 6, GEM_COL[id - IC_RING]); IcCircle(30, 18, 2, 0xFFFFFF); break;
+    case IC_NECK: case IC_NECK1: case IC_NECK2: case IC_NECK3:
+                    for (int i = 0; i <= 12; i++) { double t = i / 12.0; int x = 12 + (int)(40 * t); int y = 10 + (int)(36 * (1 - (2 * t - 1) * (2 * t - 1))); IcCircle(x, y, 3, GOLDC); }
+                    IcCircle(32, 50, 8, GEM_COL[id - IC_NECK]); IcCircle(29, 47, 2, 0xFFFFFF); break;
     case IC_POT_RED: case IC_POT_BLUE: case IC_POT_GREEN: case IC_POT_GRAY: case IC_POT_YELLOW: {
         static const unsigned liq[5] = { 0xE03030, 0x3060E0, 0x30B040, 0x909098, 0xE8C020 };
         IcCircle(32, 42, 16, liq[id - IC_POT_RED]); IcRect(27, 12, 10, 20, 0xDDEEFF); IcRect(25, 6, 14, 7, WOODC); IcCircle(26, 38, 4, 0xFFFFFF); break; }
@@ -289,8 +293,8 @@ static int ItemIconId(const Item *it) {
     case CAT_GLOVES:   return IC_GLOVES;
     case CAT_BOOTS:    return IC_BOOTS;
     case CAT_BAG:      return IC_BAG;
-    case CAT_NECKLACE: return IC_NECK;
-    case CAT_RING:     return IC_RING;
+    case CAT_NECKLACE: return IC_NECK + it->kind % 4;
+    case CAT_RING:     return IC_RING + it->kind % 4;
     case CAT_POTION:   return POTION_ICON[it->kind % POT_COUNT];
     case CAT_WINGS:    return IC_WINGS;
     case CAT_MATERIAL: return MATERIAL_ICON[it->kind % MAT_COUNT];

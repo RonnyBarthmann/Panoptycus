@@ -77,3 +77,7 @@ Rechnerisch billig (die Listen sind klein: nur Chunks, die im Sichtfeld liegen),
 1. Upload-Reihenfolge nach Abstand sortieren (klein, sofort).
 2. Variante A mit Interessenspunkten (mittlerer Aufwand, ~100 Zeilen), TSAN-Lauf zur Kontrolle.
 3. Danach messen (Anzahl Chunks "zu spät" bei Flügeln), erst dann Vorausschau/Grobvorschau.
+
+## Vorausschau
+
+`mapgen_lookahead` (Sekunden, Standard 1, 0 = aus): zusätzlich zur Heldenposition wird als Interessenspunkt die voraussichtliche Position gemeldet (`HeroFuturePos`: Autopilot entlang des Wegbaums, manuell Richtung Laufziel). Dort werden Chunks zuerst erzeugt.
