@@ -213,6 +213,7 @@ void GameSetEditor(int on) { editorMode = on; }
 
 /* Bild auf das Fenster skalieren (wie in der Hauptschleife) */
 static void PresentCanvas(int Canvas, const View *view) {
+    DrawOutput(0);                       /* Fenstergröße nur mit Fenster als Ziel abfragen (sonst kommt die Größe des Canvas zurück) */
     int ww = WindowWidth(), wh = WindowHeight();
     double sx = (double)ww / ((double)wh * renderWidth / renderHeight);
     double sy = (double)wh / ((double)ww * renderHeight / renderWidth);
@@ -229,7 +230,7 @@ static void PresentCanvas(int Canvas, const View *view) {
 /* Offline-Fortschritt: die Zeit seit dem letzten Speichern (höchstens offline_max_hours) wird nachgespielt.
  * Eigene Maske ohne Spielansicht (die Karten würden bei dem Tempo nicht nachkommen): Fortschrittsbalken, Zeit,
  * Zusammenfassung der Beute und ein Abbrechen-Knopf (ESC geht auch). */
-static void OfflineProgress(int Canvas, const View *view) {
+static void OfflineProgress(int Canvas, View *view) {
     if (gLoadedSaveTime <= 0 || cfg.offline_max_hours <= 0) return;
     double away = difftime(time(NULL), (time_t)gLoadedSaveTime);
     if (away < 30) return;
@@ -253,10 +254,12 @@ static void OfflineProgress(int Canvas, const View *view) {
         }
         MapgenFrame();
         /* Eingabe: Maus auf Canvas-Koordinaten umrechnen */
+        DrawOutput(0);
         int ww = WindowWidth(), wh = WindowHeight();
         double sx = (double)ww / ((double)wh * renderWidth / renderHeight), sy = (double)wh / ((double)ww * renderHeight / renderWidth);
         if (sy < sx) sy = 1; else sx = 1;
         int rw = (int)((double)ww / sx), rh = (int)((double)wh / sy);
+        ViewClamp(view, ww, wh, rw, rh);                       /* wie in der Hauptschleife: Ansicht an die aktuelle Fenstergröße anpassen */
         ViewRect vr = ViewGetRect(view, ww, wh, rw, rh);
         int rx = (int)floor(vr.x + 0.5), ry = (int)floor(vr.y + 0.5), zw = (int)floor(vr.w + 0.5), zh = (int)floor(vr.h + 0.5);
         int mx = GetMouseX(), my = GetMouseY();

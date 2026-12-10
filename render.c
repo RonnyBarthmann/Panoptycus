@@ -425,8 +425,21 @@ static void DrawHud(int h, double u) {
         double x = L.potX + s * (L.size + L.gap);
         Item *p = &H->equip[EQ_POT1 + s];
         UiItemIcon(x, L.skillY, L.size, p);
-        char k[4]; snprintf(k, sizeof k, "%d", s + 1);
+        char k[12]; snprintf(k, sizeof k, "%d", s + 1);
         UiText(x + 4 * u, L.skillY + 2 * u, 22 * u, 0x000000, k);
+        /* Trank mit Dauerwirkung: Restdauer als Balken + Sekunden, solange der Buff läuft */
+        if (!ItemIsEmpty(p) && p->cat == CAT_POTION && (p->kind == POT_SPEED || p->kind == POT_ARMOR || p->kind == POT_ATKSPEED)) {
+            int b = p->kind == POT_SPEED ? BUFF_SPEED : p->kind == POT_ARMOR ? BUFF_ARMOR : BUFF_ATKSPEED;
+            if (H->buffF[b] > 0) {
+                int mx = PotionDurationFrames(p->tier); if (mx < H->buffF[b]) mx = H->buffF[b];
+                double f = (double)H->buffF[b] / mx;
+                UiFillA(x, L.skillY, L.size, L.size * (1.0 - f), 0x000000, 120);      /* abgelaufener Teil dunkel von oben */
+                UiFill(x + 2, L.skillY + L.size - 9 * u, L.size - 4, 7 * u, 0x302820);
+                UiFill(x + 2, L.skillY + L.size - 9 * u, (L.size - 4) * f, 7 * u, 0xFFD040);
+                snprintf(k, sizeof k, "%d", (H->buffF[b] + 59) / 60);
+                UiTextC(x + L.size / 2, L.skillY + L.size * 0.30, 30 * u, 0xFFFFFF, k);
+            }
+        }
     }
     /* Kisten-Leiste */
     UiFillA(0, L.stripY - 2, 1920, L.stripH + 6, 0x2B2118, 200);
