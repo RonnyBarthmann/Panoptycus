@@ -268,8 +268,8 @@ static void OfflineProgress(int Canvas, int *heroCanvas, const View *view) {
         UiTextC(960, y + 178, 20, 0xA0A0A0, "ESC = überspringen");
         (void)lastDraw; (void)tStart;
         PresentCanvas(Canvas, view);
-        int key;
-        while ((key = GetKey()) != 0) if (key == 27) aborted = 1;      /* alle anderen Eingaben werden verworfen */
+        if (GetKey() == 27) { aborted = 1; ClearKey(); }      /* GetKey liefert die Taste dieses Bildes (keine Warteschlange); alle anderen Eingaben werden verworfen */
+        if (getenv("PANOPTYCUS_OFFLINE_ABORT") && GetTimeSeconds() - tStart > atof(getenv("PANOPTYCUS_OFFLINE_ABORT"))) aborted = 1;   /* Test-Hook */      /* alle anderen Eingaben werden verworfen */
     }
     MapgenSetSync(0);
     for (int i = 0; i < MAX_HEROES; i++) if (heroes[i].isHero) heroes[i].focus = -1;
@@ -302,6 +302,7 @@ void GameMain(void) {
     double simAcc = 0, lastTime = GetTimeSeconds();
     time_t lastSave = time(NULL);
     View view; ViewReset(&view);
+    double lastTime0 = GetTimeSeconds();
     if (getenv("PANOPTYCUS_OFFLINE") && !getenv("PANOPTYCUS_SIM")) gLoadedSaveTime = (long long)time(NULL) - atoll(getenv("PANOPTYCUS_OFFLINE"));   /* Test-Hook */
     if (!getenv("PANOPTYCUS_SIM")) OfflineProgress(Canvas, heroCanvas, &view);
     if (getenv("PANOPTYCUS_TEST_ZOOM")) sscanf(getenv("PANOPTYCUS_TEST_ZOOM"), "%lf,%lf,%lf", &view.zoom, &view.u0, &view.v0);   /* Test-Hook: Startansicht */
@@ -387,6 +388,8 @@ void GameMain(void) {
         MapgenFrame();
         if (!heroes[activeHero].isHero) activeHero = FirstHero();
 
+        if (getenv("PANOPTYCUS_QUIT_AFTER") && now - lastTime0 > atof(getenv("PANOPTYCUS_QUIT_AFTER"))) quit = 1;   /* Test-Hook */
+        if (getenv("PANOPTYCUS_FPS")) { static int fr = 0; static double t0 = 0; static double simT = 0; fr++; if (now - t0 > 2) { fprintf(stderr, "fps %.1f  simacc %.1f  chunks pending %d mem %ld\n", fr / (now - t0), simAcc, MapgenPending(), (long)MapgenMemoryUsed()); fr = 0; t0 = now; } (void)simT; }
         /* ---- Zeichnen ---- */
         DrawOutput(Canvas);
         if (screen == SCR_HERO && heroes[activeHero].isHero) {

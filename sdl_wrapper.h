@@ -156,6 +156,7 @@ int GetMouseIsPressed(int button);
  * Enter = 10, ESC = 27. Alle anderen Sondertasten werden ignoriert.
  * 0, falls keine solche Taste gedrückt wurde. */
 int GetKey(void);
+void ClearKey(void);   /* die Taste dieses Bildes verwerfen (damit sie nicht ein zweites Mal ausgewertet wird) */
 /* Sondertasten (Rückgabewerte von GetKey, außerhalb des ASCII-Bereichs) */
 #define KEY_TAB      9
 #define KEY_BACKTAB  1001   /* Shift+Tab */

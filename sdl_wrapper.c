@@ -863,6 +863,11 @@ int GetMouseIsPressed(int button)
     return 0;
 }
 
+void ClearKey(void)
+{
+    firstKey = 0;
+}
+
 int GetKey(void)
 {
     return firstKey;
