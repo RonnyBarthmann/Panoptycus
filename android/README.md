@@ -29,6 +29,9 @@ und legt `panoptycus-apk` als Artifact ab.
 - Beim Wechsel in den Hintergrund wird sofort gespeichert.
 - Einstellungen und Spielstand liegen im App-Speicher (`panoptycus.conf`, `panoptycus.dat`).
 
+## Java-Teil
+`android/template/app/src/main/java/de/ronnybarthmann/panoptycus/` enthält `GameActivity` und `EditorActivity` (beide erweitern `SDLActivity`, laden `SDL2`, `SDL2_image`, `main`; der Editor startet mit `--editor --touch`). Das Manifest verweist auf diese Klassen - fehlen sie, stürzt die App beim Start sofort mit `ClassNotFoundException` ab.
+
 ## Savegame-Editor
 App-Symbol lange drücken -> **Savegame-Editor** (App Shortcut; lässt sich von dort auch auf den Startbildschirm ziehen).
 Der Editor läuft als eigene Activity in einem eigenen Prozess (`EditorActivity`, entspricht `--editor --touch`).
