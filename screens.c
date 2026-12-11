@@ -352,7 +352,6 @@ static void HeroesTab(void) {
             if (uiClick && !uiClickUsed) { uiClickUsed = 1; H->chestMask ^= 1u << t; }
         }
     }
-    if (UiButton(1672, 166, 214, 46, "Kisten holen")) { int n; CollectChests(selHero, &n); Toast("Kisten von %s eingesammelt", H->name); }
 
     /* Ausrüstung */
     UiPanel(560, 246, 640, 520);
