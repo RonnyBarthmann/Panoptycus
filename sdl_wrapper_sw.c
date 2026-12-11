@@ -56,8 +56,11 @@ typedef struct {
     int w, h;
     int opaque;            /* alle Pixel haben Alpha 255 (bekannt nur für Bilder, nicht für Ziele) */
     int cpu;               /* mit LoadImage() geladen: GetImagePixels() erlaubt */
+    int dirty;             /* Ziel ausstehender Befehle (Thread-Modus) */
     int clipOn, cx0, cy0, cx1, cy1;   /* Clip-Rechteck (SDL: je Ziel getrennt), cx1/cy1 exklusiv */
 } Img;
+
+static void Flush(void);
 
 static Img *imgs = NULL;
 static int  nImgs = 0, capImgs = 0;
@@ -90,6 +93,7 @@ static int StoreImg(uint32_t *px, int w, int h, int opaque, int cpu)
     for (int i = 0; i < nImgs; i++) if (!imgs[i].px) { slot = i; break; }
     if (slot < 0) {
         if (nImgs >= capImgs) {
+            Flush();
             int nc = capImgs ? capImgs * 2 : 16;
             Img *n = (Img *)realloc(imgs, (size_t)nc * sizeof(Img));
             if (!n) { free(px); return 0; }
@@ -219,11 +223,12 @@ void SW_ClearClipRect(void) { cur->clipOn = 0; }
 /* Skalieren (Nearest, 16.16)                                        */
 /* ---------------------------------------------------------------- */
 
-AI void ScaledBlit(const int M, Img *t, const Img *s, int sx, int sy, int sw, int sh,
+typedef struct { int x0, y0, x1, y1; } Clip;
+
+AI void ScaledBlit(const int M, Img *t, const Clip *cl, const Img *s, int sx, int sy, int sw, int sh,
                    int dx, int dy, int dw, int dh, const Tint *ti)
 {
-    int cx0, cy0, cx1, cy1;
-    if (!GetClip(t, &cx0, &cy0, &cx1, &cy1)) return;
+    int cx0 = cl->x0, cy0 = cl->y0, cx1 = cl->x1, cy1 = cl->y1;
     int xs = dx > cx0 ? dx : cx0, xe = (int)((int64_t)dx + dw < cx1 ? dx + dw : cx1);
     int ys = dy > cy0 ? dy : cy0, ye = (int)((int64_t)dy + dh < cy1 ? dy + dh : cy1);
     if (xs >= xe || ys >= ye) return;
@@ -283,11 +288,10 @@ AI int SpanRange(double p0, double dp, double lim, int *lo, int *hi)
 }
 
 /* Bild s (ganz) auf Rechteck der Größe dw x dh mit Mittelpunkt (cx,cy), um angle (Bogenmaß, im Uhrzeigersinn) gedreht */
-AI void AffineBlit(const int M, Img *t, const Img *s, double cx, double cy, double dw, double dh,
+AI void AffineBlit(const int M, Img *t, const Clip *cl, const Img *s, double cx, double cy, double dw, double dh,
                    double ang, const Tint *ti)
 {
-    int cx0, cy0, cx1, cy1;
-    if (!GetClip(t, &cx0, &cy0, &cx1, &cy1)) return;
+    int cx0 = cl->x0, cy0 = cl->y0, cx1 = cl->x1, cy1 = cl->y1;
     double c = cos(ang), sn = sin(ang);
     double kx = s->w / dw, ky = s->h / dh;
     double ex = (fabs(c) * dw + fabs(sn) * dh) * 0.5, ey = (fabs(sn) * dw + fabs(c) * dh) * 0.5;
@@ -332,16 +336,229 @@ AI void AffineBlit(const int M, Img *t, const Img *s, double cx, double cy, doub
     default: FN(8, __VA_ARGS__); break;                                                    \
     }
 
-static void ScaledSel(int M, Img *t, const Img *s, int sx, int sy, int sw, int sh,
+static void ScaledSel(int M, Img *t, const Clip *cl, const Img *s, int sx, int sy, int sw, int sh,
                       int dx, int dy, int dw, int dh, const Tint *ti)
 {
-    M_CASES(ScaledBlit, t, s, sx, sy, sw, sh, dx, dy, dw, dh, ti)
+    M_CASES(ScaledBlit, t, cl, s, sx, sy, sw, sh, dx, dy, dw, dh, ti)
 }
 
-static void AffineSel(int M, Img *t, const Img *s, double cx, double cy, double dw, double dh,
+static void AffineSel(int M, Img *t, const Clip *cl, const Img *s, double cx, double cy, double dw, double dh,
                       double ang, const Tint *ti)
 {
-    M_CASES(AffineBlit, t, s, cx, cy, dw, dh, ang, ti)
+    M_CASES(AffineBlit, t, cl, s, cx, cy, dw, dh, ang, ti)
+}
+
+/* ---------------------------------------------------------------- */
+/* Befehle: werden sofort ausgeführt (sw_threads=0) oder gesammelt   */
+/* und dann streifenweise von Arbeits-Threads abgearbeitet           */
+/* ---------------------------------------------------------------- */
+
+enum { C_SCALED, C_AFFINE, C_FILL, C_LINE, C_PLOT };
+
+typedef struct {
+    int type, M;
+    Img *t;
+    const Img *s;
+    Clip cl;                 /* Clip-Rechteck des Ziels zum Zeitpunkt des Aufrufs */
+    int ymin, ymax;          /* betroffene Zielzeilen [ymin, ymax) - zum schnellen Verwerfen je Streifen */
+    Tint ti;
+    union {
+        struct { int sx, sy, sw, sh, dx, dy, dw, dh; } sc;
+        struct { double cx, cy, dw, dh, ang; } af;
+        struct { int x, y, w, h; uint32_t col; } fl;
+        struct { int x1, y1, x2, y2; uint32_t col; } ln;
+        struct { int x, y; uint32_t col; } pl;
+    } u;
+} Cmd;
+
+static void ExecFill(Img *t, const Clip *cl, int x, int y, int w, int h, uint32_t col, uint32_t a);
+static void ExecLine(Img *t, const Clip *cl, int x1, int y1, int x2, int y2, uint32_t col, uint32_t a);
+
+/* führt einen Befehl aus, beschränkt auf die Zielzeilen [by0, by1) */
+static void ExecCmd(const Cmd *c, int by0, int by1)
+{
+    if (c->ymax <= by0 || c->ymin >= by1) return;
+    Clip cl = c->cl;
+    if (cl.y0 < by0) cl.y0 = by0;
+    if (cl.y1 > by1) cl.y1 = by1;
+    if (cl.y1 <= cl.y0) return;
+    switch (c->type) {
+        case C_SCALED:
+            ScaledSel(c->M, c->t, &cl, c->s, c->u.sc.sx, c->u.sc.sy, c->u.sc.sw, c->u.sc.sh,
+                      c->u.sc.dx, c->u.sc.dy, c->u.sc.dw, c->u.sc.dh, &c->ti);
+            break;
+        case C_AFFINE:
+            AffineSel(c->M, c->t, &cl, c->s, c->u.af.cx, c->u.af.cy, c->u.af.dw, c->u.af.dh, c->u.af.ang, &c->ti);
+            break;
+        case C_FILL:
+            ExecFill(c->t, &cl, c->u.fl.x, c->u.fl.y, c->u.fl.w, c->u.fl.h, c->u.fl.col, c->ti.ca);
+            break;
+        case C_LINE:
+            ExecLine(c->t, &cl, c->u.ln.x1, c->u.ln.y1, c->u.ln.x2, c->u.ln.y2, c->u.ln.col, c->ti.ca);
+            break;
+        default: /* C_PLOT */
+            if (c->u.pl.x >= cl.x0 && c->u.pl.x < cl.x1 && c->u.pl.y >= cl.y0 && c->u.pl.y < cl.y1)
+                c->t->px[(size_t)c->u.pl.y * c->t->w + c->u.pl.x] = c->u.pl.col;
+            break;
+    }
+}
+
+/* ---- Thread-Pool ---- */
+
+#define SW_MAX_PENDING 32768
+#define SW_MAX_DIRTY   32
+
+static struct {
+    int n;                       /* Arbeits-Threads (0 = aus) */
+    SDL_Thread **th;
+    SDL_mutex *mx;
+    SDL_cond *startC, *doneC;
+    unsigned gen;
+    int busy, quit;
+    Cmd *cmds;                   /* gesammelte Befehle */
+    int ncmds, cap;
+    int nbands;
+    SDL_atomic_t nextBand;
+    Img *dirty[SW_MAX_DIRTY];    /* Ziele, in die ausstehende Befehle zeichnen */
+    int ndirty;
+} P;
+
+static int gThreadsCfg = 0;      /* aus der Konfiguration (SW_SetThreads) */
+
+static void RunBands(void)
+{
+    for (;;) {
+        int b = SDL_AtomicAdd(&P.nextBand, 1);
+        if (b >= P.nbands) break;
+        for (int i = 0; i < P.ncmds; i++) {
+            const Cmd *c = &P.cmds[i];
+            int h = c->t->h;
+            int by0 = (int)((int64_t)h * b / P.nbands), by1 = (int)((int64_t)h * (b + 1) / P.nbands);
+            ExecCmd(c, by0, by1);
+        }
+    }
+}
+
+static int WorkerMain(void *arg)
+{
+    (void)arg;
+    unsigned seen = 0;
+    for (;;) {
+        SDL_LockMutex(P.mx);
+        while (P.gen == seen && !P.quit) SDL_CondWait(P.startC, P.mx);
+        if (P.quit) { SDL_UnlockMutex(P.mx); return 0; }
+        seen = P.gen;
+        SDL_UnlockMutex(P.mx);
+        RunBands();
+        SDL_LockMutex(P.mx);
+        if (--P.busy == 0) SDL_CondSignal(P.doneC);
+        SDL_UnlockMutex(P.mx);
+    }
+}
+
+/* alle gesammelten Befehle fertig zeichnen (Barriere) */
+static void Flush(void)
+{
+    if (P.ncmds == 0) return;
+    P.nextBand.value = 0;
+    SDL_LockMutex(P.mx);
+    P.busy = P.n;
+    P.gen++;
+    SDL_CondBroadcast(P.startC);
+    while (P.busy > 0) SDL_CondWait(P.doneC, P.mx);
+    SDL_UnlockMutex(P.mx);
+    P.ncmds = 0;
+    for (int i = 0; i < P.ndirty; i++) P.dirty[i]->dirty = 0;
+    P.ndirty = 0;
+}
+
+static void PoolStart(int n)
+{
+    memset(&P, 0, sizeof P);
+    if (n <= 0) return;
+    P.mx = SDL_CreateMutex(); P.startC = SDL_CreateCond(); P.doneC = SDL_CreateCond();
+    P.th = (SDL_Thread **)calloc((size_t)n, sizeof(SDL_Thread *));
+    P.cmds = (Cmd *)malloc(sizeof(Cmd) * 1024);
+    if (!P.mx || !P.startC || !P.doneC || !P.th || !P.cmds) { n = 0; }
+    P.cap = 1024;
+    P.nbands = n * 4 > 64 ? 64 : n * 4;
+    int ok = 0;
+    for (int i = 0; i < n && P.th; i++) {
+        P.th[i] = SDL_CreateThread(WorkerMain, "sw-render", NULL);
+        if (P.th[i]) ok++; else break;
+    }
+    P.n = ok;
+    if (ok == 0) {                                  /* Threads nicht möglich: Sofort-Modus */
+        if (P.mx) SDL_DestroyMutex(P.mx);
+        if (P.startC) SDL_DestroyCond(P.startC);
+        if (P.doneC) SDL_DestroyCond(P.doneC);
+        free(P.th); free(P.cmds);
+        memset(&P, 0, sizeof P);
+    }
+}
+
+static void PoolStop(void)
+{
+    if (!P.n) return;
+    Flush();
+    SDL_LockMutex(P.mx);
+    P.quit = 1;
+    SDL_CondBroadcast(P.startC);
+    SDL_UnlockMutex(P.mx);
+    for (int i = 0; i < P.n; i++) SDL_WaitThread(P.th[i], NULL);
+    SDL_DestroyMutex(P.mx); SDL_DestroyCond(P.startC); SDL_DestroyCond(P.doneC);
+    free(P.th); free(P.cmds);
+    memset(&P, 0, sizeof P);
+}
+
+/* Befehl abgeben: sofort ausführen oder einreihen */
+static void Submit(Cmd *c)
+{
+    if (!P.n) { ExecCmd(c, INT32_MIN, INT32_MAX); return; }
+    /* Lesen aus einem Bild, in das noch gezeichnet wird -> erst fertig zeichnen */
+    if (c->s && c->s->dirty) Flush();
+    if (P.ncmds >= SW_MAX_PENDING) Flush();
+    if (P.ncmds >= P.cap) {
+        Cmd *n = (Cmd *)realloc(P.cmds, sizeof(Cmd) * (size_t)P.cap * 2);
+        if (!n) { Flush(); ExecCmd(c, INT32_MIN, INT32_MAX); return; }
+        P.cmds = n; P.cap *= 2;
+    }
+    if (!c->t->dirty) {
+        if (P.ndirty >= SW_MAX_DIRTY) Flush();
+        c->t->dirty = 1;
+        P.dirty[P.ndirty++] = c->t;
+    }
+    P.cmds[P.ncmds++] = *c;
+}
+
+static inline void ClampY(Cmd *c, int64_t y0, int64_t y1)
+{
+    c->ymin = (int)(y0 < INT32_MIN ? INT32_MIN : y0 > INT32_MAX ? INT32_MAX : y0);
+    c->ymax = (int)(y1 < INT32_MIN ? INT32_MIN : y1 > INT32_MAX ? INT32_MAX : y1);
+}
+
+static int CurClip(Clip *cl) { return GetClip(cur, &cl->x0, &cl->y0, &cl->x1, &cl->y1); }
+
+static void QScaled(int M, const Img *s, int sx, int sy, int sw, int sh, int dx, int dy, int dw, int dh, const Tint *ti)
+{
+    Cmd c;
+    if (!CurClip(&c.cl)) return;
+    c.type = C_SCALED; c.M = M; c.t = cur; c.s = s; c.ti = *ti;
+    c.u.sc.sx = sx; c.u.sc.sy = sy; c.u.sc.sw = sw; c.u.sc.sh = sh;
+    c.u.sc.dx = dx; c.u.sc.dy = dy; c.u.sc.dw = dw; c.u.sc.dh = dh;
+    ClampY(&c, dy, (int64_t)dy + dh);
+    Submit(&c);
+}
+
+static void QAffine(int M, const Img *s, double cx, double cy, double dw, double dh, double ang, const Tint *ti)
+{
+    Cmd c;
+    if (!CurClip(&c.cl)) return;
+    c.type = C_AFFINE; c.M = M; c.t = cur; c.s = s; c.ti = *ti;
+    c.u.af.cx = cx; c.u.af.cy = cy; c.u.af.dw = dw; c.u.af.dh = dh; c.u.af.ang = ang;
+    double ey = (fabs(sin(ang)) * dw + fabs(cos(ang)) * dh) * 0.5;
+    ClampY(&c, (int64_t)floor(cy - ey) - 1, (int64_t)ceil(cy + ey) + 1);
+    Submit(&c);
 }
 
 /* Farbe 0xRRGGBBAA -> Modus + Tönungswerte; 0 = nichts zu zeichnen */
@@ -375,7 +592,7 @@ static void DrawPart(const Img *s, int sx, int sy, int sw, int sh, int dx, int d
     Tint ti;
     int M = PrepTint(s, c, &ti);
     if (M < 0) return;
-    ScaledSel(M, cur, s, sx, sy, sw, sh, dx, dy, dw, dh, &ti);
+    QScaled(M, s, sx, sy, sw, sh, dx, dy, dw, dh, &ti);
 }
 
 void SW_DrawImage(int id, int x, int y, int w, int h)
@@ -412,7 +629,7 @@ void SW_DrawImageRotatedTint(int id, int x, int y, double angleDeg, double scale
     Tint ti;
     int M = PrepTint(s, c, &ti);
     if (M < 0) return;
-    AffineSel(M, cur, s, dx + dw / 2.0, dy + dh / 2.0, dw, dh, a * (M_PI / 180.0), &ti);
+    QAffine(M, s, dx + dw / 2.0, dy + dh / 2.0, dw, dh, a * (M_PI / 180.0), &ti);
 }
 
 void SW_DrawImageScreen(int id, double cx, double cy, double w, double h, double angleDeg, int c)
@@ -427,56 +644,58 @@ void SW_DrawImageScreen(int id, double cx, double cy, double w, double h, double
     int dx = (int)floor(cx - w / 2), dy = (int)floor(cy - h / 2), dw = (int)ceil(w), dh = (int)ceil(h);
     if (dw <= 0 || dh <= 0) return;
     double ang = fmod(angleDeg, 360.0);
-    if (ang == 0.0) { ScaledSel(M_SC, cur, s, 0, 0, s->w, s->h, dx, dy, dw, dh, &ti); return; }
-    AffineSel(M_SC, cur, s, dx + dw / 2.0, dy + dh / 2.0, dw, dh, ang * (M_PI / 180.0), &ti);
+    if (ang == 0.0) { QScaled(M_SC, s, 0, 0, s->w, s->h, dx, dy, dw, dh, &ti); return; }
+    QAffine(M_SC, s, dx + dw / 2.0, dy + dh / 2.0, dw, dh, ang * (M_PI / 180.0), &ti);
 }
 
 /* ---------------------------------------------------------------- */
 /* Rechtecke, Linien, Pixel                                          */
 /* ---------------------------------------------------------------- */
 
-void SW_FillRect(int x, int y, int w, int h, int c)
+static void ExecFill(Img *t, const Clip *cl, int x, int y, int w, int h, uint32_t col, uint32_t a)
 {
-    if (w <= 0 || h <= 0) return;
-    int cx0, cy0, cx1, cy1;
-    if (!GetClip(cur, &cx0, &cy0, &cx1, &cy1)) return;
-    int x0 = x > cx0 ? x : cx0, y0 = y > cy0 ? y : cy0;
-    int x1 = (int64_t)x + w < cx1 ? x + w : cx1, y1 = (int64_t)y + h < cy1 ? y + h : cy1;
+    int x0 = x > cl->x0 ? x : cl->x0, y0 = y > cl->y0 ? y : cl->y0;
+    int x1 = (int64_t)x + w < cl->x1 ? x + w : cl->x1, y1 = (int64_t)y + h < cl->y1 ? y + h : cl->y1;
     if (x0 >= x1 || y0 >= y1) return;
-    uint32_t col = ColToArgb((uint32_t)c), a = (uint32_t)c & 255u;
-    if (a == 0) return;
     int n = x1 - x0;
     if (a == 255) {
         col |= 0xFF000000u;
         for (int yy = y0; yy < y1; yy++) {
-            uint32_t *d = cur->px + (size_t)yy * cur->w + x0;
+            uint32_t *d = t->px + (size_t)yy * t->w + x0;
             for (int i = 0; i < n; i++) d[i] = col;
         }
         return;
     }
     uint32_t srb = (col & 0x00FF00FFu) * a, sag = (((col >> 8) & 0x00FF00FFu) | 0x00FF0000u) * a, ia = 255u - a;
     for (int yy = y0; yy < y1; yy++) {
-        uint32_t *d = cur->px + (size_t)yy * cur->w + x0;
+        uint32_t *d = t->px + (size_t)yy * t->w + x0;
         for (int i = 0; i < n; i++) d[i] = Blend2(srb, sag, d[i], ia);
     }
 }
 
-void SW_DrawLine(int x1, int y1, int x2, int y2, int c)
+void SW_FillRect(int x, int y, int w, int h, int c)
 {
-    if (y1 == y2) { int a = x1 < x2 ? x1 : x2, b = x1 < x2 ? x2 : x1; SW_FillRect(a, y1, b - a + 1, 1, c); return; }
-    if (x1 == x2) { int a = y1 < y2 ? y1 : y2, b = y1 < y2 ? y2 : y1; SW_FillRect(x1, a, 1, b - a + 1, c); return; }
-    int cx0, cy0, cx1, cy1;
-    if (!GetClip(cur, &cx0, &cy0, &cx1, &cy1)) return;
-    uint32_t col = ColToArgb((uint32_t)c), a = (uint32_t)c & 255u;
+    if (w <= 0 || h <= 0) return;
+    uint32_t a = (uint32_t)c & 255u;
     if (a == 0) return;
+    Cmd cm;
+    if (!CurClip(&cm.cl)) return;
+    cm.type = C_FILL; cm.t = cur; cm.s = NULL; cm.M = 0; cm.ti.ca = a;
+    cm.u.fl.x = x; cm.u.fl.y = y; cm.u.fl.w = w; cm.u.fl.h = h; cm.u.fl.col = ColToArgb((uint32_t)c);
+    ClampY(&cm, y, (int64_t)y + h);
+    Submit(&cm);
+}
+
+static void ExecLine(Img *t, const Clip *cl, int x1, int y1, int x2, int y2, uint32_t col, uint32_t a)
+{
     uint32_t srb = (col & 0x00FF00FFu) * a, sag = (((col >> 8) & 0x00FF00FFu) | 0x00FF0000u) * a, ia = 255u - a;
     col |= 0xFF000000u;
     int dx = abs(x2 - x1), dy = -abs(y2 - y1), sx = x1 < x2 ? 1 : -1, sy = y1 < y2 ? 1 : -1;
     int64_t err = (int64_t)dx + dy;
     int x = x1, y = y1;
     for (;;) {
-        if (x >= cx0 && x < cx1 && y >= cy0 && y < cy1) {
-            uint32_t *d = cur->px + (size_t)y * cur->w + x;
+        if (x >= cl->x0 && x < cl->x1 && y >= cl->y0 && y < cl->y1) {
+            uint32_t *d = t->px + (size_t)y * t->w + x;
             *d = (a == 255) ? col : Blend2(srb, sag, *d, ia);
         }
         if (x == x2 && y == y2) break;
@@ -486,16 +705,33 @@ void SW_DrawLine(int x1, int y1, int x2, int y2, int c)
     }
 }
 
+void SW_DrawLine(int x1, int y1, int x2, int y2, int c)
+{
+    if (y1 == y2) { int a = x1 < x2 ? x1 : x2, b = x1 < x2 ? x2 : x1; SW_FillRect(a, y1, b - a + 1, 1, c); return; }
+    if (x1 == x2) { int a = y1 < y2 ? y1 : y2, b = y1 < y2 ? y2 : y1; SW_FillRect(x1, a, 1, b - a + 1, c); return; }
+    uint32_t a = (uint32_t)c & 255u;
+    if (a == 0) return;
+    Cmd cm;
+    if (!CurClip(&cm.cl)) return;
+    cm.type = C_LINE; cm.t = cur; cm.s = NULL; cm.M = 0; cm.ti.ca = a;
+    cm.u.ln.x1 = x1; cm.u.ln.y1 = y1; cm.u.ln.x2 = x2; cm.u.ln.y2 = y2; cm.u.ln.col = ColToArgb((uint32_t)c);
+    ClampY(&cm, y1 < y2 ? y1 : y2, (int64_t)(y1 < y2 ? y2 : y1) + 1);
+    Submit(&cm);
+}
+
 void SW_Plot(int x, int y, int c)
 {
-    int cx0, cy0, cx1, cy1;
-    if (!GetClip(cur, &cx0, &cy0, &cx1, &cy1)) return;
-    if (x < cx0 || x >= cx1 || y < cy0 || y >= cy1) return;
-    cur->px[(size_t)y * cur->w + x] = ColToArgb((uint32_t)c);
+    Cmd cm;
+    if (!CurClip(&cm.cl)) return;
+    cm.type = C_PLOT; cm.t = cur; cm.s = NULL; cm.M = 0;
+    cm.u.pl.x = x; cm.u.pl.y = y; cm.u.pl.col = ColToArgb((uint32_t)c);
+    ClampY(&cm, y, (int64_t)y + 1);
+    Submit(&cm);
 }
 
 int SW_Point(int x, int y)
 {
+    Flush();
     if (x < 0 || y < 0 || x >= cur->w || y >= cur->h) return 0;
     uint32_t p = cur->px[(size_t)y * cur->w + x];
     return (int)(((p >> 16) & 255u) << 24 | ((p >> 8) & 255u) << 16 | (p & 255u) << 8 | (p >> 24));
@@ -584,6 +820,7 @@ int SW_CreateStreamingImage(int w, int h) { return SW_CreateImage(w, h); }
 
 void SW_UpdateImagePixels(int id, const void *rgba)
 {
+    Flush();
     Img *im = GetImg(id);
     if (!im || !rgba) return;
     uint32_t acc;
@@ -593,6 +830,7 @@ void SW_UpdateImagePixels(int id, const void *rgba)
 
 void SW_DestroyImage(int id)
 {
+    Flush();
     Img *im = GetImg(id);
     if (!im) return;
     free(im->px);
@@ -633,6 +871,7 @@ unsigned char *SW_GetImageGreenChannel(int id, int *outW, int *outH)
 
 int SW_SaveScreenshot(const char *file)
 {
+    Flush();
     SDL_Surface *surf = SDL_CreateRGBSurfaceFrom(cur->px, cur->w, cur->h, 32, cur->w * 4,
                                                  0x00FF0000u, 0x0000FF00u, 0x000000FFu, 0xFF000000u);
     if (!surf) return 1;
@@ -692,6 +931,7 @@ static int ShmErrHandler(Display *d, XErrorEvent *e) { (void)d; (void)e; shmFail
 
 static void X11FreeBuf(void)
 {
+    Flush();
     if (ximg) { ximg->data = NULL; XDestroyImage(ximg); ximg = NULL; }
     if (shmActive) { X.ShmDetach(dpy, &shmi); X.Sync(dpy, False); shmdt(shmi.shmaddr); shmActive = 0; }
     else free(win.px);
@@ -904,6 +1144,7 @@ static void X11Fullscreen(int on)
 
 static int SdlWinResize(int w, int h)
 {
+    Flush();
     if (w < 1) w = 1;
     if (h < 1) h = 1;
     uint32_t *px = (uint32_t *)calloc((size_t)w * h, 4);
@@ -913,7 +1154,7 @@ static int SdlWinResize(int w, int h)
     return 0;
 }
 
-int SW_Init(void *sdlWindow, int width, int height, const char *title)
+static int SwInitBackend(void *sdlWindow, int width, int height, const char *title)
 {
     memset(&win, 0, sizeof win);
     cur = &win; curId = 0;
@@ -934,10 +1175,26 @@ int SW_Init(void *sdlWindow, int width, int height, const char *title)
     return 1;
 }
 
+int SW_Init(void *sdlWindow, int width, int height, const char *title)
+{
+    if (SwInitBackend(sdlWindow, width, height, title)) return 1;
+    int n = gThreadsCfg;
+    const char *e = getenv("PANOPTYCUS_SW_THREADS");
+    if (e && *e) n = atoi(e);
+    if (n < 0) { n = SDL_GetCPUCount() / 2; if (n < 1) n = 1; }   /* -1: halbe Anzahl der System-Threads */
+    if (n > 64) n = 64;
+    PoolStart(n);
+    return 0;
+}
+
+void SW_SetThreads(int n) { gThreadsCfg = n; }
+int  SW_Threads(void) { return P.n; }
+
 int SW_UsesX11(void) { return useX11; }
 
 void SW_Quit(void)
 {
+    PoolStop();
     for (int i = 0; i < nImgs; i++) free(imgs[i].px);
     free(imgs);
     imgs = NULL; nImgs = capImgs = 0;
@@ -971,6 +1228,7 @@ void SW_SetFullscreen(int on)
 
 void SW_Present(void)
 {
+    Flush();
 #ifdef SW_HAVE_X11
     if (useX11) { X11Present(); return; }
 #endif

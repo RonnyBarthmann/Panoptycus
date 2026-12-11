@@ -45,6 +45,7 @@ int main(int argc, char **argv)
 
     const char *envSw = getenv("PANOPTYCUS_SOFTWARE_RENDERING");
     if ((envSw && !strcmp(envSw, "1")) || cfg.force_software == 1) software = 1;
+    SDL_Wrapper_SetSoftwareThreads(cfg.sw_threads);
     if (SDL_Wrapper_Init(winW, winH, editor ? "Panoptycus - Savegame-Editor" : WINDOW_TITLE, software) != 0) {
         fprintf(stderr, "Fehler: SDL konnte nicht initialisiert werden.\n");
         return 1;

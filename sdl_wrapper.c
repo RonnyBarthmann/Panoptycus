@@ -233,6 +233,8 @@ int SDL_Wrapper_Init(int width, int height, const char *title, int software)
     return 1;
 }
 
+void SDL_Wrapper_SetSoftwareThreads(int n) { SW_SetThreads(n); }
+
 /* Eingabe-Einspeisung vom X11-Teil des Software-Renderers */
 void SWI_Button(int idx, int down)
 {

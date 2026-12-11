@@ -8,6 +8,8 @@
  * Initialisierung fehl, wird automatisch der Software-Renderer benutzt; lässt sich SDL gar nicht
  * initialisieren, geschieht die Ausgabe direkt über X11 (Linux/Unix).
  * Rückgabe: 0 bei Erfolg, ungleich 0 bei Fehler. */
+/* Anzahl der Render-Threads des Software-Renderers (vor SDL_Wrapper_Init): 0 = aus, -1 = halbe System-Threads, n > 0 fest. */
+void SDL_Wrapper_SetSoftwareThreads(int n);
 int SDL_Wrapper_Init(int width, int height, const char *title, int software);
 
 /* Räumt SDL sauber wieder auf (Fenster schließen, Speicher freigeben, ...). */
