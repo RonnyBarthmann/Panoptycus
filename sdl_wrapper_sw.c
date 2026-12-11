@@ -1181,7 +1181,7 @@ int SW_Init(void *sdlWindow, int width, int height, const char *title)
     int n = gThreadsCfg;
     const char *e = getenv("PANOPTYCUS_SW_THREADS");
     if (e && *e) n = atoi(e);
-    if (n < 0) { n = SDL_GetCPUCount() / 2; if (n < 1) n = 1; }   /* -1: halbe Anzahl der System-Threads */
+    if (n < 0) { n = SDL_GetCPUCount() / 2; if (n < 2) n = 0; }   /* -1: halbe Anzahl der System-Threads; unter 2 lohnt es nicht (Sofort-Modus) */
     if (n > 64) n = 64;
     PoolStart(n);
     return 0;
