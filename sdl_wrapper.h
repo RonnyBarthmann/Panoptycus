@@ -4,8 +4,11 @@
 /* ---- Initialisierung / Beendigung (wird in der Grunddatei aufgerufen) ---- */
 
 /* Öffnet das Fenster und initialisiert SDL.
+ * software = 1: Software-Renderer (sdl_wrapper_sw.c) statt GPU-Renderer. Schlägt die normale
+ * Initialisierung fehl, wird automatisch der Software-Renderer benutzt; lässt sich SDL gar nicht
+ * initialisieren, geschieht die Ausgabe direkt über X11 (Linux/Unix).
  * Rückgabe: 0 bei Erfolg, ungleich 0 bei Fehler. */
-int SDL_Wrapper_Init(int width, int height, const char *title);
+int SDL_Wrapper_Init(int width, int height, const char *title, int software);
 
 /* Räumt SDL sauber wieder auf (Fenster schließen, Speicher freigeben, ...). */
 void SDL_Wrapper_Quit(void);

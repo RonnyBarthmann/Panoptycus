@@ -57,6 +57,7 @@ int         ConfParseNums(const char *s, double *out, int max);
  X(render_height,       1080, 360, 2160, 1, "Fenster und Anzeige", "Interne Render-Auflösung (Höhe in Pixeln, Breite = 16:9)") \
  X(render_distance,     1024, 256, 4096, 1, "Fenster und Anzeige", "Sichtweite der Kartenkacheln") \
  X(vsync,                  1,   0,    1, 1, "Fenster und Anzeige", "Vertikale Synchronisation (0 = aus, 1 = an)") \
+ X(force_software,         0,   0,    1, 0, "Fenster und Anzeige", "Software-Renderer erzwingen (0 = nur wenn die Grafikkarte nicht nutzbar ist, 1 = immer; auch: --software oder PANOPTYCUS_SOFTWARE_RENDERING=1)") \
  X(max_fps,               60,   0,  360, 1, "Fenster und Anzeige", "Maximale Bildrate (0 = unbegrenzt)") \
  X(floating_text,          1,   0,    1, 1, "Fenster und Anzeige", "Schadenszahlen anzeigen (0 = aus, 1 = an)") \
  X(map_chunk_size,       512, 128, 4096, 0, "Kartenerzeugung", "Kantenlänge der erzeugten Kartenstücke (Zweierpotenz: 128 bis 4096)") \

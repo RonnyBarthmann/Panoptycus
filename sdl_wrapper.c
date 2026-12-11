@@ -1,10 +1,12 @@
 #include "sdl_wrapper.h"
+#include "sdl_wrapper_sw.h"
 
 #include <SDL.h>
 #include <SDL_image.h>
 #include <math.h>
 #include <stdlib.h>
 #include <string.h>
+#include <stdio.h>
 
 #ifndef M_PI
 #define M_PI 3.14159265358979323846
@@ -23,6 +25,8 @@ typedef struct {
 
 static SDL_Window   *window   = NULL;
 static SDL_Renderer *renderer = NULL;
+static int gSw = 0;      /* 1: Software-Renderer (sdl_wrapper_sw.c) statt SDL_Renderer */
+static int gX11 = 0;     /* 1: Fenster/Eingabe direkt über X11 (SDL gar nicht benutzbar) */
 
 static Image *images    = NULL;   /* images[0] entspricht Bild-ID 1 */
 static int    imageCount = 0;
@@ -112,6 +116,7 @@ static SDL_Texture *GetTexture(int imageID)
  * abgefragt, damit sie bei Größenänderungen immer aktuell ist. */
 static void GetCurrentWindowSize(int *w, int *h)
 {
+    if (gSw) { SW_WindowSize(w, h); return; }
     SDL_GetRendererOutputSize(renderer, w, h);
 }
 
@@ -119,7 +124,19 @@ static void GetCurrentWindowSize(int *w, int *h)
 /* Initialisierung / Beendigung                                      */
 /* ---------------------------------------------------------------- */
 
-int SDL_Wrapper_Init(int width, int height, const char *title)
+static void InitInputState(void)
+{
+    quitFlag = 0;
+    for (int i = 0; i < 3; i++) {
+        buttonIsDown[i]       = 0;
+        buttonPressedFlag[i]  = 0;
+        buttonReleasedFlag[i] = 0;
+    }
+    firstKey = 0;
+}
+
+/* Hinweise, Fenster und Ereignisse - für Hardware- und Software-Pfad gleich. renderer: 1 = SDL_Renderer anlegen */
+static int InitSdl(int width, int height, const char *title, int withRenderer)
 {
     if (SDL_Init(SDL_INIT_VIDEO) != 0) {
         return 1;
@@ -148,24 +165,33 @@ int SDL_Wrapper_Init(int width, int height, const char *title)
                                SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED,
                                width, height, winFlags);
     if (!window) {
+        IMG_Quit();
         SDL_Quit();
         return 1;
     }
 
-    SDL_SetHint(SDL_HINT_RENDER_SCALE_QUALITY, "1");   /* weiche Skalierung */
-    if (getenv("PANOPTYCUS_SOFTWARE"))   /* z.B. für Tests ohne GPU/Display */
-        renderer = SDL_CreateRenderer(window, -1, SDL_RENDERER_SOFTWARE);
-    else
-        renderer = SDL_CreateRenderer(window, -1,
-                                       SDL_RENDERER_ACCELERATED | SDL_RENDERER_PRESENTVSYNC);
-    if (!renderer) {
+    if (withRenderer) {
+        SDL_SetHint(SDL_HINT_RENDER_SCALE_QUALITY, "1");   /* weiche Skalierung */
+        if (getenv("PANOPTYCUS_SOFTWARE"))   /* z.B. für Tests ohne GPU/Display */
+            renderer = SDL_CreateRenderer(window, -1, SDL_RENDERER_SOFTWARE);
+        else
+            renderer = SDL_CreateRenderer(window, -1,
+                                           SDL_RENDERER_ACCELERATED | SDL_RENDERER_PRESENTVSYNC);
+        if (!renderer) {
+            SDL_DestroyWindow(window);
+            window = NULL;
+            IMG_Quit();
+            SDL_Quit();
+            return 1;
+        }
+        SDL_SetRenderDrawBlendMode(renderer, SDL_BLENDMODE_BLEND);
+    } else if (SW_Init(window, width, height, title) != 0) {
         SDL_DestroyWindow(window);
         window = NULL;
+        IMG_Quit();
         SDL_Quit();
         return 1;
     }
-
-    SDL_SetRenderDrawBlendMode(renderer, SDL_BLENDMODE_BLEND);
     SDL_AddEventWatch(AppEventWatch, NULL);
 
     /* Bildschirmtastatur/Texteingabe nur bei Bedarf (SetTextInput) - sonst würde
@@ -177,20 +203,57 @@ int SDL_Wrapper_Init(int width, int height, const char *title)
     SDL_StopTextInput();
     textInputOn = 0;
 #endif
-
-    quitFlag = 0;
-    for (int i = 0; i < 3; i++) {
-        buttonIsDown[i]       = 0;
-        buttonPressedFlag[i]  = 0;
-        buttonReleasedFlag[i] = 0;
-    }
-    firstKey = 0;
-
     return 0;
 }
 
+/* software: 1 = Software-Renderer erzwingen. Schlägt die normale (Hardware-)Initialisierung fehl,
+ * wird automatisch auf den Software-Renderer ausgewichen; geht auch SDL nicht, wird X11 direkt benutzt. */
+int SDL_Wrapper_Init(int width, int height, const char *title, int software)
+{
+    gSw = 0; gX11 = 0;
+    if (!software) {
+        if (InitSdl(width, height, title, 1) == 0) { InitInputState(); return 0; }
+        fprintf(stderr, "Hinweis: SDL-Renderer nicht verfuegbar - wechsle zum Software-Renderer.\n");
+    }
+    if (InitSdl(width, height, title, 0) == 0) {
+        gSw = 1;
+        InitInputState();
+        return 0;
+    }
+    /* SDL (Fenster) nicht benutzbar: direkt X11. Bilder laden geht weiter über SDL_image. */
+    int imgFlags = IMG_INIT_PNG | IMG_INIT_JPG;
+    IMG_Init(imgFlags);
+    if (SW_Init(NULL, width, height, title) == 0) {
+        fprintf(stderr, "Hinweis: SDL-Fenster nicht verfuegbar - Ausgabe direkt ueber X11.\n");
+        gSw = 1; gX11 = 1;
+        InitInputState();
+        return 0;
+    }
+    IMG_Quit();
+    return 1;
+}
+
+/* Eingabe-Einspeisung vom X11-Teil des Software-Renderers */
+void SWI_Button(int idx, int down)
+{
+    if (idx < 0 || idx > 2) return;
+    if (down) { if (!buttonIsDown[idx]) buttonPressedFlag[idx] = 1; buttonIsDown[idx] = 1; }
+    else      { if (buttonIsDown[idx]) buttonReleasedFlag[idx] = 1; buttonIsDown[idx] = 0; }
+}
+void SWI_Key(int key)   { if (firstKey == 0) firstKey = key; }
+void SWI_Wheel(int d)   { wheelDelta += d; }
+void SWI_Quit(void)     { quitFlag = 1; }
+
 void SDL_Wrapper_Quit(void)
 {
+    if (gSw) {
+        SW_Quit();
+        gSw = 0; gX11 = 0;
+        if (window) { SDL_DestroyWindow(window); window = NULL; }
+        IMG_Quit();
+        if (SDL_WasInit(SDL_INIT_VIDEO)) SDL_Quit();
+        return;
+    }
     for (int i = 0; i < imageCount; i++) {
         if (images[i].tex) SDL_DestroyTexture(images[i].tex);
         if (images[i].surface) SDL_FreeSurface(images[i].surface);
@@ -213,6 +276,7 @@ void SDL_Wrapper_Quit(void)
 
 int LoadImage(const char *file)
 {
+    if (gSw) return SW_LoadImage(file);
     /* Als Surface laden (statt direkt als Textur), damit wir die
      * Pixel danach auch ohne GPU-Readback im RAM zur Verfügung haben
      * (siehe GetImagePixels()/GetImageGreenChannel()). */
@@ -240,6 +304,7 @@ int LoadImage(const char *file)
  * Zeichnen wird es ohnehin auf die gewünschte Größe gestreckt. */
 int LoadImageGpu(const char *file)
 {
+    if (gSw) return SW_LoadImageGpu(file);
     SDL_Surface *loaded = IMG_Load(file);
     if (!loaded) return 0;
 
@@ -291,6 +356,7 @@ unsigned char *LoadImageGreen(const char *file, int *outWidth, int *outHeight)
 
 int CreateImage(int width, int height)
 {
+    if (gSw) return SW_CreateImage(width, height);
     if (width <= 0 || height <= 0) return 0;
 
     SDL_Texture *tex = SDL_CreateTexture(renderer,
@@ -314,6 +380,7 @@ int CreateImage(int width, int height)
 /* Statische Textur aus RGBA-Bytes (R,G,B,A je Pixel, Zeile für Zeile) */
 int CreateImageFromPixels(int width, int height, const void *rgba)
 {
+    if (gSw) return SW_CreateImageFromPixels(width, height, rgba);
     if (width <= 0 || height <= 0 || !rgba) return 0;
     SDL_Texture *tex = SDL_CreateTexture(renderer, SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_STATIC, width, height);
     if (!tex) return 0;
@@ -324,6 +391,7 @@ int CreateImageFromPixels(int width, int height, const void *rgba)
 /* Textur, deren Inhalt später mit UpdateImagePixels() ersetzt wird (z. B. Karten-Chunks) */
 int CreateStreamingImage(int width, int height)
 {
+    if (gSw) return SW_CreateStreamingImage(width, height);
     if (width <= 0 || height <= 0) return 0;
     SDL_Texture *tex = SDL_CreateTexture(renderer, SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_STATIC, width, height);
     return StoreImage(tex, NULL);
@@ -331,6 +399,7 @@ int CreateStreamingImage(int width, int height)
 
 void UpdateImagePixels(int imageID, const void *rgba)
 {
+    if (gSw) { SW_UpdateImagePixels(imageID, rgba); return; }
     SDL_Texture *tex = GetTexture(imageID);
     if (tex && rgba) SDL_UpdateTexture(tex, NULL, rgba, images[imageID - 1].w * 4);
 }
@@ -338,6 +407,7 @@ void UpdateImagePixels(int imageID, const void *rgba)
 /* Gibt die Textur frei; die ID wird später wiederverwendet. */
 void DestroyImage(int imageID)
 {
+    if (gSw) { SW_DestroyImage(imageID); return; }
     if (imageID <= 0 || imageID > imageCount) return;
     Image *im = &images[imageID - 1];
     if (im->tex) SDL_DestroyTexture(im->tex);
@@ -351,6 +421,7 @@ void DestroyImage(int imageID)
 
 void DrawOutput(int imageID)
 {
+    if (gSw) { SW_DrawOutput(imageID); return; }
     if (imageID == 0) {
         SDL_SetRenderTarget(renderer, NULL);
         return;
@@ -363,6 +434,7 @@ void DrawOutput(int imageID)
 
 void DrawImage(int imageID, int x, int y, int width, int height)
 {
+    if (gSw) { SW_DrawImage(imageID, x, y, width, height); return; }
     SDL_Texture *tex = GetTexture(imageID);
     if (!tex) return;
 
@@ -372,6 +444,7 @@ void DrawImage(int imageID, int x, int y, int width, int height)
 
 void DrawImageRotated(int imageID, int x, int y, double angleDegree, double scale)
 {
+    if (gSw) { SW_DrawImageRotatedTint(imageID, x, y, angleDegree, scale, (int)0xFFFFFFFFu); return; }
     if (imageID <= 0 || imageID > imageCount) return;
     SDL_Texture *tex = images[imageID - 1].tex;
     if (!tex) return;
@@ -451,6 +524,7 @@ static int ExtractAlpha(int c)
 
 void Plot(int x, int y, int c)
 {
+    if (gSw) { SW_Plot(x, y, c); return; }
     SDL_BlendMode prevMode;
     SDL_GetRenderDrawBlendMode(renderer, &prevMode);
 
@@ -465,6 +539,7 @@ void Plot(int x, int y, int c)
 
 int Point(int x, int y)
 {
+    if (gSw) return SW_Point(x, y);
     Uint8 pixel[4] = { 0, 0, 0, 0 };
     SDL_Rect rect = { x, y, 1, 1 };
 
@@ -479,6 +554,7 @@ int Point(int x, int y)
 
 int *GetImagePixels(int imageID, int *outWidth, int *outHeight)
 {
+    if (gSw) return SW_GetImagePixels(imageID, outWidth, outHeight);
     if (imageID <= 0 || imageID > imageCount) return NULL;
 
     SDL_Surface *surf = images[imageID - 1].surface;
@@ -510,6 +586,7 @@ int *GetImagePixels(int imageID, int *outWidth, int *outHeight)
 
 unsigned char *GetImageGreenChannel(int imageID, int *outWidth, int *outHeight)
 {
+    if (gSw) return SW_GetImageGreenChannel(imageID, outWidth, outHeight);
     if (imageID <= 0 || imageID > imageCount) return NULL;
 
     SDL_Surface *surf = images[imageID - 1].surface;
@@ -573,17 +650,18 @@ static int frameLimit = 0;
 static Uint64 lastFrameTicks = 0;
 
 double GetTimeSeconds(void) { return (double)SDL_GetPerformanceCounter() / (double)SDL_GetPerformanceFrequency(); }
-void SetVSync(int on)   { if (renderer) SDL_RenderSetVSync(renderer, on ? 1 : 0); }
+void SetVSync(int on)   { if (!gSw && renderer) SDL_RenderSetVSync(renderer, on ? 1 : 0); }
 void SetFullscreen(int on) {
 #ifdef __ANDROID__
     (void)on;   /* unter Android immer Vollbild */
 #else
+    if (gSw) { SW_SetFullscreen(on); return; }
     if (window) SDL_SetWindowFullscreen(window, on ? SDL_WINDOW_FULLSCREEN_DESKTOP : 0);
 #endif
 }
 void SetFrameLimit(int fps) { frameLimit = fps > 0 ? fps : 0; }
-void SetClipRect(int x, int y, int w, int h) { SDL_Rect r = { x, y, w < 0 ? 0 : w, h < 0 ? 0 : h }; if (renderer) SDL_RenderSetClipRect(renderer, &r); }
-void ClearClipRect(void) { if (renderer) SDL_RenderSetClipRect(renderer, NULL); }
+void SetClipRect(int x, int y, int w, int h) { if (gSw) { SW_SetClipRect(x, y, w, h); return; } SDL_Rect r = { x, y, w < 0 ? 0 : w, h < 0 ? 0 : h }; if (renderer) SDL_RenderSetClipRect(renderer, &r); }
+void ClearClipRect(void) { if (gSw) { SW_ClearClipRect(); return; } if (renderer) SDL_RenderSetClipRect(renderer, NULL); }
 
 /* ---------------------------------------------------------------- */
 /* Touch-Auswertung                                                  */
@@ -706,7 +784,7 @@ void SetTextInput(int on)
 
 void FlipBuffers(void)
 {
-    SDL_RenderPresent(renderer);
+    if (gSw) SW_Present(); else SDL_RenderPresent(renderer);
 
     /* Bildratenbegrenzung */
     if (frameLimit > 0) {
@@ -733,8 +811,9 @@ void FlipBuffers(void)
     ptrLinger = 0;
     if (gestureActive) { g0x = g1x; g0y = g1y; g0d = g1d; }   /* Delta gilt je Frame */
 
+    if (gX11) SW_PumpEvents();
     SDL_Event event;
-    while (SDL_PollEvent(&event)) {
+    while (!gX11 && SDL_PollEvent(&event)) {
         switch (event.type) {
             case SDL_QUIT:
                 quitFlag = 1;
@@ -808,6 +887,7 @@ void FlipBuffers(void)
 
 int GetMouseX(void)
 {
+    if (gX11) return SW_PointerX();
     if (usingTouch) return (touchMode == TOUCH_SINGLE || ptrLinger) ? (int)ptrX : -1;
     if (SDL_GetMouseFocus() != window) return -1;
 
@@ -820,6 +900,7 @@ int GetMouseX(void)
 
 int GetMouseY(void)
 {
+    if (gX11) return SW_PointerY();
     if (usingTouch) return (touchMode == TOUCH_SINGLE || ptrLinger) ? (int)ptrY : -1;
     if (SDL_GetMouseFocus() != window) return -1;
 
@@ -902,6 +983,7 @@ int ShouldQuit(void)
 
 void FillRect(int x, int y, int w, int h, int c)
 {
+    if (gSw) { SW_FillRect(x, y, w, h, c); return; }
     if (w <= 0 || h <= 0) return;
     SDL_SetRenderDrawColor(renderer, (Uint8)Red(c), (Uint8)Green(c), (Uint8)Blue(c), (Uint8)(c & 0xFF));
     SDL_Rect r = { x, y, w, h };
@@ -913,6 +995,7 @@ void FillRect(int x, int y, int w, int h, int c)
  * Fehlt dem Renderer der freie Mischmodus (z. B. Software), wird auf additiv zurückgegriffen. */
 void DrawImageScreen(int imageID, double cx, double cy, double w, double h, double angleDegree, int c)
 {
+    if (gSw) { SW_DrawImageScreen(imageID, cx, cy, w, h, angleDegree, c); return; }
     SDL_Texture *tex = GetTexture(imageID);
     if (!tex) return;
     static SDL_BlendMode screenMode = SDL_BLENDMODE_INVALID;
@@ -936,12 +1019,14 @@ void DrawImageScreen(int imageID, double cx, double cy, double w, double h, doub
 
 int KeyHeldF1(void)
 {
+    if (gX11) return SW_KeyF1Held();
     const Uint8 *ks = SDL_GetKeyboardState(NULL);
     return ks && ks[SDL_SCANCODE_F1];
 }
 
 void DrawImageTint(int imageID, int x, int y, int width, int height, int c)
 {
+    if (gSw) { SW_DrawImageTint(imageID, x, y, width, height, c); return; }
     SDL_Texture *tex = GetTexture(imageID);
     if (!tex) return;
     SDL_SetTextureColorMod(tex, (Uint8)Red(c), (Uint8)Green(c), (Uint8)Blue(c));
@@ -959,6 +1044,7 @@ int GetMouseWheel(void)
 
 int SaveScreenshot(const char *file)
 {
+    if (gSw) return SW_SaveScreenshot(file);
     int w, h;
     SDL_Texture *target = SDL_GetRenderTarget(renderer);
     if (target) SDL_QueryTexture(target, NULL, NULL, &w, &h);
@@ -974,6 +1060,7 @@ int SaveScreenshot(const char *file)
 void DrawImagePartTint(int imageID, int sx, int sy, int sw, int sh,
                        int dx, int dy, int dw, int dh, int c)
 {
+    if (gSw) { SW_DrawImagePartTint(imageID, sx, sy, sw, sh, dx, dy, dw, dh, c); return; }
     SDL_Texture *tex = GetTexture(imageID);
     if (!tex) return;
     SDL_SetTextureColorMod(tex, (Uint8)Red(c), (Uint8)Green(c), (Uint8)Blue(c));
@@ -987,12 +1074,14 @@ void DrawImagePartTint(int imageID, int sx, int sy, int sw, int sh,
 
 void DrawLine(int x1, int y1, int x2, int y2, int c)
 {
+    if (gSw) { SW_DrawLine(x1, y1, x2, y2, c); return; }
     SDL_SetRenderDrawColor(renderer, (Uint8)Red(c), (Uint8)Green(c), (Uint8)Blue(c), (Uint8)(c & 0xFF));
     SDL_RenderDrawLine(renderer, x1, y1, x2, y2);
 }
 
 void DrawImageRotatedTint(int imageID, int x, int y, double angleDegree, double scale, int c)
 {
+    if (gSw) { SW_DrawImageRotatedTint(imageID, x, y, angleDegree, scale, c); return; }
     if (imageID <= 0 || imageID > imageCount) return;
     SDL_Texture *tex = images[imageID - 1].tex;
     if (!tex) return;

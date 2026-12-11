@@ -44,7 +44,7 @@ Unter Windows liegen beide Dateien in `%APPDATA%\panoptycus`. Die jeweils andere
 
 Alle Balancing-Werte liegen in lesbaren Textdateien (`#` = Kommentar, `key = wert`). Fehlerhafte Pflichtdateien werden beim Start als Liste gemeldet.
 
-- `panoptycus.conf` – Fenster, Bildrate, VSync, Spielgeschwindigkeit (auch <1 = Zeitlupe), Fortschritt, Monster-/Helden-Wachstum, XP, Gold, Tempel/Ruinen, Kisten, Shop. Einstellungen, die im Spiel änderbar sind, haben `name_min`, `name_max` und `name_step` (Schrittweite); Werte außerhalb des Bereichs bleiben aus der Datei erhalten, bis sie in der Ansicht "Einstellungen" geändert werden.
+- `panoptycus.conf` – Fenster (`force_software`), Bildrate, VSync, Spielgeschwindigkeit (auch <1 = Zeitlupe), Fortschritt, Monster-/Helden-Wachstum, XP, Gold, Tempel/Ruinen, Kisten, Shop. Einstellungen, die im Spiel änderbar sind, haben `name_min`, `name_max` und `name_step` (Schrittweite); Werte außerhalb des Bereichs bleiben aus der Datei erhalten, bis sie in der Ansicht "Einstellungen" geändert werden.
 - `hero_unlock_levels` (in `panoptycus.conf`) – Mindest-Spielerlevel für den 2. bis 16. Helden. `debug = 1` (oder Parameter `--debug`) zeigt in den Einstellungen zusätzlich Sichtweite, Spielgeschwindigkeit und Autospeichern.
 - `data/strength.dat` – Rechenwerte für Waffen-/Rüstungsstärke.
 - `data/tiers.dat` – Stärke je Stufe (normal … legendär), welche Waffenlevel es je Stufe gibt, stufenabhängige Monstervariablen, Shop-Nachschub (`shop_stock_base/random`, Obergrenze `shop_stock_max`). Die Zahl der Stufen ist fest. Der Nachschub wird zum Vorrat addiert, bis das Maximum erreicht ist.
@@ -52,6 +52,19 @@ Alle Balancing-Werte liegen in lesbaren Textdateien (`#` = Kommentar, `key = wer
 - `data/maps.dat` – Kartenvorlagen, Kapitel (Level erste/letzte Karte, linear skaliert), Tempel und Ruinen. Anzahl der Karten, Kapitel, Tempel und Ruinen ist frei wählbar. Alte Spielstände (10 x 5 Karten) werden beim Laden automatisch auf den neuen Aufbau umgerechnet. Die Beschreibung der `[layout]`-Werte steht im Kopf der Datei.
 
 Bedienung: Zahlenfelder per Klick + Tippen; `+`/`-` und Mausrad ändern den Wert sofort. Namen von Helden sind im Spiel editierbar. Lange Listen haben Scrollbalken und Mausrad-Scrolling. Ansicht "Einstellungen" im Menü für Anzeige und Spielgeschwindigkeit; Änderung von `render_height` wirkt nach Neustart.
+
+## Software-Renderer (ohne Grafikkarte / Portierungen)
+
+`sdl_wrapper_sw.[hc]` zeichnet das Spiel komplett auf der CPU, ohne `SDL_Renderer`. Er wird benutzt, wenn
+
+* das Spiel mit `--software` gestartet wird,
+* die Umgebungsvariable `PANOPTYCUS_SOFTWARE_RENDERING=1` gesetzt ist,
+* `force_software = 1` in `panoptycus.conf` steht oder
+* die normale (Hardware-)Initialisierung fehlschlägt (automatischer Rückfall, Meldung auf stderr).
+
+Lässt sich SDL gar nicht initialisieren (kein SDL-Videotreiber), wird das Fenster direkt über X11 geöffnet (Linux/Unix; `libX11` wird erst zur Laufzeit geladen, MIT-SHM wenn möglich, `PANOPTYCUS_NOSHM=1` schaltet es ab). Der Rest des Spiels merkt davon nichts: nur `SDL_Wrapper_Init(..., software)` hat einen Parameter mehr.
+
+Auslegung: Geschwindigkeit vor Optik. Nearest-Neighbor ohne Filterung, Ganzzahl-Blending (alle vier Kanäle mit zwei Multiplikationen), je Zeichenart eine eigene Schleife (Kopie, Tönung, Alpha, Screen), Festkomma-Skalierung/-Drehung mit zeilenweiser Sichtbarkeitsprüfung, vollständig deckende Bilder werden ohne Alpha-Test kopiert, der Fensterpuffer ist bei X11/SHM direkt der X-Bildspeicher. Die Renderauflösung wird **nicht** heimlich verkleinert (dafür gibt es `render_height` in den Einstellungen). Sehr große Bilder (`LoadImageGpu`) werden auf höchstens 4096 x 4096 Pixel verkleinert. Typisch ca. 10x schneller als der Software-Modus von SDL (`PANOPTYCUS_SOFTWARE=1`, nur für Tests). Vergleichstest: `tests/test_sw.c`.
 
 ## Savegame-Editor
 

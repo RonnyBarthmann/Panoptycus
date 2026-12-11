@@ -16,7 +16,7 @@ static void Finger(Uint32 type, int id, double x, double y) {
 }
 
 int main(void) {
-    if (SDL_Wrapper_Init(1600, 720, "t")) { printf("init failed\n"); return 2; }
+    if (SDL_Wrapper_Init(1600, 720, "t", 0)) { printf("init failed\n"); return 2; }
     int ww = WindowWidth(), wh = WindowHeight();
     /* Canvas 16:9 in 20:9-Fenster: eingepasst (Balken links/rechts) */
     double rw = wh * 16.0 / 9.0, rh = wh;
