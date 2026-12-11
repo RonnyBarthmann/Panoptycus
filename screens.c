@@ -949,11 +949,11 @@ static void ScreenKeys(int key) {
 
 /* F1-Hilfe: alle Skill-Icons mit Name, Freischalt-Level und Beschreibung (solange F1 gehalten wird). */
 static void UiTextWrapped(double x, double y, double w, double size, unsigned rgb, const char *s) {
-    char line[256] = ""; int n = 0, ln = 0; const char *p = s;
+    char line[512] = ""; int n = 0, ln = 0; const char *p = s;
     while (*p) {
         const char *e = p; while (*e && *e != ' ') e++;
         char word[96]; int wl = (int)(e - p); if (wl > 95) wl = 95; memcpy(word, p, wl); word[wl] = 0;
-        char t[352]; snprintf(t, sizeof t, "%s%s%s", line, n ? " " : "", word);
+        char t[512]; snprintf(t, sizeof t, "%.400s%s%.95s", line, n ? " " : "", word);
         if (n && UiTextWidth(t, size) > w) { UiText(x, y + ln * (size + 2), size, rgb, line); ln++; snprintf(line, sizeof line, "%s", word); }
         else snprintf(line, sizeof line, "%s", t);
         n = 1; p = e; while (*p == ' ') p++;
