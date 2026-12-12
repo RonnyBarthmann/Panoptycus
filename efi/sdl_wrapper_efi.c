@@ -73,6 +73,12 @@ void efi_cursor_overlay(uint32_t *px, int w, int h)
     dbg_num(px, w, h, 3, efi_dbg[6], efi_dbg[9]);    /* Anzahl Bewegungen, letzter Fehlercode */
     dbg_num(px, w, h, 4, efi_dbg[10], efi_dbg[11]);  /* Absolute X Y */
     dbg_num(px, w, h, 5, efi_dbg[12], efi_dbg[13]);  /* Absolute Max X Y */
+    {   static double t0; static int fr; static long long fps10, ms10;
+        double t = efi_now(); fr++;
+        if (t - t0 >= 1.0) { fps10 = (long long)(fr * 10.0 / (t - t0) + 0.5); ms10 = fps10 ? 10000 / fps10 : 0; fr = 0; t0 = t; }
+        dbg_num(px, w, h, 6, efi_cpu_count(), efi_ap_free());   /* CPUs gesamt, davon noch frei (Rest = Renderer/Mapgen) */
+        dbg_num(px, w, h, 7, fps10, ms10);                      /* fps x10, Frame-Zeit in ms x1 (gerundet) */
+    }
 #endif
     curOn = 0;
     if (!pointerPresent || mouseX < 0) return;
