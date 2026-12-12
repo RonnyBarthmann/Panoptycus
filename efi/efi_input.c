@@ -48,13 +48,15 @@ void efi_input_pointer(int sw, int sh, int *x, int *y, int *left, int *right, in
         if (i == 0) { efi_dbg[0] = nsp; efi_dbg[1] = nabp; efi_dbg[2] = (long long)sp[0]->Mode->ResolutionX; efi_dbg[3] = (long long)sp[0]->Mode->ResolutionY; }
         if (gs != EFI_SUCCESS) { efi_dbg[9] = (long long)(gs & 0xFFFF); continue; }
         if (st.RelativeMovementX || st.RelativeMovementY) { efi_dbg[4] = st.RelativeMovementX; efi_dbg[5] = st.RelativeMovementY; efi_dbg[6]++; }
-        /* Unplausible Rohwerte (kaputte/rohe Firmware-Treiber) verwerfen, den Rest begrenzen */
-        int32_t dx = st.RelativeMovementX, dy = st.RelativeMovementY;
-        if (dx > 4096 || dx < -4096) dx = 0;
-        if (dy > 4096 || dy < -4096) dy = 0;
-        if (dx > 48) dx = 48; if (dx < -48) dx = -48;
-        if (dy > 48) dy = 48; if (dy < -48) dy = -48;
-        px += dx * speed; py += dy * speed;
+        /* Spezifikation: Bewegung in Zaehlern, ResolutionX/Y = Zaehler pro mm. Manche Firmware meldet
+           65535 Zaehler/mm -> in mm umrechnen (~10 px/mm bei 1080p). Kleine Aufloesung = rohe Zaehler. */
+        double rx = (double)sp[i]->Mode->ResolutionX, ry = (double)sp[i]->Mode->ResolutionY;
+        double fx = rx >= 1024.0 ? 10.0 * (sh / 1080.0) / rx : speed;
+        double fy = ry >= 1024.0 ? 10.0 * (sh / 1080.0) / ry : speed;
+        double dx = st.RelativeMovementX * fx, dy = st.RelativeMovementY * fy;
+        if (dx > 300) dx = 300; if (dx < -300) dx = -300;
+        if (dy > 300) dy = 300; if (dy < -300) dy = -300;
+        px += dx; py += dy;
         pl = st.LeftButton; pr = st.RightButton;
         if (st.RelativeMovementZ) wz += st.RelativeMovementZ > 0 ? -1 : 1;          /* Z>0 = nach unten gescrollt */
     }
