@@ -1758,7 +1758,10 @@ double MapgenPathValue(double wx, double wy) {
 
 /* freier Arbeitsspeicher in MB (0 = unbekannt) */
 double MapgenFreeRamMB(void) {
-#ifdef _WIN32
+#ifdef PANOPTYCUS_UEFI
+    extern size_t efi_mem_free(void);
+    return (double)efi_mem_free() / 1048576.0;
+#elif defined(_WIN32)
     MEMORYSTATUSEX m; m.dwLength = sizeof m;
     if (GlobalMemoryStatusEx(&m)) return (double)m.ullAvailPhys / 1048576.0;
     return 0;

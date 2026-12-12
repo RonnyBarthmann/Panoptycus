@@ -741,6 +741,7 @@ int SW_Point(int x, int y)
 /* Bilder anlegen / laden                                            */
 /* ---------------------------------------------------------------- */
 
+#ifndef PANOPTYCUS_UEFI
 static uint32_t *SurfaceToArgb(SDL_Surface *surf, int *opaque)
 {
     SDL_Surface *rgba = surf;
@@ -799,6 +800,10 @@ int SW_LoadImageGpu(const char *file)
     SDL_FreeSurface(l);
     return StoreImg(px, w, h, op, 0);
 }
+#else
+int SW_LoadImage(const char *file) { (void)file; return 0; }
+int SW_LoadImageGpu(const char *file) { (void)file; return 0; }
+#endif
 
 int SW_CreateImage(int w, int h)
 {
@@ -869,6 +874,21 @@ unsigned char *SW_GetImageGreenChannel(int id, int *outW, int *outH)
     return r;
 }
 
+#ifdef PANOPTYCUS_UEFI
+int SW_SaveScreenshot(const char *file)
+{
+    Flush();
+    FILE *f = fopen(file, "wb");
+    if (!f) return 1;
+    uint32_t sz = 54u + (uint32_t)cur->w * (uint32_t)cur->h * 4u, z = 0, off = 54, hs = 40, pl = 1u | (32u << 16);
+    int32_t w = cur->w, h = -cur->h;
+    fwrite("BM", 1, 2, f); fwrite(&sz, 4, 1, f); fwrite(&z, 4, 1, f); fwrite(&off, 4, 1, f);
+    fwrite(&hs, 4, 1, f); fwrite(&w, 4, 1, f); fwrite(&h, 4, 1, f); fwrite(&pl, 4, 1, f);
+    for (int i = 0; i < 6; i++) fwrite(&z, 4, 1, f);
+    fwrite(cur->px, 4, (size_t)cur->w * cur->h, f);
+    return fclose(f) != 0;
+}
+#else
 int SW_SaveScreenshot(const char *file)
 {
     Flush();
@@ -879,6 +899,7 @@ int SW_SaveScreenshot(const char *file)
     SDL_FreeSurface(surf);
     return rc != 0;
 }
+#endif
 
 /* ---------------------------------------------------------------- */
 /* X11 direkt                                                        */
@@ -1142,6 +1163,13 @@ static void X11Fullscreen(int on)
 /* Fenster (SDL-Oberfläche) / Initialisierung                        */
 /* ---------------------------------------------------------------- */
 
+#ifdef PANOPTYCUS_UEFI
+void efi_cursor_overlay(uint32_t *px, int w, int h);
+void efi_cursor_restore(uint32_t *px, int w, int h);
+void efi_gfx_present(const uint32_t *src, int w, int h);
+int efi_ap_free(void);
+#endif
+
 static int SdlWinResize(int w, int h)
 {
     Flush();
@@ -1154,6 +1182,15 @@ static int SdlWinResize(int w, int h)
     return 0;
 }
 
+#ifdef PANOPTYCUS_UEFI
+static int SwInitBackend(void *sdlWindow, int width, int height, const char *title)
+{
+    (void)sdlWindow; (void)title;
+    memset(&win, 0, sizeof win);
+    cur = &win; curId = 0; useX11 = 0; sdlWin = NULL;
+    return SdlWinResize(width, height);          /* Shadow-Buffer in Framebuffer-Groesse */
+}
+#else
 static int SwInitBackend(void *sdlWindow, int width, int height, const char *title)
 {
     memset(&win, 0, sizeof win);
@@ -1174,6 +1211,7 @@ static int SwInitBackend(void *sdlWindow, int width, int height, const char *tit
 #endif
     return 1;
 }
+#endif
 
 int SW_Init(void *sdlWindow, int width, int height, const char *title)
 {
@@ -1181,6 +1219,9 @@ int SW_Init(void *sdlWindow, int width, int height, const char *title)
     int n = gThreadsCfg;
     const char *e = getenv("PANOPTYCUS_SW_THREADS");
     if (e && *e) n = atoi(e);
+#ifdef PANOPTYCUS_UEFI
+    { int aps = efi_ap_free(); if (n < 0) n = aps >= 3 ? (aps + 1) / 2 : 0; if (n > aps) n = aps; }   /* jeder Thread belegt einen freien Hilfsprozessor */
+#endif
     if (n < 0) { n = SDL_GetCPUCount() / 2; if (n < 2) n = 0; }   /* -1: halbe Anzahl der System-Threads; unter 2 lohnt es nicht (Sofort-Modus) */
     if (n > 64) n = 64;
     PoolStart(n);
@@ -1209,23 +1250,39 @@ void SW_Quit(void)
 
 void SW_WindowSize(int *w, int *h)
 {
+#ifndef PANOPTYCUS_UEFI
     if (sdlWin) {
         int ww, wh;
         SDL_GetWindowSize(sdlWin, &ww, &wh);
         if (ww > 0 && wh > 0 && (ww != win.w || wh != win.h)) SdlWinResize(ww, wh);
     }
+#endif
     if (w) *w = cur->w;
     if (h) *h = cur->h;
 }
 
 void SW_SetFullscreen(int on)
 {
+#ifdef PANOPTYCUS_UEFI
+    (void)on; return;
+#endif
 #ifdef SW_HAVE_X11
     if (useX11) { X11Fullscreen(on); return; }
 #endif
+#ifndef PANOPTYCUS_UEFI
     if (sdlWin) SDL_SetWindowFullscreen(sdlWin, on ? SDL_WINDOW_FULLSCREEN_DESKTOP : 0);
+#endif
 }
 
+#ifdef PANOPTYCUS_UEFI
+void SW_Present(void)
+{
+    Flush();
+    efi_cursor_overlay(win.px, win.w, win.h);        /* Software-Mauszeiger, danach wieder entfernt (Save-Under) */
+    efi_gfx_present(win.px, win.w, win.h);           /* Shadow-Buffer -> GOP-Framebuffer, einmal pro Frame */
+    efi_cursor_restore(win.px, win.w, win.h);
+}
+#else
 void SW_Present(void)
 {
     Flush();
@@ -1248,6 +1305,7 @@ void SW_Present(void)
     if (SDL_MUSTLOCK(surf)) SDL_UnlockSurface(surf);
     SDL_UpdateWindowSurface(sdlWin);
 }
+#endif
 
 void SW_PumpEvents(void)
 {
