@@ -34,8 +34,46 @@ static const char *curShape[19] = {
     "X.....XXXXX ", "X..X..X     ", "X.X X..X    ", "XX  X..X    ", "X    X..X   ", "     X..X   ", "      X..X  ", "      X..X  ", "       XX   " };
 static uint32_t curSave[12 * 19]; static int curX, curY, curOn;
 
+#ifdef EFI_DEBUG
+extern long long efi_dbg[16];
+static void dbg_text(uint32_t *px, int w, int h, int x0, int y0, const char *t)
+{
+    static const unsigned short f[11] = { 0x7B6F, 0x2C97, 0x73E7, 0x73CF, 0x5BC9, 0x79CF, 0x79EF, 0x7249, 0x7BEF, 0x7BCF, 0x01C0 }; /* 0-9, '-' (3x5) */
+    for (; *t; t++, x0 += 16) {
+        int g = *t == '-' ? 10 : (*t >= '0' && *t <= '9') ? *t - '0' : -1;
+        for (int j = 0; j < 5; j++) for (int i = 0; i < 3; i++) {
+            int on = g >= 0 && ((f[g] >> (14 - (j * 3 + i))) & 1);
+            for (int b = 0; b < 4; b++) for (int a = 0; a < 4; a++) {
+                int x = x0 + i * 4 + a, y = y0 + j * 4 + b;
+                if (x < w && y < h) px[(size_t)y * w + x] = on ? 0xFFFFFFFFu : 0xFF000000u;
+            }
+        }
+    }
+}
+static void dbg_num(uint32_t *px, int w, int h, int line, long long a, long long b)
+{
+    char t[48]; int n = 0; long long v[2] = { a, b };
+    for (int k = 0; k < 2; k++) {
+        char d[24]; int m = 0; unsigned long long u = v[k] < 0 ? (unsigned long long)(-v[k]) : (unsigned long long)v[k];
+        if (v[k] < 0) t[n++] = '-';
+        do { d[m++] = (char)('0' + u % 10); u /= 10; } while (u && m < 20);
+        while (m) t[n++] = d[--m];
+        t[n++] = k ? 0 : ' ';
+        if (k == 0) t[n - 1] = ' ';
+    }
+    t[n] = 0; dbg_text(px, w, h, 8, 8 + line * 28, t);
+}
+#endif
 void efi_cursor_overlay(uint32_t *px, int w, int h)
 {
+#ifdef EFI_DEBUG
+    dbg_num(px, w, h, 0, efi_dbg[0], efi_dbg[1]);    /* Anzahl Maus-Geraete, Absolute-Geraete */
+    dbg_num(px, w, h, 1, efi_dbg[2], efi_dbg[3]);    /* Aufloesung X Y */
+    dbg_num(px, w, h, 2, efi_dbg[4], efi_dbg[5]);    /* letzte Bewegung X Y (roh) */
+    dbg_num(px, w, h, 3, efi_dbg[6], efi_dbg[9]);    /* Anzahl Bewegungen, letzter Fehlercode */
+    dbg_num(px, w, h, 4, efi_dbg[10], efi_dbg[11]);  /* Absolute X Y */
+    dbg_num(px, w, h, 5, efi_dbg[12], efi_dbg[13]);  /* Absolute Max X Y */
+#endif
     curOn = 0;
     if (!pointerPresent || mouseX < 0) return;
     curX = mouseX; curY = mouseY; curOn = 1;

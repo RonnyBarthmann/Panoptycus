@@ -4,6 +4,7 @@
 static EFI_SIMPLE_TEXT_INPUT_EX_PROTOCOL *ex;
 static EFI_SIMPLE_POINTER_PROTOCOL *sp[8]; static int nsp;
 static EFI_ABSOLUTE_POINTER_PROTOCOL *abp[8]; static int nabp;
+long long efi_dbg[16];   /* Diagnose-Werte fuer die Bildschirmanzeige (nur DEBUG) */
 static double px, py; static int pl, pr, pinit;
 
 void efi_input_init(void)
@@ -43,7 +44,10 @@ void efi_input_pointer(int sw, int sh, int *x, int *y, int *left, int *right, in
     int wz = 0;
     for (int i = 0; i < nsp; i++) {
         EFI_SIMPLE_POINTER_STATE st;
-        if (sp[i]->GetState(sp[i], &st) != EFI_SUCCESS) continue;
+        EFI_STATUS gs = sp[i]->GetState(sp[i], &st);
+        if (i == 0) { efi_dbg[0] = nsp; efi_dbg[1] = nabp; efi_dbg[2] = (long long)sp[0]->Mode->ResolutionX; efi_dbg[3] = (long long)sp[0]->Mode->ResolutionY; }
+        if (gs != EFI_SUCCESS) { efi_dbg[9] = (long long)(gs & 0xFFFF); continue; }
+        if (st.RelativeMovementX || st.RelativeMovementY) { efi_dbg[4] = st.RelativeMovementX; efi_dbg[5] = st.RelativeMovementY; efi_dbg[6]++; }
         /* Unplausible Rohwerte (kaputte/rohe Firmware-Treiber) verwerfen, den Rest begrenzen */
         int32_t dx = st.RelativeMovementX, dy = st.RelativeMovementY;
         if (dx > 4096 || dx < -4096) dx = 0;
@@ -58,6 +62,7 @@ void efi_input_pointer(int sw, int sh, int *x, int *y, int *left, int *right, in
         EFI_ABSOLUTE_POINTER_STATE st;
         if (abp[i]->GetState(abp[i], &st) != EFI_SUCCESS) continue;
         EFI_ABSOLUTE_POINTER_MODE *m = abp[i]->Mode;
+        if (i == 0) { efi_dbg[10] = (long long)st.CurrentX; efi_dbg[11] = (long long)st.CurrentY; efi_dbg[12] = (long long)m->AbsoluteMaxX; efi_dbg[13] = (long long)m->AbsoluteMaxY; }
         double rx = (double)(m->AbsoluteMaxX - m->AbsoluteMinX), ry = (double)(m->AbsoluteMaxY - m->AbsoluteMinY);
         /* Nur echte Tablets/Touch: plausibler Wertebereich und nur bei tatsaechlicher Aenderung,
            damit ein mitgemeldeter "Absolute"-Zeiger die relative Maus nicht dauernd ueberschreibt. */
