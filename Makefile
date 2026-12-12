@@ -3,7 +3,7 @@ CFLAGS  = -Wall -Wextra -std=c11 $(shell pkg-config --cflags sdl2 SDL2_image)
 LDFLAGS = $(shell pkg-config --libs sdl2 SDL2_image) -lz -lm $(if $(filter Linux,$(shell uname -s)),-ldl)
 
 TARGET  = panoptycus
-SRCS    = main.c sdl_wrapper.c sdl_wrapper_sw.c config.c items.c raster.c mapgen.c pngout.c export.c savegame-parser.c game.c
+SRCS    = main.c sdl_wrapper.c sdl_wrapper_sw.c config.c items.c raster.c mapgen.c pngout.c export.c game.c
 OBJS    = $(SRCS:.c=.o)
 
 all: $(TARGET)
@@ -17,9 +17,9 @@ $(TARGET): $(OBJS)
 clean:
 	rm -f $(OBJS) $(TARGET) savegame-parser
 
-# Eigenständiger Spielstand-Disassembler (ohne SDL): ./savegame-parser [--local] [--all] [Datei]
-savegame-parser: savegame-parser.c savegame-parser.h items.c config.c
-	$(CC) $(CFLAGS) -DSAVEPARSER_MAIN -o $@ savegame-parser.c items.c config.c -lm
+# Entwicklungswerkzeug (nicht Teil der fertigen Builds): Spielstand-Disassembler ohne SDL: ./savegame-parser [--local] [--all] [Datei]
+savegame-parser: tools/savegame-parser.c tools/savegame-parser.h items.c config.c
+	$(CC) $(CFLAGS) -I. -DSAVEPARSER_MAIN -o $@ tools/savegame-parser.c items.c config.c -lm
 
 # Test der Zwei-Finger-Zoom-Geste (ohne Display)
 test-view:

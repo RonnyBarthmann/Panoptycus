@@ -49,7 +49,7 @@ cp -r "$ROOT/android/template/." "$PROJECT/"
 cp "$ROOT"/*.c "$ROOT"/*.h "$ROOT"/*.inc "$JNI/src/"
 
 # ---- Daten: data/ landet im APK-Ordner assets/ (gleiche relative Pfade wie am Desktop).
-#      Grafiken und Karten werden zur Laufzeit erzeugt; assets/map enthält nur Entwickler-Material und kommt nicht ins APK.
+#      Grafiken und Karten werden zur Laufzeit erzeugt.
 rm -rf "$ASSETS"
 mkdir -p "$ASSETS/data"
 for f in maps.dat monsters.dat strength.dat tiers.dat panoptycus.default.conf; do cp "$ROOT/data/$f" "$ASSETS/data/"; done

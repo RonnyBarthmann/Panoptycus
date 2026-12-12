@@ -16,7 +16,7 @@
 #include <stddef.h>
 #include <time.h>
 
-#include "core.h"
+#include "../core.h"
 #include "savegame-parser.h"
 
 #define SAVE_MAGIC     0x50414E35u

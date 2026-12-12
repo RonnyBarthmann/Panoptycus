@@ -23,7 +23,7 @@ CFLAGS  := --target=x86_64-unknown-windows-gnu -std=gnu11 -O2 -ffreestanding -fn
            -nostdinc -isystem include -isystem $(RES)/include -I. -I$(ROOT)
 LDFLAGS := /subsystem:efi_application /entry:efi_main /nodefaultlib /opt:ref /filealign:512 /base:0x100000 /fixed:no /dynamicbase
 
-GAME    := main config items raster mapgen pngout export savegame-parser game sdl_wrapper_sw
+GAME    := main config items raster mapgen pngout export game sdl_wrapper_sw
 PLAT    := efi_start efi_mem efi_libc efi_stdio efi_threads efi_gfx efi_input sdl_wrapper_efi
 OBJS    := $(addprefix $(B)/game_,$(GAME:=.o)) $(addprefix $(B)/plat_,$(PLAT:=.o)) $(B)/embedded.o
 
