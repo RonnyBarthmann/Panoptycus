@@ -1,0 +1,27 @@
+name: UEFI-ISO
+
+# Baut bei jedem Push das bootfaehige UEFI-ISO (normal + Debug mit HUD).
+on:
+  workflow_dispatch:
+  push:
+
+jobs:
+  iso:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Werkzeuge
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends clang lld xorriso mtools dosfstools python3
+      - name: ISO bauen
+        working-directory: efi
+        run: |
+          make -j"$(nproc)"
+          mkdir -p ../dist
+          cp build/panoptycus-efi.iso ../dist/panoptycus-uefi.iso
+          make clean
+          make -j"$(nproc)" DEBUG=1
+          cp build/panoptycus-efi.iso ../dist/panoptycus-uefi-debug.iso
+      - uses: actions/upload-artifact@v4
+        with:
+          name: panoptycus-uefi-iso
+          path: dist/*.iso

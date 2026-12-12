@@ -26,6 +26,10 @@ static void InitMaps(void) {
     int w = (int)cfg.map_workers;
     if (w == 0) { w = SDL_GetCPUCount() - 1; if (w < 1) w = 1; if (w > 8) w = 8; }
     else if (w < 0) w = 0;
+#ifdef PANOPTYCUS_UEFI
+    /* Jeder Worker (+1 Vorbereitungs-Thread) belegt einen freien Hilfsprozessor; reicht es nicht, laeuft die Erzeugung im Hauptthread */
+    { extern int efi_ap_free(void); int aps = efi_ap_free(); if (w > 0) { if (aps < 2) w = 0; else if (w > aps - 1) w = aps - 1; } }
+#endif
     s.workers = w;
     double mem = cfg.map_memory_mb;
     if (mem <= 0) {
