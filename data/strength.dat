@@ -1,6 +1,6 @@
 # Panoptycus - strength.conf
 # Stärke von Waffen und Rüstung sowie Klassenwerte.
-# Die Tabelle [table] stammt aus Strength.ods (Tabelle Y3:AU27), Ritter-Referenz:
+# Die Tabelle [table] stammt aus doc/Strength.ods (Tabelle Y3:AU27), Ritter-Referenz:
 #   eine Zeile je Waffen-/Rüstungs-Slot in der Reihenfolge der Stufen aus tiers.conf
 #   (erst alle Slots von Normal, dann Magisch ...), eine Spalte je Item-Level 0 bis 21.
 #   Level 21 ist nur durch den Sprung von Level 19 erreichbar (siehe game.conf: level_skip_chance).

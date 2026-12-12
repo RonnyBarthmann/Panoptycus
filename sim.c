@@ -1176,7 +1176,7 @@ static void HeroAISkills(int h, int tgt, double tgtDist) {
  * Jeder Held merkt sich, welche Knoten er schon erreicht hat (nicht gespeichert, nur zur Laufzeit). Ziel ist immer ein
  * Endpunkt des Wegstücks, auf dem er steht: bevorzugt der Knoten, hinter dem noch Unentdecktes liegt ("vorwärts"),
  * sonst der Elternknoten ("zurück"). An jedem Knoten wird der nächste noch nicht erledigte Zweig gewählt, sind alle
- * erledigt, geht es zum Elternknoten. Siehe AUTOPILOT.md. */
+ * erledigt, geht es zum Elternknoten. Siehe doc/AUTOPILOT.md. */
 static unsigned char *gVis[MAX_HEROES];
 static int  gVisN[MAX_HEROES], gTgt[MAX_HEROES], gVisCnt[MAX_HEROES], gAllDone[MAX_HEROES];
 static long gWatch[MAX_HEROES];

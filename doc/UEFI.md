@@ -1,0 +1,121 @@
+# Panoptycus als UEFI-Programm (bare metal)
+
+Der UEFI-Port startet das Spiel **direkt aus der Firmware, ohne Betriebssystem** (kein Linux, kein Windows, kein SDL). Er
+benutzt den Software-Renderer ([RENDERING.md](RENDERING.md)) und eine eigene kleine Plattformschicht im Ordner `efi/`.
+Das Spiel im Hauptverzeichnis wird dafür **nicht verändert**; die wenigen Anpassungen außerhalb von `efi/` stehen hinter
+`#ifdef PANOPTYCUS_UEFI` (`mapgen.c`, `maps.c`, `sdl_wrapper_sw.c`).
+
+Zielplattform: **x86-64 mit UEFI** (ein Boot-Medium, `EFI/BOOT/BOOTX64.EFI`).
+
+## 1. Bauen und starten
+
+```
+cd efi
+make              # -> build/panoptycus-efi.iso   (CD/DVD, USB-Stick per dd, Ventoy)
+make DEBUG=1      # Debug-Build mit HUD (siehe unten) und COM1-Log
+make run          # qemu-system-x86_64 + OVMF (mind. -m 2G)
+make clean
+```
+
+Benötigt: `clang`, `lld` (`lld-link`), `python3`, `mtools`, `dosfstools`, `xorriso`; für `make run` zusätzlich `qemu-system-x86` und `ovmf`
+(Befehle: [COMPILE.md](COMPILE.md)). GitHub Actions (`uefi.yml`) baut bei jedem Push `panoptycus-uefi.iso` und
+`panoptycus-uefi-debug.iso` (Artifact `panoptycus-uefi-iso`).
+
+Das ISO ist **hybrid** (GPT + El-Torito-ESP): Es bootet von CD/DVD und, per `dd if=panoptycus-uefi.iso of=/dev/sdX`, von einem USB-Stick.
+Secure Boot muss aus sein (das Programm ist nicht signiert).
+
+## 2. Wie ist der Port aufgebaut?
+
+Kompiliert wird mit `clang --target=x86_64-unknown-windows-gnu` (PE/COFF mit MS-x64-ABI = UEFI-ABI), `-ffreestanding`, ohne die
+Windows-Makros (`-U_WIN32` …), damit der Spielcode den „Unix“-Zweig nimmt; gelinkt mit `lld-link /subsystem:efi_application`.
+Das Spiel selbst wird mit `-DPANOPTYCUS_UEFI` übersetzt:
+
+| Gruppe | Dateien |
+|---|---|
+| Spiel (unverändert, aus dem Hauptverzeichnis) | `main config items raster mapgen pngout export game sdl_wrapper_sw` |
+| Plattform (`efi/`) | `efi_start efi_mem efi_libc efi_stdio efi_threads efi_gfx efi_input sdl_wrapper_efi` |
+| Shims | `efi/include/` (`SDL.h`, `SDL_image.h`, `ctype.h`, `math.h`, `stdio.h`, `stdlib.h`, `string.h`, `time.h`, `zlib.h`, `sys/`) |
+| Daten | `tools/embed.py` bettet `data/*.dat`, `panoptycus.conf`, `panoptycus.default.conf` als C-Arrays ein |
+
+| Datei | Aufgabe |
+|---|---|
+| `efi_start.c` | Einstieg `efi_main`, **Stackwechsel** auf einen großen Stack, Konsole, Zeit (TSC), Beenden. Ruft `main(2, {"panoptycus", "--software"})` auf. |
+| `efi_mem.c` | **Speicher:** nimmt fast den gesamten freien Speicher aus der UEFI-Speicherkarte (ein Teil, mindestens 48 MB bzw. 1/6, bleibt der Firmware) als Arena und verwaltet ihn mit einem **threadsicheren Allocator** (Boundary Tags, getrennte Listen). Weniger als 64 MB: Abbruch mit Meldung; empfohlen ≥ 1 GB. |
+| `efi_libc.c` | Mini-libc: `string`, `stdlib`, `math` (x87), `time`. `getenv` liefert immer `NULL`. |
+| `efi_stdio.c` | `printf`-Engine und **FILE-Schicht** (siehe „Dateien und Speichern“). |
+| `efi_threads.c` | SDL-Threads, Mutex und Condition auf **Hilfsprozessoren** (`EFI_MP_SERVICES`). |
+| `efi_gfx.c` | Grafik über **GOP**. |
+| `efi_input.c` | Tastatur, Maus, Tablet/Touch. |
+| `sdl_wrapper_efi.c` | **Ersatz für `sdl_wrapper.c`:** die öffentliche API (`sdl_wrapper.h`) läuft komplett über `sdl_wrapper_sw.c`; Ausgabe über GOP, Eingabe über UEFI-Protokolle. Zeichnet einen Software-Mauszeiger mit Save-Under. |
+
+## 3. Unterschiede zur Desktop-Version
+
+### Start und Konfiguration
+* **Keine Kommandozeile, keine Umgebungsvariablen.** Der Start läuft immer wie `--software`. `--editor`, `--mapview`, `--dumpmaps`,
+  `--local` und alle `PANOPTYCUS_*`-Variablen stehen nicht zur Verfügung (`getenv` liefert `NULL`). Die Debug-Variante setzt intern nur
+  `PANOPTYCUS_FPS`.
+* **Eingebettete Konfiguration:** `panoptycus.conf` ist mit `force_software = 1` im Programm; ebenso alle `data/*.dat`.
+  Änderungen am Balancing erfordern ein neues Bauen **oder** eine Datei `\panoptycus\<name>` auf einem beschreibbaren Datenträger (siehe unten).
+* `map_workers`, `sw_threads` werden an die **tatsächlich freien Hilfsprozessoren** angepasst; fehlt MP-Unterstützung, läuft alles auf
+  einem Kern (`MapgenStart` begrenzt Worker auf `freie APs − 1`).
+
+### Grafik
+* GOP-Framebuffer; versucht **1920 × 1080**, sonst den aktuellen Firmware-Modus. Das Spiel zeichnet in einen **Schattenpuffer**, der
+  einmal je Bild in **einem Durchgang** (SSE2, AVX wenn freigegeben, **Non-Temporal-Stores**) in den Framebuffer kopiert wird; wenn
+  möglich wird der Framebuffer über die DXE-Services als *Write-Combining* markiert. Alternativ `Blt` des GOP.
+* Ein **Software-Mauszeiger** (12 × 19) wird mit Save-Under über das Bild gelegt.
+
+### Eingabe
+* **Tastatur** über *Simple Text Input Ex*. UEFI kennt kein „Taste losgelassen“, darum ist **F1 ein Umschalter** (Skill-Hilfe an/aus).
+  **Bild hoch / Bild runter = Mausrad.**
+* **Maus** (Simple Pointer): relativ, auf Zähler/mm normiert; **Tablet/Touch** (Absolute Pointer): absolut.
+* Es gibt keine Zwei-Finger-Zoom-Geste und keine Android-Touch-Buttons.
+
+### Dateien und Speichern
+Die FILE-Schicht liest in dieser Reihenfolge: **(1)** Arbeitsspeicher-Overlay (was in dieser Sitzung geschrieben wurde),
+**(2)** ein **beschreibbarer FAT-Datenträger mit Ordner `\panoptycus`**, **(3)** die eingebetteten Dateien.
+
+* **Speichern** (Spielstand `panoptycus.dat` und Konfiguration) funktioniert nur, wenn ein *weiterer* beschreibbarer FAT-Datenträger
+  (nicht das Boot-Medium; z. B. ein zweiter USB-Stick oder eine QEMU-Platte) mit einem Ordner `\panoptycus` vorhanden ist.
+  Sonst bleibt der Spielstand **nur im Arbeitsspeicher** und ist nach dem Ausschalten weg. Das ISO enthält dafür einen leeren Ordner
+  `panoptycus` mit einer `LIESMICH.txt`.
+* Dort abgelegte `.dat`/`.conf`-Dateien **überschreiben** die eingebetteten – so lässt sich das Balancing ohne Neubau ändern.
+
+### Nicht verfügbar
+* **PNG-Export** (zlib-Shim ohne Funktion), `sscanf` ist ein Stub, kein Savegame-Editor, keine Karten-Werkzeuge.
+* Zeit ist **UTC** (Offline-Fortschritt rechnet mit der Uhr der Firmware).
+* Kein Netzwerk, kein Ton.
+
+## 4. Threads und Hilfsprozessoren
+
+`efi_threads.c` setzt `SDL_CreateThread` & Co. auf `EFI_MP_SERVICES` um: **jeder Thread läuft dauerhaft auf einem eigenen Hilfsprozessor
+(AP)**. Zwei Regeln:
+
+* APs dürfen **keine Firmware-Dienste** aufrufen. Spiel-Worker rechnen deshalb nur und benutzen `malloc`/`free` (eigener threadsicherer Allocator).
+* Es gibt höchstens `MAX_APS = 255` Hilfsprozessoren; jeder bekommt einen 2-MB-Stack. Renderer-Threads und Kartenerzeugung teilen sich die freien APs.
+
+Im Debug-HUD (unten) sieht man die Verteilung.
+
+## 5. Debug-Build (`make DEBUG=1`)
+
+Oben links stehen acht Zeilen mit je zwei Zahlen (negative mit `-`). Zeilen 1–6 betreffen die Zeigergeräte.
+
+| Zeile | Linke Zahl | Rechte Zahl |
+|---|---|---|
+| 1 | Anzahl Maus-Geräte (Simple Pointer) | Anzahl Absolute-Pointer-Geräte |
+| 2 | Auflösung X (Zähler/mm) der ersten Maus | Auflösung Y |
+| 3 | letzte rohe Bewegung X | letzte rohe Bewegung Y |
+| 4 | Anzahl Bewegungsmeldungen | letzter GetState-Fehlercode (0 = keiner) |
+| 5 | Absolut-Zeiger: Position X | Position Y |
+| 6 | Absolut-Zeiger: Maximum X | Maximum Y |
+| 7 | logische CPUs insgesamt | davon noch frei (Rest nutzen Renderer/Kartengenerator) |
+| 8 | Bilder pro Sekunde × 10 (350 = 35,0 fps) | Zeit pro Bild in ms |
+
+Außerdem schreibt der Debug-Build Meldungen (u. a. Renderer-Threads, `fps`-Zeilen) auf **COM1** (QEMU: `-serial file:log.txt`).
+
+## 6. Tipps
+
+* In QEMU: `make run` (Maschine q35, 2 GB, 4 CPUs, VGA 1920 × 1080, USB-Tablet). Für Speichern eine FAT-Platte mit Ordner `panoptycus`
+  als zweites Laufwerk anhängen, z. B. `-drive file=fat:rw:/pfad/zum/ordner,format=raw,if=none,id=d -device usb-storage,drive=d`.
+* Läuft das Bild langsam, zeigt Zeile 7 des Debug-HUD, wie viele Hilfsprozessoren die Firmware meldet (VMs: `-smp 4` oder mehr).
+* Flackert/steht die Maus, helfen Zeilen 1–6 bei der Diagnose (Anzahl Geräte, Rohwerte).

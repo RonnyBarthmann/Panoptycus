@@ -1,0 +1,219 @@
+# Panoptycus – Handbuch für Spieler
+
+## 1. Was ist Panoptycus?
+
+Panoptycus ist ein **Idle-RPG**: Sie stellen Helden zusammen, rüsten sie aus – und sie kämpfen sich von selbst (per
+**Autopilot**) durch Karten voller Monster. Sie greifen nur ein, wenn Sie wollen. Mit jedem Sieg gibt es Erfahrung, Gold und
+**Kisten** mit Ausrüstung und Material. Daraus stellen Sie bessere Waffen und Rüstung her, verbessern sie und schicken die
+Helden in schwerere Karten. Das Spiel läuft auch weiter, während Sie nicht hinsehen – und rechnet die Zeit, die Sie
+**offline** waren (bis zu `offline_max_hours`, Standard 8 Stunden), beim nächsten Start nach.
+
+**Ziel:** alle 10 Kapitel (Level 1 bis 100) schaffen, den letzten Boss im „Abgrund“ besiegen, alle Tempel und Ruinen
+meistern und die seltenste Ausrüstung (Legendär) sammeln und auf Stufe 21 verbessern.
+
+Alle Grafiken und Karten werden vom Spiel selbst erzeugt; es gibt keine Bilddateien.
+
+## 2. Erste Schritte
+
+Starten Sie `./panoptycus` (Windows: `panoptycus.exe`). Sie beginnen mit **einem Helden** und etwas Gold und Material
+(`start_gold`, `start_material`). Der Held läuft schon im Autopilot. Mit **Tab** wechseln Sie die Ansichten.
+
+* **Mausklick** auf die Karte = dorthin laufen (gedrückt halten = weiterlaufen); Klick auf ein Monster = angreifen. Der Autopilot pausiert dabei kurz.
+* **Rechtsklick** = Grundangriff in Mausrichtung / Item anlegen oder ablegen (Helden-Reiter).
+* Auf **Touchscreens** (Android, UEFI-Touch): 1 Finger = linke Maustaste, 2 Finger = zoomen/verschieben.
+
+### Tasten
+
+| Taste | Wirkung |
+|---|---|
+| `Tab` / `Shift+Tab` | durch die Ansichten blättern: Vollbild, Raster, Helden, Inventar, Handwerk, Shop, Karten, Einstellungen |
+| `9` | 2×2-Raster |
+| `g` | alle Kisten einsammeln |
+| `Esc` | zurück / beenden |
+| `F1` (gehalten) | Skill-Hilfe: alle Icons mit Level und Beschreibung |
+| **Vollbild-Held:** `.` / `,` | nächster / vorheriger Held |
+| `1`–`3` | Tränke (Slot 1–3) trinken |
+| `q w e r` | Skills 1–4 |
+| `a` | Autopilot an/aus |
+| `n` | Auto-Weiter (nächste Karte automatisch starten) |
+| `f` | Kisten dieses Helden einsammeln |
+| **Reiter Helden:** `↑` `↓` | Held wählen |
+| `x` (zweimal) | Held entlassen |
+| **Reiter Inventar:** Pfeile | wählen |
+| `Enter` / `e` | anlegen |
+| `s` / `Shift+S` | verkaufen (Stapel: eins / ganzer Stapel) |
+| `o` | sortieren |
+| `v` | verbessern |
+| **Reiter Shop:** `n m s e b l` | kauft von jedem Material der Stufe (Normal, Magisch, Selten, Einzigartig, Boss, Legendär) reihum eines, solange Vorrat und Gold reichen |
+
+## 3. Oberfläche
+
+* **Vollbild-Ansicht:** ein Held, große Karte, unten Leben/Mana/Erfahrung, Skill-Leiste, Tränke, Autopilot-Symbol oben rechts.
+* **Raster-Ansicht:** bis zu vier Helden gleichzeitig (2×2). Es gibt **4 speicherbare Anordnungen**.
+* **Reiter Helden:** alle Heldenplätze mit Ausrüstung, Klasse, Level, Name (editierbar), Schalter „Autopilot“, „Auto-Weiter“,
+  „Nur Hauptweg / Alle Abzweige“, „Karte wählen“. Rechtsklick/Button „Ablegen“ nimmt Ausrüstung ab; „Alles ablegen“ entlässt den Helden.
+* **Reiter Inventar:** 168 Plätze. Anlegen, verkaufen, sortieren, verbessern.
+* **Reiter Handwerk:** Waffen, Rüstung, Beutel, Tränke herstellen.
+* **Reiter Shop:** Material kaufen.
+* **Reiter Karten:** Kapitel, Karten, Tempel und Ruinen auswählen; zeigt, welcher Held wohin geht.
+* **Reiter Einstellungen:** Vollbild, Auflösung, Sichtweite, VSync, Bildrate, Schadenszahlen, Spielgeschwindigkeit, Autospeichern
+  (siehe [CONFIG.md](CONFIG.md)). Änderung von `render_height` wirkt nach Neustart.
+* Zahlenfelder: anklicken und tippen; `+`/`-` und Mausrad ändern den Wert sofort. Lange Listen haben Scrollbalken.
+
+## 4. Helden
+
+### Klassen
+
+| Klasse | Typ | Charakter |
+|---|---|---|
+| **Ritter** | Nahkampf | Schwer gepanzert, viel Leben (×1,5), Schild (Schadensreduktion). |
+| **Magier** | Fernkampf | Viel Mana (×2,0), wenig Leben (×0,7), mächtige Arkanzauber, Reichweite 520. |
+| **Bogenschütze** | Fernkampf | Schnell, viele Pfeile, hoher Angriffstempo, Reichweite 560. |
+| **Krieger** | Nahkampf | Wuchtige Flächenschläge, langsam aber verheerend, Wurfbeil als Zweitwaffe. |
+| **Assassine** | Nahkampf | Blitzschnell, sehr hohe Krit-Wirkung (×2,5), Gift, Dolche. |
+| **Schamane** | Fernkampf | Blitze und Gift, heilt über Zeit, Rassel. |
+| **Priester** | Fernkampf | Heiler und Lichtmagier, schützt mit Segen, Gebetbuch. |
+
+### Level und Heldenplätze
+
+* Helden und Spieler haben je Level 0–100 (`HERO_MAX_LEVEL`, `PLAYER_MAX_LEVEL`). Kills geben **Held-EP** und zusätzlich **Spieler-EP**.
+* Der erste Held ist von Anfang an da; die **Heldenplätze 2 bis 16** werden mit dem **Spielerlevel** freigeschaltet
+  (`hero_unlock_levels`, Standard 2, 3, 5, 10, 13, 16, 20, 25, 30, 35, 40, 50, 60, 70, 80).
+* Ein Held kann Ausrüstung erst ab einem Mindest-Helden-Level tragen (je Waffe/Rüstung unterschiedlich, `slot_levels`).
+* Stirbt die Gruppe, wartet die Karte `death_cooldown_seconds` (300 s), bevor sie neu startet (Button zum Überspringen).
+
+### Skills
+
+Jede Klasse hat **6 Skills**, freigeschaltet bei Held-Level **1, 5, 12, 20, 35, 55**. **4 davon** sind gleichzeitig belegt
+(Tasten `q w e r`); der Autopilot setzt sie selbstständig ein ([AUTOPILOT.md](AUTOPILOT.md)). `F1` zeigt alle Skills im Spiel.
+
+| Klasse | 1 | 5 | 12 | 20 | 35 | 55 |
+|---|---|---|---|---|---|---|
+| Ritter | Schildhieb | Wirbelwind | Sturmangriff | Eiserne Haut (+100 % Rüstung) | Kriegsruf (+50 % Angriff) | Erdbeben |
+| Magier | Arkansalve | Arkanring | Arkanstrom | Schrotflinte | Blitzkette | Meteorregen |
+| Bogenschütze | Pfeilfächer | Pfeilkreis | Pfeilhagel | Schrotpfeil | Giftpfeile | Pfeilregen |
+| Krieger | Wuchtschlag | Kreissäge | Axtwurf | Berserker (+80 % Angriff) | Bodenstampfer | Blutrausch (+100 % Angriffstempo) |
+| Assassine | Dolchfächer | Schattenschritt | Giftnebel | Klingentanz | Rauchbombe (+60 % Lauftempo) | Todesstoß |
+| Schamane | Blitzschlag | Giftwolke | Donnerruf | Geisterheilung (25 %) | Sturmgeist (+50 % Angriffstempo) | Gewitter |
+| Priester | Heiliger Strahl | Heilung (35 %) | Läuterung | Segen (+80 % Rüstung) | Himmelslicht | Göttlicher Zorn |
+
+Skills kosten Mana und haben eine Abklingzeit. Arten: Fächer (mehrere Geschosse), Kreis/Nova (in alle Richtungen),
+Kegel, Dash, Kette (springt zwischen Gegnern), Regen (Einschläge im Umkreis), Kanal (Dauerfeuer), Gift, Heilung, Buff.
+
+### Kampf
+
+* Schaden gegen Helden: `Rohschaden × k/(k + Rüstung) × (1 − Block/100)`, mindestens 1 (`k` wächst mit dem Level des Gegners).
+* Heldenschaden schwankt ±10 %; **kritische Treffer**: Grundchance 5 % (höchstens 80 %), Schaden ×2,0 (Assassine ×2,5).
+* Leben und Mana regenerieren langsam; Helme erhöhen Krit, Handschuhe das Angriffstempo, Stiefel das Lauftempo.
+
+## 5. Items
+
+### Stufen („Tier“)
+
+Alles hat eine von **6 Seltenheitsstufen** mit durchgehender Farbe:
+
+| Stufe | Farbe | Kistenchance pro Kill | Waffen/Rüstungen je Klasse | Shop ab Spielerlevel |
+|---|---|---|---|---|
+| Normal | grau | 1 : 10 | 7 (Held-Level 0–25) | 0 |
+| Magisch | blau | 1 : 100 | 5 (20–50) | 8 |
+| Selten | gelb | 1 : 1000 | 5 (40–80) | 20 |
+| Einzigartig | orange | 1 : 10 000 | 5 (60–100) | 40 |
+| Boss | rot | 1 : 100 000 | 1 (80) | 60 |
+| Legendär | rosa | 1 : 1 000 000 | 1 (100) | 100 |
+
+Das sind 24 Waffen je Klasse und 24 Rüstungssätze (Lumpen … Ewigkeits-Rüstung). Alle Werte stehen in `data/tiers.dat`; die
+Stärke-Tabelle ist `data/strength.dat` (Vorlage: [Strength.ods](Strength.ods)).
+
+### Ausrüstungsplätze (14)
+
+Waffe, Zweitwaffe, Helm, Brust, Handschuhe, Stiefel, Beutel, 2 Ringe, Halskette, 3 Tränke, Flügel.
+
+* **Waffen** (24 je Klasse, Stärke nach Tabelle × Klassenfaktor). **Zweitwaffen** je Klasse: Schild (Block), Kristallkugel (Mana),
+  Köcher (Angriffstempo), Wurfbeil (Angriff), Wurfdolch (Krit), Rassel (Mana-Regeneration), Gebetbuch (Heilung).
+* **Rüstung:** Helm (+Krit), Brust (+Kistenkapazität), Handschuhe (+Angriffstempo), Stiefel (+Lauftempo).
+* **Beutel:** erhöht die Kistenkapazität.
+* **Ringe und Halsketten** (nur in Kisten; Halskette = 2 Ringe): Krieger (Angriff + Krit), Assassine (Krit + Angriffstempo),
+  Elementar (Mana + Regeneration), Leben (Leben + Regeneration).
+* **Tränke** (Heil, Mana, Laufgeschwindigkeit, Rüstung, Angriffstempo): dauerhaft, haben **Ladung 0–100**; jeder Schluck
+  kostet Ladung, jeder Kill lädt etwas nach. Nie verbraucht – nur leer.
+* **Flügel:** großer Lauftempo-Bonus, **nur aus Kisten** (1 von `chest_wings_den` Kisten, sehr selten).
+* **Material:** Erz, Holz, Leder, Essenz (je Stufe). Wird zum Herstellen und Verbessern gebraucht, im Shop gekauft und in Kisten gefunden.
+
+### Item-Level
+
+Gegenstände lassen sich von Stufe 0 auf **20** verbessern (jede Stufe erhöht Schmuck-/Zweitwaffeneffekte und die
+Stärke). Von 19 gibt es mit `level_skip_chance` (20 %) einen **Sprung auf 21**.
+
+## 6. Kisten, Handwerk, Shop
+
+* **Kisten:** Jedes besiegte Monster würfelt je Stufe (`monster_chest_rolls`) auf die Kistenchance. Kisten liegen auf der Karte; ein
+  Held sammelt sie ein (Taste `g` / `f` oder automatisch beim Drüberlaufen). Jeder Held trägt höchstens
+  `chest_base_capacity` (10) **plus** Beutel und Brustrüstung; ist er voll, **geht die Kiste verloren**. In der Kiste ist mit
+  `chest_item_percent` (10 %) ein Item, sonst Material.
+* **Handwerk:** Item wählen, Material + Gold abgeben. Material hängt von der Klasse ab (Ritter: Erz+Leder, Magier: Holz+Essenz,
+  Bogenschütze: Holz+Leder, Krieger: Erz+Holz, Assassine: Leder+Erz, Schamane: Essenz+Leder, Priester: Erz+Essenz); Menge nach
+  Stufe und Nummer. Ringe, Halsketten und Flügel sind nicht herstellbar.
+* **Verbessern:** je Level Material und Gold (wächst mit `upgrade_gold_growth`).
+* **Verkaufen:** `sell_factor` (35 %) des Werts. Stapel: eins oder alle.
+* **Shop:** verkauft **nur Material**. Der Vorrat wächst alle `shop_restock_seconds` (10 min) bis zu einem Maximum je Stufe;
+  höhere Stufen werden erst mit höherem Spielerlevel angeboten (Tabelle oben).
+
+## 7. Kapitel und Karten
+
+Es gibt **10 Kapitel**; jedes besteht aus 10 Karten, deren Monster-Level von Karte zu Karte wächst. Das **Ende einer Karte**
+kommt mit dem Tod des **Bosses** am Ende des Hauptwegs. Danach (Auto-Weiter) startet die nächste.
+
+| Kapitel | Name | Level | Helden auf der Karte |
+|---|---|---|---|
+| 1 | Grenzland | 1–10 | 1 |
+| 2 | Dunkelwald | 11–20 | 1 |
+| 3 | Sumpf der Vergessenen | 21–30 | 1 |
+| 4 | Aschewüste | 31–40 | 1 |
+| 5 | Frostgipfel | 41–50 | 1 |
+| 6 | Kristallhöhlen | 51–60 | 2 |
+| 7 | Verlorene Stadt | 61–70 | 2 |
+| 8 | Vulkanschmiede | 71–80 | 2 |
+| 9 | Schattenreich | 81–90 | 2 |
+| 10 | Der Abgrund | 91–100 | 2 |
+
+Die Welt wird von Kapitel zu Kapitel zerstörter (Gestaltung 1–10). **Zwei Helden** auf einer Karte: Monster haben dann
+`party_hp_mul` (1,6×) mehr Leben.
+
+**Tempel** (zähe Gegner, ×6 Leben) und **Ruinen** (harte Gegner, ×5 Angriff) werden nach einem Kapitel freigeschaltet
+(`after_chapter`). Es gibt je 10: Tempel mit Level 5, 15, … 95 (Eisen, Feuer, Wasser, Sturm, Erde, Schatten, Licht, Zeit,
+Himmel, Ewigkeit), Ruinen mit Level 10, 20, … 100. Beide geben mehr Erfahrung (×1,6) und werden mit der Nummer dunkler.
+
+**Wegeaufbau:** Jede Karte hat einen Hauptweg (Start → Boss), Seitengassen (manche enden in einem Zwischenboss) und Plätze.
+Wege sind 5 m breit. Mit dem Schalter „Nur Hauptweg“ ignoriert der Held die Seitengassen.
+
+## 8. Monster
+
+| Typ | Verhalten |
+|---|---|
+| Dämon | Standard-Nahkämpfer |
+| Schleim | langsam, viel Leben |
+| Fledermaus | schnell, flatterhaft, wenig Leben |
+| Unhold | groß, langsam, schlägt hart |
+| Spucker | Fernkämpfer, hält Abstand und schießt |
+
+* Stufe der Monster: meist Normal; je nach Karte erscheinen auch Magische, Seltene, Einzigartige, Legendäre (`monster_spawn_percent`).
+  Höhere Stufen haben mehr Leben, Angriff, Erfahrung, Gold und **mehr Kisten-Würfe**.
+* **Zwischenboss** (Stufe Selten, ×1,3 groß) am Ende mancher Seitengassen, **Boss** (Stufe Boss, ×1,7 groß) am Ende des Hauptwegs:
+  schießen Projektilringe. Siehe [AUTOPILOT.md](AUTOPILOT.md), Teil B.
+* Monster-Leben, -Angriff und -Rüstung wachsen mit dem Karten-Level exponentiell (`power_*`, `monster_*_factor`).
+
+## 9. Speichern, Dateien
+
+Das Spiel speichert automatisch (`autosave_seconds`, 30 s), beim Beenden und (Android) beim Wechsel in den Hintergrund.
+Pfade für Spielstand und Einstellungen: [CONFIG.md](CONFIG.md). Mit `--local` (oder `panoptycus-portable.sh`/`.bat`) liegt alles
+neben dem Programm im Ordner `data/`.
+
+### Savegame-Editor
+
+`./panoptycus --editor` (Spiel dabei **nicht** laufen lassen; vorher entsteht `panoptycus.dat.bak`):
+
+* **Helden:** alle 16 Plätze mit Ausrüstung; Klick auf das Klassensymbol öffnet Level, EP, Name, Karte, Kisten, Skills.
+* **Spieler:** Inventar (168 Slots), „Spieler-Daten“ (Gold, Level, EP, Anordnungen, geschaffte Karten, Shop-Vorrat, Timer).
+* **Editor-Slot** (rechts): Kategorie, Stufe, Art, Nummer, Item-Level bzw. Anzahl einstellen; linke Maustaste halten und über Slots
+  fahren setzt das Item in jeden passenden Slot; Rechtsklick auf einen Slot kopiert ihn in den Editor-Slot.
+* Mit `--touch`: Slots werden nur markiert; Buttons „Überschreiben (set)“ und „Übernehmen (get)“ übertragen.

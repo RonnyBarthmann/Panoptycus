@@ -4,7 +4,7 @@
 /* ------------------------------------------------------------------
  * Items, Tiers, Balancing  (reine Logik, keine SDL-Abhängigkeit)
  *
- * Alle Zahlen der Waffenstärken stammen aus Strength.ods (Tabelle
+ * Alle Zahlen der Waffenstärken stammen aus doc/Strength.ods (Tabelle
  * Y3:AU27, siehe items_table.inc). Alle anderen Werte (Rüstung,
  * andere Klassen, Monster, Erfahrung) wachsen mit derselben
  * logarithmischen Kurve (siehe PowerCurve()).
