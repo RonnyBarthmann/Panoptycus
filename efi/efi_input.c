@@ -44,7 +44,13 @@ void efi_input_pointer(int sw, int sh, int *x, int *y, int *left, int *right, in
     for (int i = 0; i < nsp; i++) {
         EFI_SIMPLE_POINTER_STATE st;
         if (sp[i]->GetState(sp[i], &st) != EFI_SUCCESS) continue;
-        px += st.RelativeMovementX * speed; py += st.RelativeMovementY * speed;
+        /* Unplausible Rohwerte (kaputte/rohe Firmware-Treiber) verwerfen, den Rest begrenzen */
+        int32_t dx = st.RelativeMovementX, dy = st.RelativeMovementY;
+        if (dx > 4096 || dx < -4096) dx = 0;
+        if (dy > 4096 || dy < -4096) dy = 0;
+        if (dx > 48) dx = 48; if (dx < -48) dx = -48;
+        if (dy > 48) dy = 48; if (dy < -48) dy = -48;
+        px += dx * speed; py += dy * speed;
         pl = st.LeftButton; pr = st.RightButton;
         if (st.RelativeMovementZ) wz += st.RelativeMovementZ > 0 ? -1 : 1;          /* Z>0 = nach unten gescrollt */
     }
@@ -53,8 +59,15 @@ void efi_input_pointer(int sw, int sh, int *x, int *y, int *left, int *right, in
         if (abp[i]->GetState(abp[i], &st) != EFI_SUCCESS) continue;
         EFI_ABSOLUTE_POINTER_MODE *m = abp[i]->Mode;
         double rx = (double)(m->AbsoluteMaxX - m->AbsoluteMinX), ry = (double)(m->AbsoluteMaxY - m->AbsoluteMinY);
-        if (rx > 0) px = (double)(st.CurrentX - m->AbsoluteMinX) * (sw - 1) / rx;
-        if (ry > 0) py = (double)(st.CurrentY - m->AbsoluteMinY) * (sh - 1) / ry;
+        /* Nur echte Tablets/Touch: plausibler Wertebereich und nur bei tatsaechlicher Aenderung,
+           damit ein mitgemeldeter "Absolute"-Zeiger die relative Maus nicht dauernd ueberschreibt. */
+        if (rx < 256 || ry < 256) continue;
+        if (st.CurrentX < m->AbsoluteMinX || st.CurrentX > m->AbsoluteMaxX || st.CurrentY < m->AbsoluteMinY || st.CurrentY > m->AbsoluteMaxY) continue;
+        static uint64_t lx[8], ly[8]; static uint32_t lb[8];
+        if (st.CurrentX == lx[i] && st.CurrentY == ly[i] && st.ActiveButtons == lb[i]) continue;
+        lx[i] = st.CurrentX; ly[i] = st.CurrentY; lb[i] = st.ActiveButtons;
+        px = (double)(st.CurrentX - m->AbsoluteMinX) * (sw - 1) / rx;
+        py = (double)(st.CurrentY - m->AbsoluteMinY) * (sh - 1) / ry;
         pl = (st.ActiveButtons & 1) != 0; pr = (st.ActiveButtons & 2) != 0;
     }
     if (px < 0) px = 0; if (py < 0) py = 0; if (px > sw - 1) px = sw - 1; if (py > sh - 1) py = sh - 1;
