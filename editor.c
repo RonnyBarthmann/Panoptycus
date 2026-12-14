@@ -240,7 +240,6 @@ static void EdSanitize(void) {
         int h = player.layouts[l][c];
         if (h < 0 || h >= MAX_HEROES || !heroes[h].isHero) player.layouts[l][c] = -1;
     }
-    if (player.shopTimer < 0) player.shopTimer = 0;
     for (int s = 0; s < MAX_STAGES; s++) player.cleared[s] = player.cleared[s] ? 1 : 0;
 }
 
@@ -447,8 +446,6 @@ static void EdPlayerMetaView(void) {
     EdNum(2004, x, y, 190, 200, "Besiegte Gegner", T_LONG, &player.totalKills, 0, 9e15); y += 52;
     EdNum(2005, x, y, 190, 120, "Aktive Anordnung", T_INT, &player.activeLayout, 0, LAYOUT_COUNT - 1);
     UiText(x + 190 + 38 + 120 + 50, y + 6, 16, COL_MUTED, "0-3"); y += 52;
-    EdNum(2006, x, y, 190, 120, "Shop-Timer", T_INT, &player.shopTimer, 0, RestockFrames());
-    UiText(x + 190 + 38 + 120 + 50, y + 6, 16, COL_MUTED, "60 = 1 s"); y += 52;
     {   /* Schriftrollen: Zielzeit (Unix); aktiv, solange sie in der Zukunft liegt */
         static const int ids[SCR_COUNT] = { 2011, 2012, 2013, 2014 };
         for (int k = 0; k < SCR_COUNT; k++) {
@@ -467,24 +464,6 @@ static void EdPlayerMetaView(void) {
     if (UiButton(x + 140, y, 130, 38, "-1 Stunde")) { if (gLoadedSaveTime <= 0) gLoadedSaveTime = (long long)time(NULL); gLoadedSaveTime -= 3600; }
     if (UiButton(x + 280, y, 130, 38, "-8 Stunden")) { if (gLoadedSaveTime <= 0) gLoadedSaveTime = (long long)time(NULL); gLoadedSaveTime -= 8 * 3600; }
     y += 62;
-
-    UiText(x, y, 20, COL_INK, "Shop-Vorrat"); y += 34;
-    for (int k = 0; k < MAT_COUNT; k++) UiTextC(x + 150 + k * 110 + 50, y, 16, COL_MUTED, MaterialName(k));
-    y += 24;
-    for (int t = 0; t < TIER_COUNT; t++) {
-        UiFill(x, y, 8, 34, TierColor(t));
-        UiText(x + 14, y + 6, 18, COL_INK, TierName(t));
-        for (int k = 0; k < MAT_COUNT; k++) {
-            double fx = x + 150 + k * 110; int id = 2100 + t * 10 + k;
-            int focused = edFocus == id, hov = UiHover(fx, y, 100, 34);
-            UiFill(fx - 2, y - 2, 104, 38, focused ? 0x2E7D32 : COL_INK);
-            UiFill(fx, y, 100, 34, focused ? 0xFFFFFF : (hov ? COL_PARCH_L : COL_PARCH));
-            char b[80]; if (focused) snprintf(b, sizeof b, "%s_", edBuf); else snprintf(b, sizeof b, "%d", player.shopStock[t][k]);
-            UiText(fx + 8, y + 6, 22, COL_INK, b);
-            if (hov && uiClick && !uiClickUsed) { uiClickUsed = 1; EdFocusField(id, T_INT, &player.shopStock[t][k], 0, 1000000, 0, fx, y, 100, 34); }
-        }
-        y += 44;
-    }
 
     /* Anordnungen */
     double ax = 660; y = 148;
@@ -545,14 +524,14 @@ static void EditorMain(int Canvas) {
             player.inv[n++] = ItemMake(CAT_HELM, t, 0, 0);
             player.inv[n++] = ItemMake(CAT_WEAPON, t, CLASS_Knight, 0);
             player.inv[n++] = ItemMake(CAT_POTION, t, POT_SPEED, 0);
-            player.inv[n++] = ItemMakeMaterial(t, MAT_ORE, 123);
+            player.inv[n++] = ItemMakeMaterial(t % MAT_COUNT, 123);
         }
         heroes[0].equip[EQ_HELM] = ItemMake(CAT_HELM, TIER_RARE, 0, 1);
         edItem = ItemMake(CAT_HELM, TIER_UNIQUE, 0, 2); edItem.value = 7;
     }
     if (getenv("PANOPTYCUS_EDTEST")) {              /* Roundtrip-Test ohne Fenster-Interaktion */
         if (!strcmp(getenv("PANOPTYCUS_EDTEST"), "write")) {
-            player.gold = 123456789.5; player.level = 42; player.inv[167] = ItemMakeMaterial(TIER_LEGENDARY, MAT_LEATHER, 999);
+            player.gold = 123456789.5; player.level = 42; player.inv[167] = ItemMakeMaterial(MAT_MITHRIL, 999);
             player.cleared[7] = 1; heroes[0].level = 33; heroes[0].xp = 1e9; snprintf(heroes[0].name, sizeof heroes[0].name, "Testheld");
             heroes[0].equip[EQ_CHEST] = ItemMake(CAT_CHEST, TIER_BOSS, 0, 0);
             EdHeroInit(3); heroes[3].class = CLASS_Mage; heroes[3].equip[EQ_WINGS] = ItemMake(CAT_WINGS, TIER_RARE, 0, 0);

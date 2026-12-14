@@ -19,7 +19,7 @@
 #include "../core.h"
 #include "savegame-parser.h"
 
-#define SAVE_MAGIC     0x50414E36u
+#define SAVE_MAGIC     0x50414E37u
 
 typedef struct { unsigned int magic; int stageCount, heroSize, playerSize; } SaveHeader;
 typedef struct { long long saveTime; int chapters, perChapter, tail; } SaveHeaderExt;
@@ -172,9 +172,6 @@ static void ParsePlayer(size_t base, const Player *P, int all, int stageCount) {
         Emit(base + offsetof(Player, layouts) + (size_t)l * 16, 16, "Anordnung %d: %d %d %d %d", l + 1, P->layouts[l][0], P->layouts[l][1], P->layouts[l][2], P->layouts[l][3]);
     FInt(base + offsetof(Player, activeLayout), "Aktive Anordnung", P->activeLayout, P->activeLayout >= 0 && P->activeLayout < LAYOUT_COUNT ? "0 = Anordnung 1" : "ungültig?");
     FLL(base + offsetof(Player, totalKills), "Besiegte Gegner gesamt", P->totalKills, NULL);
-    { char d[40]; snprintf(d, sizeof d, "%.1f s bis zum Nachschub", P->shopTimer / 60.0); FInt(base + offsetof(Player, shopTimer), "Shop-Timer (Frames)", P->shopTimer, d); }
-    for (int t = 0; t < TIER_COUNT; t++)
-        Emit(base + offsetof(Player, shopStock) + (size_t)t * sizeof P->shopStock[0], sizeof P->shopStock[0], "Shop-Vorrat %s: Erz %d, Holz %d, Leder %d, Essenz %d", TierStr(t), P->shopStock[t][0], P->shopStock[t][1], P->shopStock[t][2], P->shopStock[t][3]);
     Gaps(base, base + sizeof(Player), "(Füllbytes)");
 }
 
@@ -254,7 +251,7 @@ int SaveParse(const char *path, FILE *out, int all) {
     Section(0, "Kopf");
     if (gSize < sizeof(SaveHeader)) { fprintf(out, "Datei zu kurz für einen Kopf.\n"); free(buf); free(gCov); return 1; }
     SaveHeader h; memcpy(&h, buf, sizeof h);
-    const char *mg = h.magic == SAVE_MAGIC ? "\"PAN6\" (Item-Strings, Diamanten, Schriftrollen, Shop-Zähler)" : "UNBEKANNT (alte Spielstände werden nicht mehr gelesen)";
+    const char *mg = h.magic == SAVE_MAGIC ? "\"PAN7\" (Item-Strings, Diamanten, Schriftrollen, Shop-Zähler, neues Material)" : "UNBEKANNT (alte Spielstände werden nicht mehr gelesen)";
     FUInt(offsetof(SaveHeader, magic), "Kennung", h.magic, mg);
     FInt(offsetof(SaveHeader, stageCount), "Anzahl Karten", h.stageCount, NULL);
     FInt(offsetof(SaveHeader, heroSize), "Größe aller Helden (Bytes)", h.heroSize, h.heroSize == (int)(sizeof(Hero) * MAX_HEROES) ? "passt zu diesem Programm" : "PASST NICHT zu diesem Programm!");

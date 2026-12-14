@@ -26,7 +26,7 @@ Starten Sie `./panoptycus` (Windows: `panoptycus.exe`). Sie beginnen mit **einem
 
 | Taste | Wirkung |
 |---|---|
-| `Tab` / `Shift+Tab` | durch die Ansichten blättern: Vollbild, Raster, Helden, Inventar, Handwerk, Shop, Karten, Einstellungen |
+| `Tab` / `Shift+Tab` | durch die Ansichten blättern: Vollbild, Raster, Helden, Inventar, Herstellen, Shop, Karten, Einstellungen |
 | `9` | 2×2-Raster |
 | `g` | alle Kisten einsammeln |
 | `Esc` | zurück / beenden |
@@ -41,10 +41,9 @@ Starten Sie `./panoptycus` (Windows: `panoptycus.exe`). Sie beginnen mit **einem
 | `x` (zweimal) | Held entlassen |
 | **Reiter Inventar:** Pfeile | wählen |
 | `Enter` / `e` | anlegen |
-| `s` / `Shift+S` | verkaufen (Stapel: eins / ganzer Stapel) |
+| `z` | Item zerlegen |
 | `o` | sortieren |
 | `v` | Verstärkungs-Fenster öffnen (Item muss einen Item-Level haben) |
-| **Reiter Shop → Allgemeine Waren → Material:** `n m s e b l` | kauft von jedem Material der Stufe (Normal, Magisch, Selten, Einzigartig, Boss, Legendär) reihum eines, solange Vorrat und Gold reichen |
 
 ## 3. Oberfläche
 
@@ -52,9 +51,9 @@ Starten Sie `./panoptycus` (Windows: `panoptycus.exe`). Sie beginnen mit **einem
 * **Raster-Ansicht:** bis zu vier Helden gleichzeitig (2×2). Es gibt **4 speicherbare Anordnungen**.
 * **Reiter Helden:** alle Heldenplätze mit Ausrüstung, Klasse, Level, Name (editierbar), Schalter „Autopilot“, „Auto-Weiter“,
   „Nur Hauptweg / Alle Abzweige“, „Karte wählen“. Rechtsklick/Button „Ablegen“ nimmt Ausrüstung ab; „Alles ablegen“ entlässt den Helden.
-* **Reiter Inventar:** 168 Plätze. Anlegen, verkaufen, sortieren, verstärken; markierte Schriftrollen mit „Benutzen“ einlösen. Unten steht, welche Schriftrollen noch wie lange wirken.
-* **Reiter Handwerk:** Waffen, Rüstung, Beutel, Tränke herstellen.
-* **Reiter Shop:** Angebote in verschachtelten Reiterzeilen (Kostenlos, Premium, Zufallsbox, Allgemeine Waren und deren Unterreiter), bezahlt mit **Diamanten**; nur der Materialhändler (Allgemeine Waren → Material) verlangt Gold. Siehe Abschnitt 6.
+* **Reiter Inventar:** 168 Plätze. Anlegen, zerlegen, sortieren, verstärken; markierte Schriftrollen mit „Benutzen“ einlösen. Unten steht, welche Schriftrollen noch wie lange wirken.
+* **Reiter Herstellen:** Unterreiter Hauptwaffen, Nebenwaffen, Rüstung, Schmuck/Tränke (kommt später) und Verbrauchsmaterial; links Heldenklasse bzw. Rüstungsteil, in der Mitte die scrollbare Rezeptliste, rechts Details und „Herstellen“. Siehe Abschnitt 6.
+* **Reiter Shop:** Angebote in verschachtelten Reiterzeilen (Kostenlos, Premium, Zufallsbox, Allgemeine Waren und deren Unterreiter), bezahlt mit **Diamanten**; Gold gibt es nur durch Kämpfe und Zerlegen. Siehe Abschnitt 6.
 * **Reiter Karten:** Kapitel, Karten, Tempel und Ruinen auswählen; zeigt, welcher Held wohin geht.
 * **Reiter Einstellungen:** Vollbild, Auflösung, Sichtweite, VSync, Bildrate, Schadenszahlen, Spielgeschwindigkeit, Autospeichern
   (siehe [CONFIG.md](CONFIG.md)). Änderung von `render_height` wirkt nach Neustart.
@@ -71,7 +70,7 @@ Starten Sie `./panoptycus` (Windows: `panoptycus.exe`). Sie beginnen mit **einem
 | **Bogenschütze** | Fernkampf | Schnell, viele Pfeile, hoher Angriffstempo, Reichweite 560. |
 | **Krieger** | Nahkampf | Wuchtige Flächenschläge, langsam aber verheerend, Wurfbeil als Zweitwaffe. |
 | **Assassine** | Nahkampf | Blitzschnell, sehr hohe Krit-Wirkung (×2,5), Gift, Dolche. |
-| **Schamane** | Fernkampf | Blitze und Gift, heilt über Zeit, Rassel. |
+| **Schamane** | Fernkampf | Blitze und Gift, heilt über Zeit, Traumfänger. |
 | **Priester** | Fernkampf | Heiler und Lichtmagier, schützt mit Segen, Gebetbuch. |
 
 ### Level und Heldenplätze
@@ -129,7 +128,7 @@ Stärke-Tabelle ist `data/strength.dat` (Vorlage: [Strength.ods](Strength.ods)).
 Waffe, Zweitwaffe, Helm, Brust, Handschuhe, Stiefel, Beutel, 2 Ringe, Halskette, 3 Tränke, Flügel.
 
 * **Waffen** (24 je Klasse, Stärke nach Tabelle × Klassenfaktor). **Zweitwaffen** je Klasse: Schild (Block), Kristallkugel (Mana),
-  Köcher (Angriffstempo), Wurfbeil (Angriff), Wurfdolch (Krit), Rassel (Mana-Regeneration), Gebetbuch (Heilung).
+  Köcher (Angriffstempo), Wurfbeil (Angriff), Wurfdolch (Krit), Traumfänger (Mana-Regeneration), Gebetbuch (Heilung).
 * **Rüstung:** Helm (+Krit), Brust (+Kistenkapazität), Handschuhe (+Angriffstempo), Stiefel (+Lauftempo).
 * **Beutel:** erhöht die Kistenkapazität.
 * **Ringe und Halsketten** (nur in Kisten; Halskette = 2 Ringe): Krieger (Angriff + Krit), Assassine (Krit + Angriffstempo),
@@ -137,7 +136,7 @@ Waffe, Zweitwaffe, Helm, Brust, Handschuhe, Stiefel, Beutel, 2 Ringe, Halskette,
 * **Tränke** (Heil, Mana, Laufgeschwindigkeit, Rüstung, Angriffstempo): dauerhaft, haben **Ladung 0–100**; jeder Schluck
   kostet Ladung, jeder Kill lädt etwas nach. Nie verbraucht – nur leer.
 * **Flügel:** großer Lauftempo-Bonus, **nur aus Kisten** (1 von `chest_wings_den` Kisten, sehr selten).
-* **Material:** Erz, Holz, Leder, Essenz (je Stufe). Wird zum Herstellen gebraucht, im Materialhändler gekauft und in Kisten gefunden.
+* **Material:** Eisen (Normal), Stahl (Magisch), Platin (Selten), Mithril (Einzigartig). Baumaterial zum Herstellen; man findet es in Kisten und gewinnt es beim Zerlegen. Stapelbar bis 9999.
 * **Beutel:** erhöht die Kistenkapazität des Helden (Stufe Normal … Legendär); kein Item-Level.
 * **Verstärkungssteine:** 18 Sorten = Waffe (inkl. Sekundärwaffe), Rüstung (Helm, Brust, Handschuhe, Stiefel) oder Schmuck (Ring, Halskette) mal 6 Stufen. Ein Stein wirkt nur bei Items derselben Art **und** Stufe. Stapelbar bis 9999.
 * **Schriftrollen:** Erkundung, Erfahrung, Glück, Überfluss – stapelbar, siehe Abschnitt 6.
@@ -156,24 +155,26 @@ das Level **nicht**. Die Chance hängt vom aktuellen Level ab (`upgrade_chances`
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
 | Chance | 100 % | 80 | 75 | 70 | 65 | 60 | 50 | 40 | 30 | 25 | 20 | 10 | 9 | 8 | 7 | 5 | 3 |
 
-Gold und Material werden zum Verstärken **nicht** mehr gebraucht.
+Gold und Material werden zum Verstärken **nicht** mehr gebraucht. Steine bekommt man im Shop, durch Herstellen und Zerlegen.
 
-## 6. Kisten, Handwerk, Shop
+## 6. Kisten, Herstellen, Zerlegen, Shop
 
 * **Kisten:** Jedes besiegte Monster würfelt je Stufe (`monster_chest_rolls`) auf die Kistenchance. Kisten liegen auf der Karte; ein
   Held sammelt sie ein (Taste `g` / `f` oder automatisch beim Drüberlaufen). Jeder Held trägt höchstens
   `chest_base_capacity` (10) **plus** Beutel und Brustrüstung; ist er voll, **geht die Kiste verloren**. In der Kiste ist mit
-  `chest_item_percent` (10 %) ein Item, sonst Material.
-* **Handwerk:** Item wählen, Material + Gold abgeben. Material hängt von der Klasse ab (Ritter: Erz+Leder, Magier: Holz+Essenz,
-  Bogenschütze: Holz+Leder, Krieger: Erz+Holz, Assassine: Leder+Erz, Schamane: Essenz+Leder, Priester: Erz+Essenz); Menge nach
-  Stufe und Nummer. Ringe, Halsketten und Flügel sind nicht herstellbar.
+  `chest_item_percent` (10 %) ein Item, sonst Material: Normal 1× Eisen, Magisch 1× Stahl, Selten 1× Platin, Einzigartig 1× Mithril, Boss 10× Mithril, Legendär 100× Mithril.
+* **Herstellen:** Die Rezepte stehen in `data/craft.dat`; je Rezept ein Stapel Material (oder Verstärkungssteine) plus Gold. Die Rezepte gelten für alle Heldenklassen bzw. alle Rüstungsteile gleich.
+  * *Hauptwaffen* und *Rüstung* nach Stufe und Mindest-Level, z. B. Normal Level 1: 2× Eisen / 100 Gold … Level 25: 80× Eisen / 8000 Gold; Magisch 10–50× Stahl (30.000–150.000 Gold); Selten 10–50× Platin (250.000–1.500.000 Gold); Einzigartig 10–50× Mithril (2–10 Mio. Gold); Boss-Level-80: 500× Mithril / 50 Mio. Gold. Das Level-0-Einstiegsitem kostet 1× Eisen / 50 Gold (nicht in der ursprünglichen Liste, ergänzt).
+  * *Nebenwaffen:* je 25× Eisen / Stahl / Platin / Mithril (10.000 / 100.000 / 1 Mio. / 15 Mio. Gold), Boss 1500× Mithril / 90 Mio. Gold.
+  * *Verbrauchsmaterial:* Stahl = 10× Eisen (5000 Gold), Platin = 10× Stahl (10.000), Mithril = 10× Platin (50.000); Verstärkungssteine der nächsten Stufe aus 10 Steinen der Vorstufe; Schmuck-Steine zusätzlich aus 10 Waffen- oder 20 Rüstungssteinen derselben Stufe.
+  * Schmuck, Tränke, Flügel und legendäre Ausrüstung sind nicht herstellbar.
+* **Zerlegen:** Im Inventar „Zerlegen“ (Taste `z`) für Waffen, Nebenwaffen, Rüstung, Beutel, Schmuck, Tränke und Flügel. Es gibt immer Material und Gold: Normal 1× Eisen / 1000, Magisch 1× Stahl / 10.000, Selten 1× Platin / 100.000, Einzigartig 1× Mithril / 1 Mio., Boss 50× Mithril / 10 Mio., Legendär 250× Mithril / 100 Mio. Dazu Verstärkungssteine des passenden Typs und der Stufe des Items: so viele, wie man im Durchschnitt zum Erreichen des Item-Levels brauchte (Summe 1/Erfolgschance), plus 1; ein ungelevelt aufwertbares Item gibt 1 Stein. Beutel, Flügel, Tränke und Schmuck ohne Aufwertung geben keine Steine. Ein Verkaufen gibt es nicht mehr. Ist kein Platz frei, passiert nichts.
 * **Verstärken:** nur mit Verstärkungssteinen (siehe oben).
-* **Verkaufen:** `sell_factor` (35 %) des Werts. Stapel: eins oder alle.
 * **Shop:** Die Angebote stehen in `data/shop.dat` (siehe [CONFIG.md](CONFIG.md)). Bezahlt wird mit **Diamanten** (Kostenloses kostet 0).
   * *Kostenlos* → *Täglich*: 30 zufällige Verstärkungssteine, je 1 Schriftrolle (Erkundung, Erfahrung, Glück, Überfluss), 1000 Diamanten; *Wöchentlich*: 2000 Diamanten; *Monatlich*: 5000 Diamanten.
   * *Premium* → *Flügel*: Normal bis Legendär (Magisch 4×, Selten 2×, Einzigartig/Boss/Legendär je 1× pro Savegame).
   * *Zufallsbox* → *Schmuck*: zufällige Ringe und Halsketten (teils kostenlos täglich, teils gegen Diamanten; Stufe wie bei Kisten-Drops, Level 0).
-  * *Allgemeine Waren* → *Aufwertung*: 30 zufällige Waffen-/Rüstungs-/Schmuck-Steine (täglich begrenzt); → *Beutel*: Normal bis Legendär; → *Material*: der Materialhändler gegen Gold (Vorrat wächst alle `shop_restock_seconds`; höhere Stufen erst mit höherem Spielerlevel) samt Verkaufs-Filter.
+  * *Allgemeine Waren* → *Aufwertung*: 30 zufällige Waffen-/Rüstungs-/Schmuck-Steine (täglich begrenzt); → *Beutel*: Normal bis Legendär; (Material gibt es nicht im Shop).
   * **Limits:** *Täglich* setzt sich beim Wechsel des Kalendertags zurück, *Wöchentlich* beim Wechsel von Sonntag auf Montag, *Monatlich* beim Monatswechsel (lokale Gerätezeit), *Savegame* nie. Eine Uhr-Umstellung wird nicht verhindert.
   * Ein Kauf wird **abgelehnt**, wenn das Inventar nicht genug freie Plätze hat; dann wird weder bezahlt noch das Limit verbraucht.
 * **Schriftrollen:** Im Inventar wählen und „Benutzen“. Jede wirkt **3 Stunden** Echtzeit (`scroll_hours`); weiteres Benutzen verlängert um 3 Stunden. Im Savegame steht nur die Endzeit; **im Offline-Fortschritt wirken sie nie**.
@@ -237,7 +238,7 @@ neben dem Programm im Ordner `data/`.
 `./panoptycus --editor` (Spiel dabei **nicht** laufen lassen; vorher entsteht `panoptycus.dat.bak`):
 
 * **Helden:** alle 16 Plätze mit Ausrüstung; Klick auf das Klassensymbol öffnet Level, EP, Name, Karte, Kisten, Skills.
-* **Spieler:** Inventar (168 Slots), „Spieler-Daten“ (Gold, Diamanten, Level, EP, Schriftrollen-Endzeiten, Anordnungen, geschaffte Karten, Shop-Vorrat, Timer).
+* **Spieler:** Inventar (168 Slots), „Spieler-Daten“ (Gold, Diamanten, Level, EP, Schriftrollen-Endzeiten, Anordnungen, geschaffte Karten, Shop-Limits).
 * **Editor-Slot** (rechts): Kategorie, Stufe, Art, Nummer, Item-Level bzw. Anzahl einstellen; linke Maustaste halten und über Slots
   fahren setzt das Item in jeden passenden Slot; Rechtsklick auf einen Slot kopiert ihn in den Editor-Slot.
 * Mit `--touch`: Slots werden nur markiert; Buttons „Überschreiben (set)“ und „Übernehmen (get)“ übertragen.

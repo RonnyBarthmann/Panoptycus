@@ -61,11 +61,10 @@ Drei Spalten:
 ### Ansicht „Spieler-Daten“ (über das Truhen-Symbol)
 
 * **Allgemein / Shop:** *Gold*, *Diamanten*, *Spieler-Level* (daneben Anzahl freigeschalteter Heldenplätze), *Erfahrung*, *Besiegte Gegner*,
-  *Aktive Anordnung* (0–3), *Shop-Timer* (60 = 1 s bis zum nächsten Nachschub).
+  *Aktive Anordnung* (0–3).
   **Schriftrollen:** je Rolle (Erkundung, Erfahrung, Glück, Überfluss) die Endzeit als Unix-Zeit (0 = inaktiv; aktiv, solange sie in der Zukunft liegt). Der Knopf *Shop-Zähler zurücksetzen* löscht alle Kauf-Zähler (Limits).
   **Zeit des letzten Speicherns** (bestimmt den Offline-Fortschritt beim nächsten Spielstart): Buttons *Jetzt*, *−1 Stunde*,
   *−8 Stunden* – so testen Sie den Offline-Fortschritt.
-  **Shop-Vorrat:** Tabelle Stufe × Material (Erz, Holz, Leder, Essenz).
 * **Anordnungen und Karten:** die vier Raster-Anordnungen mit je vier Feldern (Heldenplatz-Nummer wie in der Helden-Ansicht,
   0 = erste Zeile, −1 = leer). Darunter **Karten geschafft**: ein Knopf je Karte (grün = geschafft, rot = nicht; Klick schaltet um;
   Mauszeiger über dem Knopf zeigt den Kartennamen) sowie *Alle freischalten* und *Alle zurücksetzen*.
@@ -79,7 +78,7 @@ Der Editor-Slot ist eine „Schablone“: Sie bauen dort ein Item zusammen und s
 | *Leeren* | Editor-Slot leeren |
 | *Kategorie* | Waffe, Sekundärwaffe, Helm, Brust, Handschuhe, Stiefel, Beutel, Halskette, Ring, Trank, Flügel, Material, Verstärkungsstein, Schriftrolle |
 | *Stufe* | Normal … Legendär |
-| *Klasse* / *Art* | bei Waffe/Sekundärwaffe die Klasse; bei Ring/Halskette der Schmucktyp; bei Trank die Sorte; bei Material die Art; bei Verstärkungsstein Waffe/Rüstung/Schmuck; bei Schriftrolle die Sorte (Schriftrollen haben keine Stufe) |
+| *Klasse* / *Art* | bei Waffe/Sekundärwaffe die Klasse; bei Ring/Halskette der Schmucktyp; bei Trank die Sorte; bei Material die Art (Eisen, Stahl, Platin, Mithril; ohne Stufe); bei Verstärkungsstein Waffe/Rüstung/Schmuck; bei Schriftrolle die Sorte (Schriftrollen haben keine Stufe) |
 | *Nummer* | „n von m“: welche Waffe bzw. Rüstung der Stufe |
 | *Item-Level* | 0–21 (nur Waffe, Sekundärwaffe, Rüstung, Schmuck) |
 | *Ladung (65535 = 100 %)* | nur bei Tränken (0–65535) |

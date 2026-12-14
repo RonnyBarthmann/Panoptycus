@@ -10,7 +10,7 @@
 #include "view.h"
 
 #define DEBUG 1
-#define SAVE_MAGIC     0x50414E36u   /* "PAN6": Item-Strings, Diamanten, Schriftrollen, Shop-Zähler */
+#define SAVE_MAGIC     0x50414E37u   /* "PAN7": Item-Strings, Diamanten, Schriftrollen, Shop-Zähler, neues Material */
 
 #define MOUSEBUTTON_Left 1
 #define MOUSEBUTTON_Right 2
@@ -116,8 +116,7 @@ static void NewGame(void) {
     player.level = 1; player.gold = cfg.start_gold;
     for (int l = 0; l < LAYOUT_COUNT; l++) for (int c = 0; c < 4; c++) player.layouts[l][c] = -1;
     Item m;
-    for (int k = 0; k < MAT_COUNT; k++) { m = ItemMakeMaterial(TIER_NORMAL, k, (int)cfg.start_material); InvAdd(&m); }
-    ShopRestock();
+    m = ItemMakeMaterial(MAT_IRON, (int)cfg.start_material); InvAdd(&m);
     int h = CreateHero(CLASS_Knight);
     StartStage(h, 0, -1);
     player.layouts[0][0] = h;
@@ -196,7 +195,7 @@ static void HandleKey(int key, int *quit) {
     if (key == 'u') { for (int s = 0; s < StageCount; s++) player.cleared[s] = 1; Toast("DEBUG: alle Karten freigeschaltet"); }
     if (key == 'k') {
         player.gold += 1e6; player.level += 5; if (player.level > 100) player.level = 100;
-        for (int t = 0; t < TIER_COUNT; t++) for (int k = 0; k < MAT_COUNT; k++) { Item m = ItemMakeMaterial(t, k, 200); InvAdd(&m); }
+        for (int k = 0; k < MAT_COUNT; k++) { Item m = ItemMakeMaterial(k, 2000); InvAdd(&m); }
         Toast("DEBUG: Gold, Material, Spieler-Level");
     }
     if (key == 'l' && A) { HeroGainXp(activeHero, XpNeeded(A->level)); Toast("DEBUG: Level-Up"); }
@@ -249,7 +248,6 @@ static void OfflineProgress(int Canvas, View *view) {
         while (done < total && GetTimeSeconds() - t0 < 0.08) {
             for (int i = 0; i < 100 && done < total; i++, done += 1.0) {
                 SimStep(); engineStep++;
-                if (++player.shopTimer >= RestockFrames()) ShopRestock();
             }
         }
         MapgenFrame();
@@ -396,6 +394,15 @@ void GameMain(void) {
         for (int i = 0; i < 900 && w.value < 20; i++) { int r = UpgradeItemPtr(&w); if (r == UP_OK) ok++; else fail++; }
         T(w.value >= 20 && fail > 0);
         T(InvStoneCount(STONE_WEAPON, TIER_NORMAL) == 1000 - 3 - ok - fail);
+        /* Herstellen und Zerlegen */
+        memset(player.inv, 0, sizeof player.inv); player.gold = 1000;
+        { Item fe = ItemMakeMaterial(MAT_IRON, 5); InvAdd(&fe); }
+        int rc = -1; for (int i = 0; i < CraftRecipeCount; i++) if (CraftRecipes[i].group == CG_WEAPON && CraftRecipes[i].tier == TIER_NORMAL && CraftRecipes[i].level == 1) rc = i;
+        T(rc >= 0 && CraftRecipeDo(rc, CLASS_Knight));
+        T(player.gold == 900 && InvCountItem(&(Item){ .id = "iron" }) == 3);
+        T(!CraftRecipeDo(rc + 100000, 0));
+        int wi = -1; for (int i = 0; i < MAX_INV; i++) if (ICAT(&player.inv[i]) == CAT_WEAPON) wi = i;
+        T(wi >= 0 && DisassembleItem(wi) && player.gold == 1900 && InvCountItem(&(Item){ .id = "iron" }) == 4 && InvStoneCount(STONE_WEAPON, TIER_NORMAL) == 1);
         printf(bad ? "SELFTEST: %d FEHLER\n" : "SELFTEST OK\n", bad);
         return;
     }
@@ -470,7 +477,6 @@ void GameMain(void) {
         simAcc += gs * 60.0 * dt;
         for (int st = 0; simAcc >= 1.0 && st < 1000; st++, simAcc -= 1.0) {
             SimStep();
-            if (++player.shopTimer >= RestockFrames()) ShopRestock();
         }
         if (simAcc > 2.0 + gs * 15.0) simAcc = 2.0 + gs * 15.0;
         if (time(NULL) - lastSave >= (time_t)cfg.autosave_seconds) { SaveGame(); lastSave = time(NULL); }

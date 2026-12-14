@@ -39,17 +39,6 @@ jewelry_elemental_regen = 1.0
 jewelry_life_hp = 1.5           # Schmuck des Lebens: max. Leben + Regeneration
 jewelry_life_regen = 0.05
 
-# ---- Wert (Verkauf/Herstellkosten) ----
-value_base = 5
-value_index_step = 0.3          # Aufschlag je Nummer innerhalb einer Stufe
-value_offhand = 1.5
-value_bag = 1.2
-value_ring = 3.0
-value_necklace = 6.0
-value_wings = 20
-value_potion = 0.8
-value_level = 0.4               # Aufschlag je Item-Level
-
 # ---- Klassen ----
 # hp/mana/attack: Faktoren auf die Heldenwerte (game.conf: hero_*), move_speed in Einheiten pro Frame,
 # range: Angriffsreichweite, attack_interval: Frames zwischen Angriffen, ranged: 1 = Fernkämpfer

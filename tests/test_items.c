@@ -47,11 +47,27 @@ int main(void) {
     /* Flügel 10% .. 300% */
     CHECK(WingsSpeedPct(TIER_NORMAL) == 10.0 && WingsSpeedPct(TIER_LEGENDARY) == 300.0);
 
-    /* Craftbarkeit */
-    Recipe rc;
-    CHECK(!ItemRecipe(&ring, &rc)); CHECK(!ItemRecipe(&wing, &rc));
-    Item bw = ItemMake(CAT_WEAPON, TIER_BOSS, CLASS_Mage, 0);
-    CHECK(ItemRecipe(&bw, &rc) && ITIER(&rc.mats[0]) == TIER_BOSS);   /* Boss-Waffe braucht Boss-Material */
+    /* Rezepte (craft.dat) */
+    CHECK(CraftRecipeCount > 60);
+    { int nw = 0, no = 0, na = 0, nm = 0, ns = 0, nj = 0;
+      for (int i = 0; i < CraftRecipeCount; i++) {
+          const CraftRecipe *cr = &CraftRecipes[i];
+          Item out = CraftOutput(cr, 0); CHECK(!ItemIsEmpty(&out) && !ItemIsUnknown(&out));
+          Recipe r; CraftRecipeToRecipe(cr, &r); CHECK(r.matCount == 1 && r.mats[0].value == cr->inAmount);
+          switch (cr->group) { case CG_WEAPON: nw++; break; case CG_OFFHAND: no++; break; case CG_ARMOR: na++; break;
+                               case CG_MATERIAL: nm++; break; case CG_STONE: ns++; break; case CG_JSTONE: nj++; break; }
+      }
+      CHECK(nw == 23 && na == 23 && no == 5 && nm == 3 && ns == 15 && nj == 12); }
+    { Item o = CraftOutput(&CraftRecipes[0], CLASS_Mage); CHECK(!strcmp(o.id, "staff_normal_0")); }
+    /* Zerlegen */
+    { DisassemblyResult dr; Item st = ItemMakeStack(CAT_STONE, 0, 0, 5);
+      CHECK(!ItemDisassemble(&st, &dr));
+      Item sw = ItemMake(CAT_WEAPON, TIER_NORMAL, 0, 0); CHECK(ItemDisassemble(&sw, &dr) && dr.matKind == MAT_IRON && dr.matAmount == 1 && dr.gold == 1000 && dr.stones == 1);
+      sw.value = 4; CHECK(ItemDisassemble(&sw, &dr) && dr.stones == 4 + 1);   /* 4 Stufen mit 100 % */
+      Item bw2 = ItemMake(CAT_WEAPON, TIER_BOSS, 0, 0); CHECK(ItemDisassemble(&bw2, &dr) && dr.matKind == MAT_MITHRIL && dr.matAmount == 50 && dr.gold == 1e7);
+      Item lw = ItemMake(CAT_WINGS, TIER_LEGENDARY, 0, 0); CHECK(ItemDisassemble(&lw, &dr) && dr.matAmount == 250 && dr.stones == 0);
+      Item bg = ItemMake(CAT_BAG, TIER_RARE, 0, 0); CHECK(ItemDisassemble(&bg, &dr) && dr.matKind == MAT_PLATINUM && dr.stones == 0); }
+    { Item ch = ChestLoot(TIER_LEGENDARY, 100); (void)ch; }
 
     /* Wachstum: Waffen-Stärke monoton in Level und Slot (je Tier) */
     for (int slot = 0; slot < 24; slot++) for (int l = 1; l <= 21; l++) CHECK(TableStrength(slot, l) >= TableStrength(slot, l-1));

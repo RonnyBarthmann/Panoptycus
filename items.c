@@ -48,7 +48,7 @@ static const char *CAT_NAMES[CAT_COUNT] = {
 };
 const char *CategoryName(int c) { return (c >= 0 && c < CAT_COUNT) ? CAT_NAMES[c] : "?"; }
 
-static const char *MAT_NAMES[MAT_COUNT] = { "Erz", "Holz", "Leder", "Essenz" };
+static const char *MAT_NAMES[MAT_COUNT] = { "Eisen", "Stahl", "Platin", "Mithril" };
 static const char *STONE_NAMES[STONE_COUNT] = { "Waffen-Verstärkungsstein", "Rüstungs-Verstärkungsstein", "Schmuck-Verstärkungsstein" };
 static const char *SCROLL_NAMES[SCR_COUNT] = { "Schriftrolle der Erkundung", "Schriftrolle der Erfahrung", "Schriftrolle des Glücks", "Schriftrolle des Überflusses" };
 const char *StoneName(int k)  { return (k >= 0 && k < STONE_COUNT) ? STONE_NAMES[k] : "?"; }
@@ -98,7 +98,7 @@ static const char *WEAPON_NAMES[CLASS_COUNT][SLOTS_PER_CLASS] = {
       "Schlangenzahn","Seelendolch","Geisterklinge","Blutnadel","Kehlenschneider",
       "Phantomdolch","Todesbote","Schweigen","Nebelfang","Schattenmeister",
       "Dolch des Verrats","Klinge der Stille" },
-    /* Schamane: Totemstäbe und Rasseln */
+    /* Schamane: Totemstäbe und Rasseln (Sekundärwaffe: Traumfänger) */
     { "Knochenstab","Holzrassel","Federstab","Totemstab","Krallenstab","Geisterrassel","Ahnenstab",
       "Wolfstotem","Bärentotem","Adlertotem","Schlangentotem","Donnertotem",
       "Geistertotem","Ahnentotem","Sturmrassel","Nebelstab","Seelenrassel",
@@ -121,7 +121,7 @@ static const char *ARMOR_SETS[SLOTS_PER_CLASS] = {
 };
 static const char *ARMOR_PARTS[4] = { "helm", "panzer", "handschuhe", "stiefel" };
 static const char *OFFHAND_NAMES[CLASS_COUNT] = {
-    "Schild", "Kristallkugel", "Köcher", "Wurfbeil", "Wurfdolch", "Rassel", "Gebetbuch"
+    "Schild", "Kristallkugel", "Köcher", "Wurfbeil", "Wurfdolch", "Traumfänger", "Gebetbuch"
 };
 
 /* ================================================================== */
@@ -158,7 +158,7 @@ static const char *OFFHAND_WORDS[CLASS_COUNT] = { "shield", "ball", "quiver", "h
 static const char *ARMOR_WORDS[4]  = { "helm", "chest", "gloves", "boots" };
 static const char *JEW_WORDS[JEW_COUNT] = { "warrior", "assassin", "elemental", "life" };
 static const char *POT_WORDS[POT_COUNT] = { "healthpotion", "manapotion", "speedpotion", "armorpotion", "atkspeedpotion" };
-static const char *MAT_WORDS[MAT_COUNT] = { "ore", "wood", "leather", "essence" };
+static const char *MAT_WORDS[MAT_COUNT] = { "iron", "steel", "platinum", "mithril" };
 static const char *STONE_WORDS[STONE_COUNT] = { "weapon", "armor", "jewelry" };
 static const char *SCROLL_WORDS[SCR_COUNT] = { "exploration", "experience", "luck", "abundance" };
 
@@ -208,7 +208,7 @@ static int BuildId(char *out, int n, int cat, int tier, int kind, int idx) {
     case CAT_NECKLACE:snprintf(out, n, "necklace_%s_%s", JEW_WORDS[Clampi(kind, 0, JEW_COUNT - 1)], t); return 1;
     case CAT_POTION:  snprintf(out, n, "%s_%s", POT_WORDS[Clampi(kind, 0, POT_COUNT - 1)], t); return 1;
     case CAT_WINGS:   snprintf(out, n, "wings_%s", t); return 1;
-    case CAT_MATERIAL:snprintf(out, n, "%s_%s", MAT_WORDS[Clampi(kind, 0, MAT_COUNT - 1)], t); return 1;
+    case CAT_MATERIAL:snprintf(out, n, "%s", MAT_WORDS[Clampi(kind, 0, MAT_COUNT - 1)]); return 1;
     case CAT_STONE:   snprintf(out, n, "stone_%s_%s", STONE_WORDS[Clampi(kind, 0, STONE_COUNT - 1)], t); return 1;
     case CAT_SCROLL:  snprintf(out, n, "scroll_%s", SCROLL_WORDS[Clampi(kind, 0, SCR_COUNT - 1)]); return 1;
     }
@@ -233,9 +233,9 @@ static void RegistryBuild(void) {
             BuildId(id, sizeof id, CAT_NECKLACE, t, k, 0); DefAdd(id, CAT_NECKLACE, t, k, 0, 0);
         }
         for (int k = 0; k < POT_COUNT; k++) { BuildId(id, sizeof id, CAT_POTION, t, k, 0); DefAdd(id, CAT_POTION, t, k, 0, 0); }
-        for (int k = 0; k < MAT_COUNT; k++) { BuildId(id, sizeof id, CAT_MATERIAL, t, k, 0); DefAdd(id, CAT_MATERIAL, t, k, 0, 0); }
         for (int k = 0; k < STONE_COUNT; k++) { BuildId(id, sizeof id, CAT_STONE, t, k, 0); DefAdd(id, CAT_STONE, t, k, 0, 0); }
     }
+    for (int k = 0; k < MAT_COUNT; k++) { BuildId(id, sizeof id, CAT_MATERIAL, 0, k, 0); DefAdd(id, CAT_MATERIAL, k, k, 0, 0); }   /* Material: Stufe = Art */
     for (int k = 0; k < SCR_COUNT; k++) { BuildId(id, sizeof id, CAT_SCROLL, 0, k, 0); DefAdd(id, CAT_SCROLL, 0, k, 0, 0); }
 }
 
@@ -296,7 +296,8 @@ Item ItemMakeStack(int cat, int tier, int kind, int count) {
     it.value = (unsigned short)(count < 0 ? 0 : count > 65535 ? 65535 : count);
     return it;
 }
-Item ItemMakeMaterial(int tier, int kind, int count) { return ItemMakeStack(CAT_MATERIAL, tier, kind, count); }
+Item ItemMakeMaterial(int kind, int count) { return ItemMakeStack(CAT_MATERIAL, kind, kind, count); }
+int  MaterialForTier(int tier) { return tier < 0 ? 0 : tier >= MAT_COUNT ? MAT_COUNT - 1 : tier; }
 
 int ItemRequiredLevel(const Item *it) {
     switch (ICAT(it)) {
@@ -329,15 +330,6 @@ double ItemUpgradeChance(const Item *it) {
     if (!ItemCanLevel(it)) return 0.0;
     int l = it->value; if (l < 0) l = 0; if (l >= UPGRADE_LEVELS) l = UPGRADE_LEVELS - 1;
     return cfgUpChance[l];
-}
-
-int ItemIsCraftable(const Item *it) {
-    switch (ICAT(it)) {
-    case CAT_WEAPON: case CAT_OFFHAND: case CAT_HELM: case CAT_CHEST:
-    case CAT_GLOVES: case CAT_BOOTS: case CAT_BAG: case CAT_POTION:
-        return 1;
-    }
-    return 0;   /* Schmuck und Flügel gibt es nur in Kisten */
 }
 
 int ItemLevelUp(Item *it, int rnd) {
@@ -462,7 +454,7 @@ void ItemName(const Item *it, char *buf, int n) {
 
 int ItemDescribe(const Item *it, char lines[][72], int max) {
     int c = 0;
-    char a[32], b[32];
+    char a[32];
 #define LINE(...) do { if (c < max) snprintf(lines[c++], 72, __VA_ARGS__); } while (0)
     if (ICAT(it) == CAT_NONE) return 0;
     LINE("%s - %s", CategoryName(ICAT(it)), TierName(ITIER(it)));
@@ -507,94 +499,64 @@ int ItemDescribe(const Item *it, char lines[][72], int max) {
         LINE("Dauer: %.0f Std. Echtzeit (addiert sich)", cfg.scroll_hours);
     }
     if (ICAT(it) == CAT_RING || ICAT(it) == CAT_NECKLACE || ICAT(it) == CAT_WINGS) LINE("Nicht herstellbar (Kisten, Zufallsbox, Premium-Shop)");
-    if (ICAT(it) != CAT_MATERIAL && ICAT(it) != CAT_STONE && ICAT(it) != CAT_SCROLL) { FormatNumber(ItemSellValue(it), b, sizeof b); LINE("Verkaufswert: %s Gold", b); }
 #undef LINE
     return c;
 }
 
 /* ================================================================== */
-/* Wert, Rezepte                                                      */
+/* Rezepte (craft.dat), Zerlegen                                      */
 /* ================================================================== */
 
-static double BaseValue(const Item *it) {
-    const TierConf *T = &Tiers[Clampi(ITIER(it), 0, TIER_COUNT - 1)];
-    double t = T->valueMul, b = Str.valueBase * t;
-    switch (ICAT(it)) {
-    case CAT_WEAPON: case CAT_HELM: case CAT_CHEST: case CAT_GLOVES: case CAT_BOOTS:
-        return b * (1.0 + Str.valueIdxStep * IIDX(it));
-    case CAT_OFFHAND: return b * Str.valueOffhand;
-    case CAT_BAG:     return b * Str.valueBag;
-    case CAT_RING:    return b * Str.valueRing;
-    case CAT_NECKLACE:return b * Str.valueNeck;
-    case CAT_WINGS:   return b * Str.valueWings;
-    case CAT_POTION:  return b * Str.valuePotion;
-    case CAT_MATERIAL:return T->materialValue;
-    case CAT_STONE:   return T->materialValue * 4.0;
-    case CAT_SCROLL:  return 100.0;
+CraftRecipe CraftRecipes[MAX_CRAFT_RECIPES];
+int CraftRecipeCount = 0;
+
+/* Ergebnis-Item eines Rezepts; sub = Heldenklasse (Haupt-/Nebenwaffe) bzw. Rüstungsteil 0..3 (Helm, Brust, Handschuhe, Stiefel) */
+Item CraftOutput(const CraftRecipe *c, int sub) {
+    Item none; memset(&none, 0, sizeof none);
+    switch (c->group) {
+    case CG_WEAPON: case CG_ARMOR: {
+        int idx = -1;
+        for (int i = 0; i < TierSlotCount(c->tier); i++) if (Tiers[c->tier].slotLevel[i] == c->level) idx = i;
+        if (idx < 0) return none;
+        return ItemMake(c->group == CG_WEAPON ? CAT_WEAPON : CAT_HELM + Clampi(sub, 0, 3), c->tier, c->group == CG_WEAPON ? sub : 0, idx);
     }
-    return 0.0;
+    case CG_OFFHAND: return ItemMake(CAT_OFFHAND, c->tier, sub, 0);
+    default: {
+        const ItemDef *d = ItemDefFind(c->out);
+        if (!d) return none;
+        return ItemMake(d->cat, d->tier, d->kind, d->idx);
+    }
+    }
 }
-
-double ItemSellValue(const Item *it) {
-    if (ICAT(it) == CAT_NONE) return 0.0;
-    double v = BaseValue(it) * (1.0 + Str.valueLevel * ItemLevelOf(it)) * cfg.sell_factor;
-    if (ItemIsStackable(it)) v = BaseValue(it) * cfg.sell_factor * (it->value ? it->value : 1);
-    return floor(v < 1.0 ? 1.0 : v);
-}
-
-static int TierCount(int tier, int idx) { const TierConf *T = &Tiers[Clampi(tier, 0, TIER_COUNT - 1)]; return T->craftBase + T->craftStep * idx; }
-#define SIMPLE_COUNT(t)  (Tiers[Clampi((t), 0, TIER_COUNT - 1)].craftSimple)
-#define POTION_COUNT_(t) (Tiers[Clampi((t), 0, TIER_COUNT - 1)].craftPotion)
-
-static const int CLASS_MATS[CLASS_COUNT][2] = {
-    /* Knight  */ { MAT_ORE,     MAT_LEATHER },
-    /* Mage    */ { MAT_WOOD,    MAT_ESSENCE },
-    /* Archer  */ { MAT_WOOD,    MAT_LEATHER },
-    /* Warrior */ { MAT_ORE,     MAT_WOOD    },
-    /* Assassin*/ { MAT_LEATHER, MAT_ORE     },
-    /* Shaman  */ { MAT_ESSENCE, MAT_LEATHER },
-    /* Priest  */ { MAT_ORE,     MAT_ESSENCE },
-};
-
-static void AddMat(Recipe *r, int tier, int kind, int count) {
-    if (count < 1) count = 1;
-    r->mats[r->matCount++] = ItemMakeMaterial(tier, kind, count);
-}
-
-int ItemRecipe(const Item *t, Recipe *r) {
+void CraftRecipeToRecipe(const CraftRecipe *c, Recipe *r) {
     memset(r, 0, sizeof *r);
-    if (!ItemIsCraftable(t)) return 0;
-    int tier = ITIER(t);
-    int n;
-    int a, b;
-    Item base = *t; base.value = 0;
-    switch (ICAT(t)) {
-    case CAT_WEAPON:
-        n = TierCount(tier, IIDX(t));
-        a = CLASS_MATS[IKIND(t) % CLASS_COUNT][0]; b = CLASS_MATS[IKIND(t) % CLASS_COUNT][1];
-        AddMat(r, tier, a, n); AddMat(r, tier, b, (n + 1) / 2);
-        break;
-    case CAT_OFFHAND:
-        n = SIMPLE_COUNT(tier);
-        a = CLASS_MATS[IKIND(t) % CLASS_COUNT][0]; b = CLASS_MATS[IKIND(t) % CLASS_COUNT][1];
-        AddMat(r, tier, a, n); AddMat(r, tier, b, (n + 1) / 2);
-        break;
-    case CAT_HELM:   n = TierCount(tier, IIDX(t)); AddMat(r, tier, MAT_ORE, n);     AddMat(r, tier, MAT_LEATHER, (n + 1) / 2); break;
-    case CAT_CHEST:  n = TierCount(tier, IIDX(t)); AddMat(r, tier, MAT_LEATHER, n); AddMat(r, tier, MAT_ORE, (n + 1) / 2);     break;
-    case CAT_GLOVES: n = TierCount(tier, IIDX(t)); AddMat(r, tier, MAT_LEATHER, n); AddMat(r, tier, MAT_WOOD, (n + 1) / 2);    break;
-    case CAT_BOOTS:  n = TierCount(tier, IIDX(t)); AddMat(r, tier, MAT_WOOD, n);    AddMat(r, tier, MAT_LEATHER, (n + 1) / 2); break;
-    case CAT_BAG:
-        n = SIMPLE_COUNT(tier);
-        AddMat(r, tier, MAT_LEATHER, n); AddMat(r, tier, MAT_WOOD, (n + 1) / 2);
-        break;
-    case CAT_POTION: {
-        static const int second[POT_COUNT] = { MAT_WOOD, MAT_ORE, MAT_LEATHER, MAT_ORE, MAT_WOOD };
-        n = POTION_COUNT_(tier);
-        AddMat(r, tier, MAT_ESSENCE, n); AddMat(r, tier, second[IKIND(t) % POT_COUNT], (n + 1) / 2);
-        break;
+    const ItemDef *d = ItemDefFind(c->in);
+    if (d) { r->mats[0] = ItemMakeStack(d->cat, d->tier, d->kind, c->inAmount); r->matCount = 1; }
+    r->gold = c->gold;
+}
+
+/* Durchschnittlich nötige Steine, um von Level 0 auf lvl zu kommen (Summe 1/Chance), gerundet; Level 21 wie 20 */
+static int AvgStonesForLevel(int lvl) {
+    if (lvl > ITEM_NORMAL_MAX_LEVEL) lvl = ITEM_NORMAL_MAX_LEVEL;
+    double sum = 0;
+    for (int l = 0; l < lvl && l < UPGRADE_LEVELS; l++) { double p = cfgUpChance[l] / 100.0; if (p < 0.01) p = 0.01; sum += 1.0 / p; }
+    return (int)(sum + 0.5);
+}
+/* Was beim Zerlegen herauskommt: Material (Art/Menge), Gold, Verstärkungssteine (Art/Stufe/Anzahl) */
+int ItemDisassemble(const Item *it, DisassemblyResult *r) {
+    memset(r, 0, sizeof *r);
+    switch (ICAT(it)) {
+    case CAT_WEAPON: case CAT_OFFHAND: case CAT_HELM: case CAT_CHEST: case CAT_GLOVES: case CAT_BOOTS:
+    case CAT_BAG: case CAT_RING: case CAT_NECKLACE: case CAT_POTION: case CAT_WINGS: break;
+    default: return 0;
     }
-    }
-    r->gold = floor(BaseValue(&base) * cfg.craft_gold_factor);
+    static const int amt[TIER_COUNT] = { 1, 1, 1, 1, 50, 250 };
+    static const double gold[TIER_COUNT] = { 1e3, 1e4, 1e5, 1e6, 1e7, 1e8 };
+    int t = ITIER(it);
+    r->matKind = MaterialForTier(t); r->matAmount = amt[t]; r->gold = gold[t];
+    r->stoneKind = ItemStoneKind(it);
+    if (r->stoneKind >= 0 && 1) { r->stoneTier = t; r->stones = it->value > 0 ? AvgStonesForLevel(it->value) + 1 : 1; }
+    else r->stoneKind = -1;
     return 1;
 }
 
@@ -678,8 +640,8 @@ Item ItemRandomJewelry(int necklace) {
 Item ChestLoot(int tier, int mapLevel) {
     Item it;
     if (ItemRollFromChest(tier, mapLevel, &it)) return it;
-    int count = 1 + rand() % (tier >= TIER_BOSS ? 1 : 3);
-    return ItemMakeMaterial(tier, rand() % MAT_COUNT, count);
+    static const int cnt[TIER_COUNT] = { 1, 1, 1, 1, 10, 100 };
+    return ItemMakeMaterial(MaterialForTier(tier), cnt[tier < 0 ? 0 : tier >= TIER_COUNT ? TIER_COUNT - 1 : tier]);
 }
 
 /* ================================================================== */
@@ -743,8 +705,6 @@ static void LoadStrength(ConfDoc *d) {
     N(jewWarriorCrit, "jewelry_warrior_crit") N(jewAssassinCrit, "jewelry_assassin_crit") N(jewAssassinAs, "jewelry_assassin_attack_speed")
     N(jewElementalMana, "jewelry_elemental_mana") N(jewElementalRegen, "jewelry_elemental_regen")
     N(jewLifeHp, "jewelry_life_hp") N(jewLifeRegen, "jewelry_life_regen") N(necklaceFactor, "necklace_factor")
-    N(valueBase, "value_base") N(valueIdxStep, "value_index_step") N(valueOffhand, "value_offhand") N(valueBag, "value_bag")
-    N(valueRing, "value_ring") N(valueNeck, "value_necklace") N(valueWings, "value_wings") N(valuePotion, "value_potion") N(valueLevel, "value_level")
 #undef N
     int nc = ConfSectionCount(d, "class");
     if (nc != CLASS_COUNT) ConfError(d, 0, "es müssen genau %d [class]-Abschnitte vorhanden sein (gefunden: %d)", CLASS_COUNT, nc);
@@ -791,14 +751,37 @@ static void LoadTiers(ConfDoc *d) {
         if (ConfNums(d, s, "potion_effect", pe, POT_COUNT, 1) == POT_COUNT) for (int i = 0; i < POT_COUNT; i++) T->potEffect[i] = pe[i];
         else ConfError(d, 0, "tier %d: potion_effect braucht %d Werte (Heil Mana Tempo Rüstung Angriffstempo)", t + 1, POT_COUNT);
         T->potSeconds = (int)ConfNum(d, s, "potion_seconds"); T->potCost = (int)ConfNum(d, s, "potion_cost"); T->potRefill = (int)ConfNum(d, s, "potion_refill");
-        T->craftBase = (int)ConfNum(d, s, "craft_base"); T->craftStep = (int)ConfNum(d, s, "craft_step");
-        T->craftSimple = (int)ConfNum(d, s, "craft_simple"); T->craftPotion = (int)ConfNum(d, s, "craft_potion");
-        T->valueMul = ConfNum(d, s, "value_mul"); T->materialValue = ConfNum(d, s, "material_value");
         T->monHp = ConfNum(d, s, "monster_hp"); T->monAtk = ConfNum(d, s, "monster_attack"); T->monXp = ConfNum(d, s, "monster_xp");
         T->monGold = ConfNum(d, s, "monster_gold"); T->monSize = ConfNum(d, s, "monster_size");
         T->monSpawnPct = ConfNum(d, s, "monster_spawn_percent"); T->monChestRolls = (int)ConfNum(d, s, "monster_chest_rolls");
-        T->shopUnlock = (int)ConfNum(d, s, "shop_unlock_level"); T->shopStockBase = (int)ConfNum(d, s, "shop_stock_base");
-        T->shopStockVar = (int)ConfNum(d, s, "shop_stock_random"); T->shopStockMax = (int)ConfNum(d, s, "shop_stock_max");
+    }
+}
+
+static void LoadCraft(ConfDoc *d) {
+    static const char *GROUPS[CG_COUNT] = { "weapon", "offhand", "armor", "material", "stone", "jewelstone" };
+    CraftRecipeCount = 0;
+    int n = ConfSectionCount(d, "recipe");
+    for (int k = 0; k < n; k++) {
+        int s = ConfSection(d, "recipe", k);
+        if (CraftRecipeCount >= MAX_CRAFT_RECIPES) { ConfError(d, 0, "zu viele Rezepte (max. %d)", MAX_CRAFT_RECIPES); break; }
+        CraftRecipe *c = &CraftRecipes[CraftRecipeCount]; memset(c, 0, sizeof *c);
+        const char *v = ConfStr(d, s, "group", 1); c->group = -1;
+        for (int g = 0; v && g < CG_COUNT; g++) if (!strcmp(v, GROUPS[g])) c->group = g;
+        if (c->group < 0) { ConfError(d, 0, "Rezept %d: group '%s' unbekannt (weapon|offhand|armor|material|stone|jewelstone)", k + 1, v ? v : ""); continue; }
+        if (c->group <= CG_ARMOR) {
+            v = ConfStr(d, s, "tier", 1); c->tier = -1;
+            for (int t = 0; v && t < TIER_COUNT; t++) if (!strcmp(v, TIER_TOKENS[t])) c->tier = t;
+            if (c->tier < 0) { ConfError(d, 0, "Rezept %d: tier '%s' unbekannt", k + 1, v ? v : ""); continue; }
+            if (c->group != CG_OFFHAND) c->level = (int)ConfNum(d, s, "level");
+        } else {
+            v = ConfStr(d, s, "out", 1); snprintf(c->out, sizeof c->out, "%s", v ? v : "");
+            if (!ItemDefFind(c->out)) { ConfError(d, 0, "Rezept %d: out '%s' ist keine bekannte Item-ID", k + 1, c->out); continue; }
+        }
+        v = ConfStr(d, s, "in", 1); snprintf(c->in, sizeof c->in, "%s", v ? v : "");
+        if (!ItemDefFind(c->in)) { ConfError(d, 0, "Rezept %d: in '%s' ist keine bekannte Item-ID", k + 1, c->in); continue; }
+        c->inAmount = (int)ConfNum(d, s, "amount"); if (c->inAmount < 1) c->inAmount = 1;
+        c->gold = ConfNum(d, s, "gold");
+        CraftRecipeCount++;
     }
 }
 
@@ -817,5 +800,9 @@ int LoadItemConfigs(const char *dir) {
     if (Str.rows != total) ConfError(&d, 0, "strength.dat hat %d Tabellenzeilen, tiers.dat definiert aber %d Waffen-/Rüstungs-Slots", Str.rows, total);
     ConfFree(&d);
     RegistryBuild();
+    snprintf(path, sizeof path, "%s%scraft.dat", dir, *dir ? "/" : "");
+    if (!ConfLoad(&d, path)) { fprintf(stderr, "Fehler: %s nicht gefunden\n", path); return confErrors++ - before + 1; }
+    LoadCraft(&d);
+    ConfFree(&d);
     return confErrors - before;
 }

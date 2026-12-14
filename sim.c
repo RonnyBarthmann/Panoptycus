@@ -126,33 +126,29 @@ static int InvFreeSlots(void) {
     for (int i = 0; i < MAX_INV; i++) if (ItemIsEmpty(&player.inv[i])) n++;
     return n;
 }
-static int InvMaterialCount(int tier, int kind) {
+/* Anzahl eines Stapel-Items (Material, Steine ...) im Inventar */
+static int InvCountItem(const Item *proto) {
     int n = 0;
-    for (int i = 0; i < MAX_INV; i++) {
-        Item *s = &player.inv[i];
-        if (ICAT(s) == CAT_MATERIAL && ITIER(s) == tier && IKIND(s) == kind) n += s->value;
-    }
+    for (int i = 0; i < MAX_INV; i++) if (ItemSame(&player.inv[i], proto)) n += player.inv[i].value;
     return n;
 }
-static void InvTakeMaterial(int tier, int kind, int n) {
+static void InvTakeItem(const Item *proto, int n) {
     for (int i = 0; i < MAX_INV && n > 0; i++) {
         Item *s = &player.inv[i];
-        if (ICAT(s) == CAT_MATERIAL && ITIER(s) == tier && IKIND(s) == kind) {
-            int t = s->value < n ? s->value : n;
-            s->value -= t; n -= t;
-            if (s->value == 0) memset(s, 0, sizeof *s);
-        }
+        if (!ItemSame(s, proto)) continue;
+        int t = s->value < n ? s->value : n;
+        s->value -= t; n -= t;
+        if (s->value == 0) memset(s, 0, sizeof *s);
     }
 }
 static int RecipeAffordable(const Recipe *r) {
     if (player.gold < r->gold) return 0;
-    for (int i = 0; i < r->matCount; i++)
-        if (InvMaterialCount(ITIER(&r->mats[i]), IKIND(&r->mats[i])) < r->mats[i].value) return 0;
+    for (int i = 0; i < r->matCount; i++) if (InvCountItem(&r->mats[i]) < r->mats[i].value) return 0;
     return 1;
 }
 static void RecipePay(const Recipe *r) {
     player.gold -= r->gold;
-    for (int i = 0; i < r->matCount; i++) InvTakeMaterial(ITIER(&r->mats[i]), IKIND(&r->mats[i]), r->mats[i].value);
+    for (int i = 0; i < r->matCount; i++) InvTakeItem(&r->mats[i], r->mats[i].value);
 }
 static int InvCompare(const void *a, const void *b) {
     const Item *x = a, *y = b;
@@ -1511,14 +1507,6 @@ static void SimStep(void) {
 /* Spieler-Aktionen (Crafting, Upgrade, Shop)                         */
 /* ================================================================== */
 
-static int CraftItem(const Item *target) {
-    Recipe r;
-    if (!ItemRecipe(target, &r) || !RecipeAffordable(&r) || InvFreeSlots() < 1) return 0;
-    RecipePay(&r);
-    InvAdd(target);
-    return 1;
-}
-
 /* Verstärkungssteine im Inventar (Art + Stufe müssen zum Item passen) */
 static int InvStoneCount(int kind, int tier) {
     int n = 0;
@@ -1551,44 +1539,34 @@ static int UpgradeItemPtr(Item *it) {
     return UP_FAIL;
 }
 
-static int SellItem(int invIdx) {
+/* Zerlegen: liefert Material, Gold und Verstärkungssteine; atomar (bei Platzmangel passiert nichts). */
+static int DisassembleItem(int invIdx) {
     Item *it = &player.inv[invIdx];
-    if (ItemIsEmpty(it)) return 0;
-    player.gold += ItemSellValue(it);
+    DisassemblyResult r;
+    if (ItemIsEmpty(it) || !ItemDisassemble(it, &r)) return 0;
+    static Item backup[MAX_INV];
+    memcpy(backup, player.inv, sizeof backup);
     memset(it, 0, sizeof *it);
+    Item m = ItemMakeMaterial(r.matKind, r.matAmount);
+    int ok = InvAdd(&m);
+    if (ok && r.stones > 0) { Item st = ItemMakeStack(CAT_STONE, r.stoneTier, r.stoneKind, r.stones); ok = InvAdd(&st); }
+    if (!ok) { memcpy(player.inv, backup, sizeof backup); return 0; }
+    player.gold += r.gold;
     return 1;
 }
 
-/* ---- Shop: täglich wechselndes Materiallager (keine Echtgeld-Käufe) ---- */
-
-static double MaterialBuyPrice(int tier, int kind) {
-    Item m = ItemMakeMaterial(tier, kind, 1);
-    return ItemSellValue(&m) * cfg.shop_price_factor * pow(cfg.shop_price_tier_growth, tier) + 5;
-}
-static int RestockFrames(void) { return (int)(cfg.shop_restock_seconds * 60); }
-static int ShopTierUnlocked(int tier) { return player.level >= Tiers[tier].shopUnlock; }
-
-static void ShopRestock(void) {
-    player.shopTimer = 0;
-    for (int t = 0; t < TIER_COUNT; t++)
-        for (int k = 0; k < MAT_COUNT; k++) {
-            int var = Tiers[t].shopStockVar;
-            {
-            int v = player.shopStock[t][k] + Tiers[t].shopStockBase + (var > 0 ? Rnd(var) : 0);
-            if (v > Tiers[t].shopStockMax) v = Tiers[t].shopStockMax;
-            if (v < 0) v = 0;
-            player.shopStock[t][k] = v;
-        }
-        }
-}
-
-static int ShopBuyMaterial(int tier, int kind) {
-    if (!ShopTierUnlocked(tier) || player.shopStock[tier][kind] <= 0) return 0;
-    double price = MaterialBuyPrice(tier, kind);
-    if (player.gold < price) return 0;
-    Item m = ItemMakeMaterial(tier, kind, 1);
-    if (!InvAdd(&m)) return 0;
-    player.gold -= price; player.shopStock[tier][kind]--;
+/* Herstellen nach Rezept ri; sub = Klasse bzw. Rüstungsteil. Atomar. */
+static int CraftRecipeDo(int ri, int sub) {
+    if (ri < 0 || ri >= CraftRecipeCount) return 0;
+    const CraftRecipe *c = &CraftRecipes[ri];
+    Recipe r; CraftRecipeToRecipe(c, &r);
+    Item out = CraftOutput(c, sub);
+    if (ItemIsEmpty(&out) || !RecipeAffordable(&r)) return 0;
+    static Item backup[MAX_INV];
+    memcpy(backup, player.inv, sizeof backup);
+    double gold = player.gold;
+    RecipePay(&r);
+    if (!InvAdd(&out)) { memcpy(player.inv, backup, sizeof backup); player.gold = gold; return 0; }
     return 1;
 }
 

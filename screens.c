@@ -1,4 +1,4 @@
-/* Bildschirme: Vollbild-Held, 2x2-Raster, Menü (Helden, Inventar, Handwerk, Shop, Karten).
+/* Bildschirme: Vollbild-Held, 2x2-Raster, Menü (Helden, Inventar, Herstellen, Shop, Karten).
  * (wird von game.c eingebunden) */
 
 enum { SCR_HERO = 0, SCR_GRID, SCR_MENU };
@@ -18,13 +18,11 @@ static int  upOpen = 0;                  /* Verstärkungs-Overlay: 0 zu, 1 Ausr�
 static int  upLast = 0;                  /* Ergebnis des letzten Versuchs: 0 keins, 1 Erfolg, 2 Fehlschlag */
 static int  pickClass = 0;               /* Klassenwahl-Dialog offen */
 static int  confirmDismiss = 0;
-static int  craftCat = 0, craftClass = 0, craftPotion = 0, craftSel = -1;
+static int  craftCat = 0, craftClass = 0, craftSel = -1;
 static int  mapGroup = 0, mapSel = -1, mapHeroA = -1, mapHeroB = -1;
-static int  sellTier[4] = { 1, 1, 0, 0 };        /* Filter Verkauf: Normal, Magisch, Selten, Einzigartig */
-static int  sellCat[4]  = { 0, 1, 0, 0 };        /* Filter Verkauf: Material, Ausrüstung, Beutel, Tränke */
 static char toast[120]; static int toastTimer = 0;
 
-static const char *NAV_NAMES[TAB_COUNT] = { "Helden", "Inventar", "Handwerk", "Shop", "Karten", "Einstellungen" };
+static const char *NAV_NAMES[TAB_COUNT] = { "Helden", "Inventar", "Herstellen", "Shop", "Karten", "Einstellungen" };
 
 #define Toast(...) do { snprintf(toast, sizeof toast, __VA_ARGS__); toastTimer = 200; } while (0)
 
@@ -458,7 +456,7 @@ static void HeroesTab(void) {
             n++;
         }
         UiScrollEnd();
-        if (n == 0) UiText(600, 860, 24, COL_MUTED, "Nichts Passendes im Inventar (Handwerk oder Kisten).");
+        if (n == 0) UiText(600, 860, 24, COL_MUTED, "Nichts Passendes im Inventar (Herstellen oder Kisten).");
         if (UiButton(1730, 790, 160, 34, "Schließen")) selSlot = -1;
     }
     uiBlock = 0;
@@ -551,12 +549,18 @@ static void InventoryTab(void) {
         int n = ItemDescribe(it, lines, 14);
         for (int i = 0; i < n && i < 5; i++) UiText(rx + 120, 186 + i * 24, 19, i == 0 ? COL_MUTED : COL_INK, lines[i]);
         double by = 410;
-        char lab[64], b[32];
+        char lab[160], b[32];
         if (ICAT(it) == CAT_SCROLL) {
             if (UiButtonEx(rx + 14, by - 108, 474, 44, "Benutzen", 1, 0xBFE3A8)) { UseScroll(selInv); Toast("Schriftrolle benutzt"); if (ItemIsEmpty(&player.inv[selInv])) selInv = -1; }
         } else if (UiButtonEx(rx + 14, by - 108, 474, 44, "Verstärken", ItemStoneKind(it) >= 0, 0xBFE3A8)) { upOpen = 2; upLast = 0; }
-        FormatNumber(ItemSellValue(it), b, sizeof b); snprintf(lab, sizeof lab, "Verkaufen (+%s)", b);
-        if (UiButton(rx + 258, by, 230, 44, lab)) { SellItem(selInv); selInv = -1; }
+        DisassemblyResult dr;
+        if (ItemDisassemble(it, &dr)) {
+            if (UiButton(rx + 258, by, 230, 44, "Zerlegen")) { if (DisassembleItem(selInv)) { Toast("Zerlegt"); selInv = -1; } else Toast("Nicht genug freie Inventarplätze"); }
+            Item mm = ItemMakeMaterial(dr.matKind, dr.matAmount); char mn[48], gb[32]; ItemName(&mm, mn, sizeof mn); FormatNumber(dr.gold, gb, sizeof gb);
+            if (dr.stones > 0) snprintf(b, sizeof b, " + %dx Stein", dr.stones); else b[0] = 0;
+            snprintf(lab, sizeof lab, "Ergibt: %dx %s, %s Gold%s", dr.matAmount, mn, gb, b);
+            UiText(rx + 14, by + 52, 18, COL_MUTED, lab);
+        }
         const char *prob = heroes[selHero].isHero ? HeroEquipProblem(selHero, it) : "Kein Held";
         snprintf(lab, sizeof lab, "Anlegen: %s", heroes[selHero].isHero ? heroes[selHero].name : "-");
         if (UiButtonEx(rx + 14, by - 54, 474, 44, lab, prob == NULL, 0xA8D0F0)) { HeroEquip(selHero, selInv, -1); selInv = -1; Toast("Angelegt"); }
@@ -587,97 +591,97 @@ static void InventoryTab(void) {
     UiPanel(rx, 956, rw, 100);
     if (UiButton(rx + 14, 976, (rw - 42) / 2, 56, "Sortieren")) { InvSort(); selInv = -1; }
     UiTextf(rx + 24 + (rw - 42) / 2, 986, 20, COL_MUTED, "Material wird gestapelt.");
-    UiTextf(rx + 24 + (rw - 42) / 2, 1010, 18, COL_MUTED, "Verkauf & Einkauf: Shop");
+    UiTextf(rx + 24 + (rw - 42) / 2, 1010, 18, COL_MUTED, "Zerlegen liefert Material und Gold");
 }
 
 /* ================================================================== */
-/* Handwerk-Tab                                                       */
+/* Herstellen-Tab                                                      */
 /* ================================================================== */
 
-static const int CRAFT_CATS[8] = { CAT_WEAPON, CAT_OFFHAND, CAT_HELM, CAT_CHEST, CAT_GLOVES, CAT_BOOTS, CAT_BAG, CAT_POTION };
-static const char *CRAFT_NAMES[8] = { "Waffen", "Sekundärwaffen", "Helme", "Brustpanzer", "Handschuhe", "Stiefel", "Beutel", "Tränke" };
+static const char *CRAFT_TABS[5] = { "Hauptwaffen", "Nebenwaffen", "Rüstung", "Schmuck/Tränke", "Verbrauchsmaterial" };
+static const char *ARMOR_PART_NAMES[4] = { "Helm", "Bauchpanzer", "Handschuhe", "Stiefel" };
+static const char *MATGROUP_NAMES[3] = { "Herstellungsmaterial", "Verstärkungssteine", "Schmuck-Verstärkungssteine" };
 
-static Item CraftItemAt(int tier, int idx) {
-    int cat = CRAFT_CATS[craftCat];
-    if (cat == CAT_WEAPON || cat == CAT_OFFHAND) return ItemMake(cat, tier, craftClass, idx);
-    if (cat == CAT_POTION) return ItemMake(cat, tier, craftPotion, 0);
-    return ItemMake(cat, tier, 0, idx);
+/* Rezeptgruppe der gewählten Reiter (-1: keine) */
+static int CraftGroup(void) {
+    switch (craftCat) {
+    case 0: return CG_WEAPON;
+    case 1: return CG_OFFHAND;
+    case 2: return CG_ARMOR;
+    case 4: return CG_MATERIAL + (craftClass < 0 ? 0 : craftClass > 2 ? 2 : craftClass);
+    }
+    return -1;
 }
 
 static void CraftingTab(void) {
-    UiPanel(20, 96, 300, 960);
-    UiPanelTitle(20, 96, 300, "Kategorie");
-    for (int i = 0; i < 8; i++)
-        if (UiButtonEx(34, 152 + i * 62, 272, 52, CRAFT_NAMES[i], 1, i == craftCat ? 0xFFE9CC : COL_PARCH_D)) { craftCat = i; craftSel = -1; }
-    UiText(34, 670, 18, COL_MUTED, "Ringe, Halsketten und Flügel");
-    UiText(34, 694, 18, COL_MUTED, "kann man nicht herstellen -");
-    UiText(34, 718, 18, COL_MUTED, "sie fallen nur aus Kisten.");
-    UiText(34, 760, 18, COL_MUTED, "Item-Verbesserung: im Inventar");
-    UiText(34, 784, 18, COL_MUTED, "oder am Helden.");
+    for (int i = 0; i < 5; i++)
+        if (UiButtonEx(20 + i * 210, 96, 202, 40, CRAFT_TABS[i], 1, i == craftCat ? 0xFFE9CC : COL_PARCH_D)) { craftCat = i; craftClass = 0; craftSel = -1; scCraft.off = 0; }
+    int group = CraftGroup();
+    /* linke Liste: Heldenklasse, Rüstungsteil bzw. Materialgruppe */
+    UiPanel(20, 146, 300, 910);
+    int nSub = craftCat <= 1 ? CLASS_COUNT : craftCat == 2 ? 4 : craftCat == 4 ? 3 : 0;
+    UiPanelTitle(20, 146, 300, craftCat <= 1 ? "Heldenklasse" : craftCat == 2 ? "Rüstungsteil" : craftCat == 4 ? "Gruppe" : "-");
+    for (int i = 0; i < nSub; i++) {
+        const char *nm = craftCat <= 1 ? ClassName(i) : craftCat == 2 ? ARMOR_PART_NAMES[i] : MATGROUP_NAMES[i];
+        if (UiButtonEx(34, 202 + i * 62, 272, 52, nm, 1, i == craftClass ? 0xFFE9CC : COL_PARCH_D)) { craftClass = i; craftSel = -1; scCraft.off = 0; }
+    }
+    if (craftCat <= 2) UiText(34, 202 + nSub * 62 + 10, 17, COL_MUTED, "Die Rezepte sind für alle gleich.");
+    UiText(34, 990, 17, COL_MUTED, "Verstärken: Inventar oder Held.");
+    UiText(34, 1014, 17, COL_MUTED, "Zerlegen: im Inventar.");
 
-    UiPanel(340, 96, 1000, 960);
-    UiPanelTitle(340, 96, 1000, CRAFT_NAMES[craftCat]);
-    int cat = CRAFT_CATS[craftCat];
-    /* Klassen- bzw. Trank-Auswahl */
-    if (cat == CAT_WEAPON || cat == CAT_OFFHAND)
-        for (int c = 0; c < CLASS_COUNT; c++) if (UiButtonEx(356 + c * 138, 150, 130, 40, ClassName(c), 1, c == craftClass ? 0xFFE9CC : COL_PARCH_D)) { craftClass = c; craftSel = -1; }
-    if (cat == CAT_POTION)
-        for (int p = 0; p < POT_COUNT; p++) if (UiButtonEx(356 + p * 190, 150, 184, 40, PotionName(p), 1, p == craftPotion ? 0xFFE9CC : COL_PARCH_D)) { craftPotion = p; craftSel = -1; }
-    int single = (cat == CAT_OFFHAND || cat == CAT_BAG || cat == CAT_POTION);
-    double content = 0;
-    for (int t = 0; t < TIER_COUNT; t++) { int sl = single ? 1 : TierSlotCount(t); content += 44 + ((sl + 6) / 7) * 94 + 10; }
-    double off = UiScrollBegin(&scCraft, 350, 208, 980, 840, content);
-    double yTop = 214 - off;
-    for (int t = 0; t < TIER_COUNT; t++) {
-        int slots = single ? 1 : TierSlotCount(t);
-        double blockH = 44 + ((slots + 6) / 7) * 94;
-        double y = yTop;
-        UiFill(356, y, 950, blockH, Mix(TierColor(t), 0xFFFFFF, 0.55));
-        UiFill(356, y, 10, blockH, TierColor(t));
-        UiText(376, y + 4, 24, COL_INK, TierName(t));
-        for (int i = 0; i < slots; i++) {
-            Item it = CraftItemAt(t, i);
-            double x = 376 + (i % 7) * 128, yy = y + 36 + (i / 7) * 94;
-            int id = t * 100 + i;
-            int res = UiItemSlot(x, yy, 76, &it, craftSel == id);
-            UiTextf(x, yy + 78, 16, COL_MUTED, single ? "" : "Lv %d", ItemRequiredLevel(&it));
-            Recipe r;
-            if (ItemRecipe(&it, &r) && RecipeAffordable(&r)) UiFillA(x + 62, yy - 6, 14, 14, 0x40D060, 255);
-            if (res == 1) craftSel = id;
-        }
-        yTop += blockH + 10;
+    UiPanel(340, 146, 1000, 910);
+    UiPanelTitle(340, 146, 1000, CRAFT_TABS[craftCat]);
+    int list[MAX_CRAFT_RECIPES], n = 0;
+    if (group >= 0) for (int i = 0; i < CraftRecipeCount; i++) if (CraftRecipes[i].group == group) list[n++] = i;
+    if (group < 0) UiText(370, 220, 26, COL_MUTED, "Schmuck und Tränke lassen sich noch nicht herstellen - kommt später.");
+    double off = UiScrollBegin(&scCraft, 350, 200, 980, 850, n * 84 + 8);
+    for (int k = 0; k < n; k++) {
+        const CraftRecipe *c = &CraftRecipes[list[k]];
+        Item out = CraftOutput(c, craftClass);
+        if (ItemIsEmpty(&out)) continue;
+        double y = 206 + k * 84 - off;
+        int sel = craftSel == list[k];
+        UiFill(356, y, 950, 76, sel ? 0xFFE9CC : Mix(TierColor(ITIER(&out)), 0xFFFFFF, 0.6));
+        UiFill(356, y, 10, 76, TierColor(ITIER(&out)));
+        Recipe r; CraftRecipeToRecipe(c, &r);
+        int res = UiItemSlot(376, y + 4, 68, &out, sel);
+        char nm[64]; ItemName(&out, nm, sizeof nm);
+        UiText(460, y + 8, 24, COL_INK, nm);
+        if (c->group == CG_WEAPON || c->group == CG_ARMOR) UiTextf(460, y + 42, 18, COL_MUTED, "Benötigtes Helden-Level: %d", ItemRequiredLevel(&out));
+        Item m = r.mats[0]; char mn[48]; ItemName(&m, mn, sizeof mn);
+        char gb[32]; FormatNumber(c->gold, gb, sizeof gb);
+        UiTextf(900, y + 24, 22, RecipeAffordable(&r) ? COL_GOOD : COL_INK, "%dx %s / %s Gold", c->inAmount, mn, gb);
+        if (res == 1) craftSel = list[k];
     }
     UiScrollEnd();
     /* Rezept */
-    UiPanel(1360, 96, 540, 960);
-    UiPanelTitle(1360, 96, 540, "Rezept");
-    if (craftSel >= 0) {
-        int t = craftSel / 100, i = craftSel % 100;
-        Item it = CraftItemAt(t, i);
+    UiPanel(1360, 146, 540, 910);
+    UiPanelTitle(1360, 146, 540, "Rezept");
+    if (craftSel >= 0 && craftSel < CraftRecipeCount && CraftRecipes[craftSel].group == group) {
+        const CraftRecipe *c = &CraftRecipes[craftSel];
+        Item it = CraftOutput(c, craftClass);
         char nm[64], lines[14][72]; ItemName(&it, nm, sizeof nm);
-        UiItemIcon(1380, 150, 90, &it);
-        UiText(1486, 154, 26, COL_INK, nm);
-        int n = ItemDescribe(&it, lines, 14);
-        for (int k = 1; k < n && k < 10; k++) UiText(1486, 188 + (k - 1) * 22, 18, COL_INK, lines[k]);
-        Recipe r; ItemRecipe(&it, &r);
-        double y = 440;
+        UiItemIcon(1380, 200, 90, &it);
+        UiText(1486, 204, 26, COL_INK, nm);
+        int nl = ItemDescribe(&it, lines, 14);
+        for (int k = 1; k < nl && k < 10; k++) UiText(1486, 238 + (k - 1) * 22, 18, COL_INK, lines[k]);
+        Recipe r; CraftRecipeToRecipe(c, &r);
+        double y = 490;
         UiText(1380, y, 24, COL_INK, "Benötigt:"); y += 36;
-        for (int k = 0; k < r.matCount; k++) {
-            Item m = r.mats[k]; m.value = 1;
-            int have = InvMaterialCount(ITIER(&m), IKIND(&m));
-            UiItemIcon(1380, y, 56, &m);
-            char mn[48]; ItemName(&m, mn, sizeof mn);
-            UiTextf(1450, y + 4, 22, COL_INK, "%dx %s", r.mats[k].value, mn);
-            UiTextf(1450, y + 28, 20, have >= r.mats[k].value ? COL_GOOD : COL_BAD, "im Inventar: %d", have);
-            y += 70;
-        }
+        Item m = r.mats[0]; m.value = 1;
+        int have = InvCountItem(&m);
+        UiItemIcon(1380, y, 56, &m);
+        char mn[48]; ItemName(&m, mn, sizeof mn);
+        UiTextf(1450, y + 4, 22, COL_INK, "%dx %s", r.mats[0].value, mn);
+        UiTextf(1450, y + 28, 20, have >= r.mats[0].value ? COL_GOOD : COL_BAD, "im Inventar: %d", have);
+        y += 70;
         char b[32]; FormatNumber(r.gold, b, sizeof b);
         UiTextf(1380, y + 4, 24, player.gold >= r.gold ? COL_INK : COL_BAD, "Gold: %s", b);
-        if (UiButtonEx(1380, 940, 500, 60, "Herstellen", RecipeAffordable(&r) && InvFreeSlots() > 0, 0xBFE3A8)) {
-            if (CraftItem(&it)) Toast("%s hergestellt", nm);
+        if (UiButtonEx(1380, 990, 500, 56, "Herstellen", RecipeAffordable(&r) && InvFreeSlots() > 0, 0xBFE3A8)) {
+            if (CraftRecipeDo(craftSel, craftClass)) Toast("%s hergestellt", nm);
         }
-        if (InvFreeSlots() == 0) UiText(1380, 1006, 18, COL_BAD, "Inventar voll");
-    } else UiText(1380, 160, 22, COL_MUTED, "Gegenstand anklicken");
+        if (InvFreeSlots() == 0) UiText(1380, 1050, 16, COL_BAD, "Inventar voll");
+    } else UiText(1380, 210, 22, COL_MUTED, "Eintrag anklicken");
 }
 
 /* ================================================================== */
@@ -685,34 +689,8 @@ static void CraftingTab(void) {
 /* ================================================================== */
 
 
-/* Massenverkauf: nur Stufen bis Einzigartig; Material, Ausrüstung, Beutel, Tränke je nach Filter;
- * nie Boss/Legendär, Flügel, Ringe, Halsketten */
-static int SellFilterMatch(const Item *it) {
-    if (ItemIsEmpty(it) || ITIER(it) > 3 || !sellTier[ITIER(it)]) return 0;
-    switch (ICAT(it)) {
-    case CAT_MATERIAL: return sellCat[0];
-    case CAT_WEAPON: case CAT_OFFHAND: case CAT_HELM: case CAT_CHEST: case CAT_GLOVES: case CAT_BOOTS: return sellCat[1];
-    case CAT_BAG: return sellCat[2];
-    case CAT_POTION: return sellCat[3];
-    default: return 0;
-    }
-}
-
-/* eines von jedem Material der Stufe kaufen, reihum, bis nichts mehr geht */
-static void ShopBuyAllTier(int tier) {
-    if (!ShopTierUnlocked(tier)) { Toast("%s: noch nicht verfügbar", TierName(tier)); return; }
-    int bought = 0, got;
-    do {
-        got = 0;
-        for (int k = 0; k < MAT_COUNT; k++) if (ShopBuyMaterial(tier, k)) got++;
-        bought += got;
-    } while (got > 0);
-    if (bought) Toast("%d Material (%s) gekauft", bought, TierName(tier)); else Toast("Nichts gekauft (Gold, Vorrat oder Inventar)");
-}
-
 static int  shopSel[3];                       /* gewählter Reiter je Ebene (Index unter den Namen der Ebene) */
 static UiScroll scOffers;
-static int shopMatView = 0;                   /* Materialhändler gerade sichtbar (Tastenkürzel n m s e b l) */
 
 /* Reiter-Namen der Ebene lvl (unter dem Pfad der gewählten Reiter darüber) */
 static int ShopLevelNames(int lvl, char names[][40], int max, const char sel[][40]) {
@@ -742,59 +720,8 @@ static const char *LimitLabel(const ShopOffer *o, char *b, int n) {
     return b;
 }
 
-static void MaterialShopPanels(void) {
-    UiPanel(20, 170, 1000, 886);
-    UiPanelTitle(20, 170, 1000, "Materialhändler (nur mit Gold)");
-    UiText(40, 218, 20, COL_MUTED, "Linksklick: 1 kaufen   Rechtsklick: 10 kaufen");
-    for (int t = 0; t < TIER_COUNT; t++) {
-        double y = 250 + t * 133;
-        int open = ShopTierUnlocked(t);
-        UiFill(36, y, 968, 124, open ? Mix(TierColor(t), 0xFFFFFF, 0.55) : 0xBDB3A3);
-        UiFill(36, y, 10, 124, TierColor(t));
-        UiText(56, y + 2, 24, COL_INK, TierName(t));
-        if (!open) { UiText(56, y + 50, 22, COL_MUTED, "Noch nicht verfügbar (höheres Spieler-Level)"); continue; }
-        for (int k = 0; k < MAT_COUNT; k++) {
-            Item m = ItemMakeMaterial(t, k, 1);
-            double x = 70 + k * 235;
-            int res = UiItemSlot(x, y + 34, 70, &m, 0);
-            char b[32]; FormatNumber(MaterialBuyPrice(t, k), b, sizeof b);
-            UiTextf(x + 78, y + 34, 20, COL_INK, "%s", MaterialName(k));
-            UiTextf(x + 78, y + 58, 20, player.gold >= MaterialBuyPrice(t, k) ? COL_INK : COL_BAD, "%s G", b);
-            UiTextf(x + 78, y + 82, 18, COL_MUTED, "Vorrat %d", player.shopStock[t][k]);
-            int times = (res == 1) ? 1 : (res == 2 ? 10 : 0);
-            int bought = 0;
-            for (int q = 0; q < times; q++) if (ShopBuyMaterial(t, k)) bought++;
-            if (times && bought == 0) Toast("Nicht möglich (Gold, Vorrat oder Inventar)");
-        }
-    }
-    UiPanel(1040, 170, 860, 560);
-    UiPanelTitle(1040, 170, 860, "Verkaufen");
-    static const char *CAT_LABELS[4] = { "Material", "Ausrüstung", "Beutel", "Tränke" };
-    UiText(1060, 222, 22, COL_INK, "Stufen:");
-    for (int t = 0; t < 4; t++) UiCheck(1060 + t * 200, 256, TierName(t), &sellTier[t]);
-    UiText(1060, 306, 22, COL_INK, "Gegenstände:");
-    for (int c = 0; c < 4; c++) UiCheck(1060 + c * 200, 340, CAT_LABELS[c], &sellCat[c]);
-    double total = 0; int count = 0;
-    for (int i = 0; i < MAX_INV; i++) {
-        Item *it = &player.inv[i];
-        if (!SellFilterMatch(it)) continue;
-        total += ItemSellValue(it); count++;
-    }
-    char b[32]; FormatNumber(total, b, sizeof b);
-    UiTextf(1060, 394, 24, COL_INK, "%d Gegenstände  =>  %s Gold", count, b);
-    UiText(1060, 426, 18, COL_MUTED, "Boss- und legendäre Gegenstände, Flügel, Ringe und Halsketten werden nie mitverkauft.");
-    if (UiButtonEx(1060, 454, 400, 56, "Jetzt verkaufen", count > 0, 0xFFD34D)) {
-        for (int i = 0; i < MAX_INV; i++) if (SellFilterMatch(&player.inv[i])) SellItem(i);
-        Toast("%d Gegenstände verkauft", count);
-    }
-    UiText(1060, 534, 22, COL_INK, "Verkauf einzelner Dinge: Inventar => Verkaufen");
-    UiTextf(1060, 554, 24, COL_INK, "Nächster Nachschub in %d:%02d", (RestockFrames() - player.shopTimer) / 3600, ((RestockFrames() - player.shopTimer) / 60) % 60);
-    UiText(1060, 590, 18, COL_MUTED, "Der Vorrat füllt sich alle 10 Minuten von selbst auf.");
-}
-
 static void ShopTab(void) {
     ShopCheckPeriods();
-    shopMatView = 0;
     /* Reiterzeilen */
     char names[3][12][40], sel[3][40] = {{0}};
     int cnt[3] = {0, 0, 0}, rows = 0;
@@ -820,16 +747,14 @@ static void ShopTab(void) {
     /* Angebote der gewählten Ebene */
     char full[128] = ""; int deep = rows;
     for (int l = 0; l < rows; l++) { if (l) strcat(full, "/"); strcat(full, sel[l]); }
-    int hasMaterial = 0;
     int list[MAX_OFFERS], n = 0;
     for (int i = 0; i < ShopOfferCount; i++) {
         const ShopOffer *o = &ShopOffers[i];
         size_t fl = strlen(full);
         if (strncmp(o->path, full, fl) != 0 || (o->path[fl] != 0 && o->path[fl] != '/')) continue;
-        if (!strcmp(o->give, "material_shop")) hasMaterial = 1; else list[n++] = i;
+        list[n++] = i;
     }
     (void)deep;
-    if (hasMaterial) { shopMatView = 1; MaterialShopPanels(); return; }
     UiPanel(20, 56 + rows * 36 + 52, 1880, 1056 - (56 + rows * 36 + 52));
     double top = 56 + rows * 36 + 52;
     UiPanelTitle(20, top, 1880, full[0] ? full : "Shop");
@@ -1021,14 +946,6 @@ static void CycleScreens(int dir) {
     pickClass = 0;
 }
 
-static void SellOne(int idx, int whole) {
-    Item *it = &player.inv[idx];
-    if (ItemIsEmpty(it)) return;
-    if (!whole && ICAT(it) == CAT_MATERIAL && it->value > 1) {
-        Item one = *it; one.value = 1;
-        player.gold += ItemSellValue(&one); it->value--;
-    } else SellItem(idx);
-}
 
 static void KeysHeroesTab(int key) {
     if (!heroes[selHero].isHero) return;
@@ -1069,17 +986,11 @@ static void KeysInventoryTab(int key) {
         const char *prob = HeroEquipProblem(selHero, it);
         if (prob) Toast("%s", prob); else { HeroEquip(selHero, selInv, -1); Toast("Angelegt"); }
     }
-    if (key == 's' || key == 'S') { SellOne(selInv, key == 'S'); }
+    if (key == 'z' && ItemDisassemble(it, &(DisassemblyResult){0})) { if (DisassembleItem(selInv)) { Toast("Zerlegt"); selInv = -1; } else Toast("Nicht genug freie Inventarplätze"); }
     if (key == 'o') { InvSort(); selInv = -1; }
     if (key == 'v' && ItemStoneKind(it) >= 0) { upOpen = 2; upLast = 0; }
 }
 
-static void KeysShopTab(int key) {
-    int t = -1;
-    switch (key) { case 'n': t = 0; break; case 'm': t = 1; break; case 's': t = 2; break;
-                   case 'e': t = 3; break; case 'b': t = 4; break; case 'l': t = 5; break; }
-    if (t >= 0 && shopMatView) ShopBuyAllTier(t);
-}
 
 /* wird aus HandleKey aufgerufen; key ist 0, wenn ein Eingabefeld die Taste verbraucht hat */
 static void ScreenKeys(int key) {
@@ -1091,7 +1002,6 @@ static void ScreenKeys(int key) {
     switch (menuTab) {
     case TAB_HEROES: KeysHeroesTab(key); break;
     case TAB_INV:    KeysInventoryTab(key); break;
-    case TAB_SHOP:   KeysShopTab(key); break;
     }
 }
 

@@ -68,7 +68,7 @@ int         ConfParseNums(const char *s, double *out, int max);
  X(gamespeed,              1, 0.1,    4, 1, "Spielablauf", "Spielgeschwindigkeit (1 = normal, kleiner als 1 = Zeitlupe)") \
  X(autosave_seconds,      30,   5,  600, 1, "Spielablauf", "Automatisches Speichern alle x Sekunden") \
  X(start_gold,           150,   0, 1e12, 0, "Spielablauf", "Gold bei einem neuen Spiel") \
- X(start_material,        20,   0, 9999, 0, "Spielablauf", "Baumaterial jeder Art (Stufe Normal) bei einem neuen Spiel") \
+ X(start_material,        20,   0, 9999, 0, "Spielablauf", "Eisen bei einem neuen Spiel") \
  X(debug,                  0,   0,    1, 0, "Entwickleroptionen", "1 = Entwicklermodus: zeigt Sichtweite, Spielgeschwindigkeit und Autospeichern in den Einstellungen (auch per --debug)") \
  X(power_base,             5,   0, 1e12, 0, "Progression", "Grundwert der Stärke-Kurve bei Level 0 (PowerCurve = base * 10^(exp * Level / 100))") \
  X(power_exp,        5.69897,   0,   20, 0, "Progression", "Steilheit der Stärke-Kurve (5.7 = 5 bei Level 0, 2.5 Mio bei Level 100)") \
@@ -118,8 +118,6 @@ int         ConfParseNums(const char *s, double *out, int max);
  X(chest_item_percent,    15,   0,  100, 0, "Kisten und Items", "Wahrscheinlichkeit (%), dass eine Kiste ein Item statt Material enthält") \
  X(chest_wings_den,      400,   1, 1e9, 0, "Kisten und Items", "Flügel: 1 von x Kisten (extrem selten)") \
  X(level_skip_chance,     20,   0,  100, 0, "Kisten und Items", "Chance (%), dass eine gelungene Verstärkung von Level 19 direkt auf 21 springt") \
- X(sell_factor,         0.35,   0,  100, 0, "Kisten und Items", "Verkaufswert = Basiswert * Faktor") \
- X(craft_gold_factor,    0.5,   0,  100, 0, "Kisten und Items", "Gold-Kosten beim Herstellen (Anteil des Basiswerts)") \
  X(scroll_hours,           3,   0,  720, 0, "Kisten und Items", "Wirkdauer einer Schriftrolle in Stunden (Echtzeit; mehrere addieren sich)") \
  X(loot_w_weapon,         20,   0, 1e6, 0, "Kisten und Items", "Gewicht Waffen bei Item-Drops") \
  X(loot_w_offhand,         8,   0, 1e6, 0, "Kisten und Items", "Gewicht Sekundärwaffen") \
@@ -131,9 +129,6 @@ int         ConfParseNums(const char *s, double *out, int max);
  X(loot_w_potion,         14,   0, 1e6, 0, "Kisten und Items", "Gewicht Tränke") \
  X(loot_w_ring,           10,   0, 1e6, 0, "Kisten und Items", "Gewicht Ringe") \
  X(loot_w_necklace,        5,   0, 1e6, 0, "Kisten und Items", "Gewicht Halsketten (halb so oft wie Ringe)") \
- X(shop_price_factor,     40,   0, 1e6, 0, "Shop", "Einkaufspreis Material = Verkaufswert * Faktor * Tier-Wachstum^Stufe") \
- X(shop_price_tier_growth, 2,   1,  100, 0, "Shop", "Preisanstieg je Stufe im Shop") \
- X(shop_restock_seconds, 600,   1, 1e6, 0, "Shop", "Sekunden bis zum nächsten Nachschub") \
  X(autopilot_watchdog_minutes, 10, 0, 1e4, 0, "Autopilot", "Hat ein Held so lange keinen neuen Wegpunkt erreicht (Spielminuten), wird er zum Start versetzt und alle Wegpunkte gelten wieder als unentdeckt (0 = aus)") \
  X(view_click_cooldown_ms, 500, 0, 5000, 0, "Autopilot", "Nach dem Öffnen einer Helden-Ansicht werden Klicks auf die Karte so lange ignoriert (Millisekunden), damit der Autopilot nicht unterbrochen wird") \
  X(offline_max_hours,       8,   0, 1e4, 0, "Spielstand", "Offline-Fortschritt: höchstens so viele Stunden werden beim Start nachgespielt (0 = aus)")

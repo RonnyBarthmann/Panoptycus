@@ -71,7 +71,7 @@ Die Abschnitte entsprechen der Datei. Die Standardwerte stammen aus `data/panopt
 | `gamespeed` | `1` | 0.1 … 4 (Schritt 0.1) | Spielgeschwindigkeit (1 = normal, kleiner als 1 = Zeitlupe) |
 | `autosave_seconds` | `30` | 5 … 600 (Schritt 5) | Automatisches Speichern alle x Sekunden |
 | `start_gold` | `150` | – | Gold bei einem neuen Spiel |
-| `start_material` | `20` | – | Baumaterial jeder Art (Stufe Normal) bei einem neuen Spiel |
+| `start_material` | `20` | – | Eisen bei einem neuen Spiel |
 
 ### Entwickleroptionen
 
@@ -151,8 +151,6 @@ Die Abschnitte entsprechen der Datei. Die Standardwerte stammen aus `data/panopt
 | `chest_item_percent` | `10` | – | Wahrscheinlichkeit (%), dass eine Kiste ein Item statt Material enthält |
 | `chest_wings_den` | `400` | – | Flügel: 1 von x Kisten (extrem selten) |
 | `level_skip_chance` | `20` | – | Chance (%) beim erfolgreichen Verstärken von Level 19 direkt auf 21 zu springen |
-| `sell_factor` | `0.35` | – | Verkaufswert = Basiswert * Faktor |
-| `craft_gold_factor` | `0.5` | – | Gold-Kosten beim Herstellen (Anteil des Basiswerts) |
 | `upgrade_chances` | `100,100,100,100,80,75,70,65,60,50,40,30,25,20,10,9,8,7,5,3` | – | Erfolgschance (%) eines Verstärkungsversuchs, je aktuellem Item-Level 0–19 (20 Zahlen, Komma getrennt). Ein Fehlschlag verbraucht nur den Stein. Die alten Schlüssel `upgrade_gold_factor`/`upgrade_gold_growth` entfallen (werden beim Laden ignoriert). |
 | `scroll_hours` | `3` | – | Wirkdauer einer Schriftrolle in Stunden (Echtzeit); weitere Benutzung verlängert |
 | `loot_w_weapon` | `8` | – | Gewicht Waffen bei Item-Drops |
@@ -170,9 +168,6 @@ Die Abschnitte entsprechen der Datei. Die Standardwerte stammen aus `data/panopt
 
 | Schlüssel | Standard | Bereich im Spiel | Bedeutung |
 |---|---|---|---|
-| `shop_price_factor` | `40` | – | Einkaufspreis Material = Verkaufswert * Faktor * Tier-Wachstum^Stufe |
-| `shop_price_tier_growth` | `2` | – | Preisanstieg je Stufe im Shop |
-| `shop_restock_seconds` | `600` | – | Sekunden bis zum nächsten Nachschub |
 
 ### Autopilot
 
@@ -194,8 +189,9 @@ Diese Dateien sind **Pflichtdateien** neben der Konfiguration (gleiches Format; 
 | Datei | Inhalt |
 |---|---|
 | `strength.dat` | `armor_weight` (Anteile Helm/Brust/Handschuhe/Stiefel), `offhand_strength`, `item_level_bonus`, Rüstungs-Maxima (`helm_crit_max`, `gloves_attack_speed_max`, `boots_move_speed_max`), Faktoren der Sekundärwaffen (`offhand_*`) und des Schmucks (`jewelry_*`, `necklace_factor`), je Klasse ein `[class]`-Block (`hp`, `mana`, `attack`, `move_speed`, `range`, `attack_interval`, `ranged`) und die `[table]` mit der Stärke je Waffen-/Rüstungsslot und Item-Level 0–21 (Vorlage: [Strength.ods](Strength.ods), Y3:AU27, Ritter-Referenz, logarithmisch). Die Zeilenzahl muss der Summe aller `slot_levels` in `tiers.dat` entsprechen. |
-| `tiers.dat` | genau sechs `[tier]`-Blöcke (Normal … Legendär): Name, Farben, `chest_denominator`, `slot_levels`, `effect_pct`, `wings_speed_pct`, `bag_capacity`, `chest_armor_capacity`, `potion_*`, `craft_*`, `value_mul`, `material_value`, Monster-Faktoren (`monster_*`), `monster_spawn_percent`, `monster_chest_rolls`, `shop_unlock_level`, `shop_stock_base/random/max`. Der Kopf der Datei erklärt jeden Schlüssel. |
+| `tiers.dat` | genau sechs `[tier]`-Blöcke (Normal … Legendär): Name, Farben, `chest_denominator`, `slot_levels`, `effect_pct`, `wings_speed_pct`, `bag_capacity`, `chest_armor_capacity`, `potion_*`, Monster-Faktoren (`monster_*`), `monster_spawn_percent`, `monster_chest_rolls`. Der Kopf der Datei erklärt jeden Schlüssel. |
 | `shop.dat` | die Shop-Angebote, je ein `[offer]`-Block: `id` (eindeutig, max. 31 Zeichen; daran hängt der Kauf-Zähler im Spielstand), `path` (Reiterebenen mit `/`, z. B. `Kostenlos/Täglich`; die Reiter ergeben sich aus den Pfaden in Dateireihenfolge), `name`, `info`, `give` (Item-ID wie `wings_magic`, `bag_rare`, `scroll_luck` oder `diamonds`, `random_stone`, `random_stone_weapon`/`_armor`/`_jewelry`, `random_ring`, `random_necklace`, `material_shop`), `amount`, `limit` (`none`, `daily N`, `weekly N`, `monthly N`, `savegame N`), `cost` (Diamanten). |
+| `craft.dat` | die Herstellungsrezepte, je ein `[recipe]`-Block: `group` (`weapon`, `offhand`, `armor`, `material`, `stone`, `jewelstone`), `tier` + `level` (Waffen/Rüstung: Stufe und Mindest-Level des Slots aus `slot_levels`; Nebenwaffen nur `tier`) oder `out` (Item-ID des Ergebnisses), `in` (Item-ID des Stapels, z. B. `iron`, `steel`, `platinum`, `mithril`, `stone_weapon_normal`), `amount`, `gold`. Die Rezepte gelten für alle Heldenklassen bzw. Rüstungsteile. |
 | `monsters.dat` | die fünf Monstertypen (`[monster]`): `name`, `hp`, `attack`, `speed`, `radius`, `ranged`. |
 | `maps.dat` | `[layout]`-Blöcke (Wegenetze, siehe [MAPGEN.md](MAPGEN.md)), `[chapter]`, `[temple]`, `[ruins]`. Anzahl der Karten, Kapitel, Tempel und Ruinen ist frei wählbar; alte Spielstände werden beim Laden auf den neuen Aufbau umgerechnet. Der Kopf der Datei erklärt alle Schlüssel. |
 

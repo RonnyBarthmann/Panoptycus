@@ -15,17 +15,9 @@
 #  potion_seconds        Wirkdauer der Tränke mit Dauereffekt
 #  potion_cost           Ladung (von 100), die ein Schluck verbraucht
 #  potion_refill         Ladung, die ein Kill zurückgibt
-#  craft_base/craft_step Materialmenge beim Herstellen: base + step * Nummer der Waffe/Rüstung in der Stufe
-#  craft_simple          Materialmenge für Sekundärwaffen und Beutel
-#  craft_potion          Materialmenge für Tränke
-#  value_mul             Wertfaktor der Stufe (Verkauf/Herstellkosten)
-#  material_value        Wert eines Materials dieser Stufe
 #  monster_*             Monster dieser Stufe: Leben-, Angriffs-, Erfahrungs-, Gold-Faktor, Größenfaktor
 #  monster_spawn_percent Chance (%), dass ein normales Monster in dieser Stufe erscheint (Rest: Normal)
 #  monster_chest_rolls   Anzahl Kisten-Würfe, wenn ein Monster dieser Stufe stirbt
-#  shop_unlock_level     Ab diesem Spieler-Level verkauft der Händler Material dieser Stufe
-#  shop_stock_base/random  Zuwachs je Material beim Nachschub: base + zufällig 0 bis random-1 (wird zum Vorrat addiert)
-#  shop_stock_max          Obergrenze des Vorrats je Material
 
 [tier]
 name = Normal
@@ -41,12 +33,6 @@ potion_effect = 10 15 10 10 10
 potion_seconds = 6
 potion_cost = 25
 potion_refill = 3
-craft_base = 5
-craft_step = 3
-craft_simple = 4
-craft_potion = 3
-value_mul = 1
-material_value = 2
 monster_hp = 1
 monster_attack = 1
 monster_xp = 1
@@ -54,10 +40,6 @@ monster_gold = 0.5
 monster_size = 1
 monster_spawn_percent = 0
 monster_chest_rolls = 1
-shop_unlock_level = 0
-shop_stock_base = 30
-shop_stock_random = 20
-shop_stock_max = 100
 
 [tier]
 name = Magisch
@@ -73,12 +55,6 @@ potion_effect = 20 30 20 25 20
 potion_seconds = 8
 potion_cost = 20
 potion_refill = 3
-craft_base = 4
-craft_step = 2
-craft_simple = 3
-craft_potion = 3
-value_mul = 8
-material_value = 14
 monster_hp = 2
 monster_attack = 1.2
 monster_xp = 2.5
@@ -86,10 +62,6 @@ monster_gold = 1.25
 monster_size = 1
 monster_spawn_percent = 10
 monster_chest_rolls = 2
-shop_unlock_level = 8
-shop_stock_base = 6
-shop_stock_random = 5
-shop_stock_max = 30
 
 [tier]
 name = Selten
@@ -105,12 +77,6 @@ potion_effect = 35 50 35 50 35
 potion_seconds = 10
 potion_cost = 16
 potion_refill = 4
-craft_base = 3
-craft_step = 2
-craft_simple = 3
-craft_potion = 2
-value_mul = 64
-material_value = 98
 monster_hp = 4
 monster_attack = 1.5
 monster_xp = 6
@@ -118,10 +84,6 @@ monster_gold = 3.0
 monster_size = 1
 monster_spawn_percent = 2
 monster_chest_rolls = 3
-shop_unlock_level = 20
-shop_stock_base = 3
-shop_stock_random = 3
-shop_stock_max = 10
 
 [tier]
 name = Einzigartig
@@ -137,12 +99,6 @@ potion_effect = 55 70 50 100 60
 potion_seconds = 12
 potion_cost = 12
 potion_refill = 4
-craft_base = 2
-craft_step = 1
-craft_simple = 2
-craft_potion = 2
-value_mul = 512
-material_value = 686
 monster_hp = 8
 monster_attack = 2
 monster_xp = 15
@@ -150,10 +106,6 @@ monster_gold = 7.5
 monster_size = 1.15
 monster_spawn_percent = 0.5
 monster_chest_rolls = 5
-shop_unlock_level = 40
-shop_stock_base = 1
-shop_stock_random = 2
-shop_stock_max = 3
 
 [tier]
 name = Boss
@@ -169,12 +121,6 @@ potion_effect = 80 90 75 175 90
 potion_seconds = 15
 potion_cost = 8
 potion_refill = 5
-craft_base = 2
-craft_step = 0
-craft_simple = 2
-craft_potion = 2
-value_mul = 4096
-material_value = 4802
 monster_hp = 7
 monster_attack = 1.6
 monster_xp = 40
@@ -182,10 +128,6 @@ monster_gold = 20.0
 monster_size = 1.15
 monster_spawn_percent = 0
 monster_chest_rolls = 10
-shop_unlock_level = 60
-shop_stock_base = 0
-shop_stock_random = 2
-shop_stock_max = 2
 
 [tier]
 name = Legendär
@@ -201,12 +143,6 @@ potion_effect = 100 100 100 300 150
 potion_seconds = 20
 potion_cost = 5
 potion_refill = 6
-craft_base = 1
-craft_step = 0
-craft_simple = 1
-craft_potion = 1
-value_mul = 32768
-material_value = 33614
 monster_hp = 64
 monster_attack = 5
 monster_xp = 200
@@ -214,7 +150,3 @@ monster_gold = 100.0
 monster_size = 1.15
 monster_spawn_percent = 0.05
 monster_chest_rolls = 30
-shop_unlock_level = 100
-shop_stock_base = 0
-shop_stock_random = 2
-shop_stock_max = 2

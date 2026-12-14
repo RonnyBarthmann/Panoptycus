@@ -41,7 +41,7 @@ enum {
 
 enum { JEW_WARRIOR = 0, JEW_ASSASSIN, JEW_ELEMENTAL, JEW_LIFE, JEW_COUNT };
 enum { POT_HEALTH = 0, POT_MANA, POT_SPEED, POT_ARMOR, POT_ATKSPEED, POT_COUNT };
-enum { MAT_ORE = 0, MAT_WOOD, MAT_LEATHER, MAT_ESSENCE, MAT_COUNT };
+enum { MAT_IRON = 0, MAT_STEEL, MAT_PLATINUM, MAT_MITHRIL, MAT_COUNT };   /* Baumaterial; Stufe = Art (Normal .. Einzigartig) */
 enum { STONE_WEAPON = 0, STONE_ARMOR, STONE_JEWELRY, STONE_COUNT };      /* Waffe (inkl. Sekundärwaffe), Rüstung, Schmuck */
 enum { SCR_EXPLORE = 0, SCR_XP, SCR_LUCK, SCR_GOLD, SCR_COUNT };         /* Erkundung, Erfahrung, Glück, Überfluss */
 #define STACK_MAX             9999 /* Höchstgröße eines Stapels (Material, Steine, Schriftrollen) */
@@ -65,11 +65,8 @@ typedef struct {
     double effectPct, wingsPct, bagCap, chestArmorCap;
     double potEffect[5];                      /* je Trankart                                  */
     int    potSeconds, potCost, potRefill;
-    int    craftBase, craftStep, craftSimple, craftPotion;
-    double valueMul, materialValue;
     double monHp, monAtk, monXp, monGold, monSize, monSpawnPct;
     int    monChestRolls;
-    int    shopUnlock, shopStockBase, shopStockVar, shopStockMax;
 } TierConf;
 
 typedef struct { double hpMul, manaMul, atkMul, moveSpeed, range; int atkInterval, ranged; } ClassConf;
@@ -83,8 +80,6 @@ typedef struct {
            offAssassinCrit, offShamanRegen, offPriestHeal;
     double jewWarriorCrit, jewAssassinCrit, jewAssassinAs, jewElementalMana, jewElementalRegen,
            jewLifeHp, jewLifeRegen, necklaceFactor;
-    double valueBase, valueIdxStep, valueOffhand, valueBag, valueRing, valueNeck, valueWings,
-           valuePotion, valueLevel;
 } StrengthConf;
 
 extern TierConf     Tiers[TIER_COUNT];
@@ -142,7 +137,26 @@ typedef struct {
     double healPowerPct;
 } ItemStats;
 
-/* Rezept: bis zu 3 Materialien + Gold */
+/* Rezept (aus craft.dat): Gruppe = Reiter/Liste im Herstellen-Fenster */
+enum { CG_WEAPON = 0, CG_OFFHAND, CG_ARMOR, CG_MATERIAL, CG_STONE, CG_JSTONE, CG_COUNT };
+typedef struct {
+    int    group, tier, level;      /* weapon/offhand/armor: Stufe und Mindest-Level des Slots */
+    char   out[32];                 /* material/stone/jewelstone: Ergebnis-Item-ID */
+    char   in[32];                  /* benötigtes Item (Stapel) */
+    int    inAmount;
+    double gold;
+} CraftRecipe;
+#define MAX_CRAFT_RECIPES 256
+extern CraftRecipe CraftRecipes[MAX_CRAFT_RECIPES];
+extern int CraftRecipeCount;
+Item CraftOutput(const CraftRecipe *c, int sub);   /* sub: Klasse bzw. Rüstungsteil 0..3 */
+
+/* Ergebnis des Zerlegens */
+typedef struct { int matKind, matAmount; double gold; int stoneKind, stoneTier, stones; } DisassemblyResult;
+int ItemDisassemble(const Item *it, DisassemblyResult *r);   /* 0 = nicht zerlegbar */
+int MaterialForTier(int tier);
+
+/* Rezept: Material/Steine + Gold (für Prüfung und Bezahlung) */
 typedef struct {
     Item   mats[3];
     int    matCount;
@@ -171,7 +185,6 @@ int    ItemIsEmpty(const Item *it);
 int    ItemSame(const Item *a, const Item *b);       /* stapelbar / gleich */
 int    ItemRequiredLevel(const Item *it);            /* Helden-Level       */
 int    ItemCanLevel(const Item *it);
-int    ItemIsCraftable(const Item *it);
 int    ItemIsStackable(const Item *it);
 int    ItemIsUnknown(const Item *it);                /* nicht leer, aber String unbekannt */
 int    ItemLevelOf(const Item *it);                  /* Item-Level (0 bei Items ohne Level) */
@@ -182,15 +195,14 @@ void   PotionSetCharge(Item *it, double pct);
 Item   ItemMakeStack(int cat, int tier, int kind, int count); /* Material, Stein, Schriftrolle */
 int    ItemStoneKind(const Item *it);                /* passender Stein (STONE_*) oder -1 */
 Item   ItemMake(int cat, int tier, int kind, int idx);
-Item   ItemMakeMaterial(int tier, int kind, int count);
+Item   ItemMakeMaterial(int kind, int count);
 const char *TierToken(int tier);                     /* "normal", "magic", ... */
 void   ItemName(const Item *it, char *buf, int n);
 int    ItemDescribe(const Item *it, char lines[][72], int maxLines);
 void   ItemAddStats(ItemStats *s, const Item *it);
 double TableStrength(int slot, int level);           /* Ritter-Referenz    */
 double ItemPower(const Item *it);                    /* Angriff/Verteidigung des Items */
-double ItemSellValue(const Item *it);
-int    ItemRecipe(const Item *target, Recipe *r);    /* 0 = nicht craftbar */
+void   CraftRecipeToRecipe(const CraftRecipe *c, Recipe *r);
 /* Verstärken: kostet genau einen Verstärkungsstein des Typs ItemStoneKind() und desselben Tiers.
  * Erfolgschance abhängig vom bisherigen Item-Level (config upgrade_chance, in Prozent). */
 double ItemUpgradeChance(const Item *it);             /* 0 = nicht verstärkbar */

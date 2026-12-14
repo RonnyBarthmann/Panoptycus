@@ -181,7 +181,7 @@ static void UiBar(double x, double y, double w, double h, double frac, unsigned 
 
 enum {
     IC_SWORD, IC_AXE, IC_DAGGER, IC_BOW, IC_STAFF, IC_TOTEM, IC_MACE,
-    IC_SHIELD, IC_ORB, IC_QUIVER, IC_THROWAXE, IC_THROWDAGGER, IC_RATTLE, IC_BOOK,
+    IC_SHIELD, IC_ORB, IC_QUIVER, IC_THROWAXE, IC_THROWDAGGER, IC_DREAMCATCHER, IC_BOOK,
     IC_HELM, IC_ARMOR, IC_GLOVES, IC_BOOTS, IC_BAG, IC_RING, IC_RING1, IC_RING2, IC_RING3, IC_NECK, IC_NECK1, IC_NECK2, IC_NECK3,
     IC_POT_RED, IC_POT_BLUE, IC_POT_GREEN, IC_POT_GRAY, IC_POT_YELLOW,
     IC_WINGS, IC_ORE, IC_WOOD, IC_LEATHER, IC_ESSENCE, IC_CHESTBOX,
@@ -240,7 +240,17 @@ static void IcDraw(int id) {
     case IC_QUIVER: IcRect(24, 14, 16, 40, WOODC); IcLine(27, 5, 27, 16, 1, STEEL); IcLine(32, 3, 32, 16, 1, STEEL); IcLine(37, 5, 37, 16, 1, STEEL); IcRect(24, 28, 16, 4, GOLDC); break;
     case IC_THROWAXE: IcLine(18, 54, 42, 16, 2, WOODC); IcCircle(44, 17, 10, STEEL); break;
     case IC_THROWDAGGER: IcLine(16, 48, 46, 18, 2, STEEL); IcLine(12, 52, 20, 44, 2, WOODC); IcLine(22, 38, 28, 44, 2, GOLDC); break;
-    case IC_RATTLE: IcLine(32, 30, 32, 56, 2, WOODC); IcCircle(32, 20, 13, 0xE8C090); IcLine(22, 10, 18, 4, 1, 0xE04040); IcLine(42, 10, 46, 4, 1, 0x40B0E0); break;
+    case IC_DREAMCATCHER: {      /* Traumfänger: Holzring mit Netz, Perlen und hängenden Federn */
+        const int cx = 32, cy = 22, R = 15;
+        for (int i = 0; i < 6; i++) { double a1 = i * 3.14159265 / 3, a2 = a1 + 3.14159265 * 0.8;       /* Netz */
+            IcLine(cx + (int)(R * cos(a1)), cy + (int)(R * sin(a1)), cx + (int)(R * cos(a2)), cy + (int)(R * sin(a2)), 0, 0xF0E8D0); }
+        for (int i = 0; i < 28; i++) { double a1 = i * 6.2831853 / 28, a2 = (i + 1) * 6.2831853 / 28;   /* Ring */
+            IcLine(cx + (int)(R * cos(a1)), cy + (int)(R * sin(a1)), cx + (int)(R * cos(a2)), cy + (int)(R * sin(a2)), 2, WOODC); }
+        IcCircle(cx, cy, 3, 0x40B0E0);
+        IcLine(26, 36, 24, 52, 0, 0xF0E8D0); IcLine(32, 37, 32, 58, 0, 0xF0E8D0); IcLine(38, 36, 40, 50, 0, 0xF0E8D0);
+        IcCircle(24, 44, 2, 0xE04040); IcCircle(32, 46, 2, 0x40B0E0);
+        IcLine(24, 52, 22, 60, 2, 0xE8C090); IcLine(32, 58, 32, 63, 2, 0xE04040); IcLine(40, 50, 42, 58, 2, 0x40B0E0);
+        break; }
     case IC_BOOK:   IcRect(16, 10, 32, 42, 0xB02020); IcRect(20, 14, 26, 34, 0xF5E6C8); IcRect(30, 20, 4, 18, GOLDC); IcRect(25, 26, 14, 4, GOLDC); break;
     case IC_HELM:   IcCircle(32, 30, 19, STEEL); IcRect(13, 30, 38, 20, STEEL); IcRect(20, 32, 24, 5, 0x20202A); IcRect(30, 8, 4, 12, 0xC03030); break;
     case IC_ARMOR:  IcRect(18, 14, 28, 40, STEEL); IcCircle(15, 19, 8, STEEL); IcCircle(49, 19, 8, STEEL); IcRect(18, 40, 28, 5, GOLDC); IcRect(30, 14, 4, 26, 0xC8CCD6); break;
@@ -290,7 +300,7 @@ static void UiInitIcons(void) {
 }
 
 static const int WEAPON_ICON[CLASS_COUNT]  = { IC_SWORD, IC_STAFF, IC_BOW, IC_AXE, IC_DAGGER, IC_TOTEM, IC_MACE };
-static const int OFFHAND_ICON[CLASS_COUNT] = { IC_SHIELD, IC_ORB, IC_QUIVER, IC_THROWAXE, IC_THROWDAGGER, IC_RATTLE, IC_BOOK };
+static const int OFFHAND_ICON[CLASS_COUNT] = { IC_SHIELD, IC_ORB, IC_QUIVER, IC_THROWAXE, IC_THROWDAGGER, IC_DREAMCATCHER, IC_BOOK };
 static const int MATERIAL_ICON[MAT_COUNT]  = { IC_ORE, IC_WOOD, IC_LEATHER, IC_ESSENCE };
 static const int POTION_ICON[POT_COUNT]    = { IC_POT_RED, IC_POT_BLUE, IC_POT_GREEN, IC_POT_GRAY, IC_POT_YELLOW };
 

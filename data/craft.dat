@@ -1,0 +1,626 @@
+# Panoptycus - craft.dat
+# Rezepte für den Reiter "Herstellen". Jedes [recipe] hat genau ein Ergebnis und braucht einen Stapel eines Items plus Gold.
+#  group   weapon      Hauptwaffe (alle Heldenklassen gleich)    tier + level (Mindest-Level des Slots, siehe tiers.dat slot_levels)
+#          offhand     Nebenwaffe (alle Klassen gleich)          tier
+#          armor       Rüstung (Helm, Brust, Handschuhe, Stiefel gleich)  tier + level
+#          material    Herstellungsmaterial                      out = Item-ID
+#          stone       Verstärkungsstein aus Steinen der Vorstufe  out = Item-ID
+#          jewelstone  Schmuck-Verstärkungsstein aus Waffen-/Rüstungssteinen  out = Item-ID
+#  tier    normal | magic | rare | unique | boss
+#  in      Item-ID des benötigten Stapels (z. B. iron, steel, stone_weapon_normal)
+#  amount  Anzahl davon;  gold  Goldkosten
+# Das Level-0-Item der Stufe Normal steht nicht in der Vorgabe; hier als Einstieg: 1x Eisen / 50 Gold.
+
+[recipe]
+group = weapon
+tier = normal
+level = 0
+in = iron
+amount = 1
+gold = 50
+
+[recipe]
+group = weapon
+tier = normal
+level = 1
+in = iron
+amount = 2
+gold = 100
+
+[recipe]
+group = weapon
+tier = normal
+level = 5
+in = iron
+amount = 10
+gold = 1000
+
+[recipe]
+group = weapon
+tier = normal
+level = 10
+in = iron
+amount = 20
+gold = 2000
+
+[recipe]
+group = weapon
+tier = normal
+level = 15
+in = iron
+amount = 40
+gold = 4000
+
+[recipe]
+group = weapon
+tier = normal
+level = 20
+in = iron
+amount = 60
+gold = 6000
+
+[recipe]
+group = weapon
+tier = normal
+level = 25
+in = iron
+amount = 80
+gold = 8000
+
+[recipe]
+group = weapon
+tier = magic
+level = 20
+in = steel
+amount = 10
+gold = 30000
+
+[recipe]
+group = weapon
+tier = magic
+level = 25
+in = steel
+amount = 20
+gold = 60000
+
+[recipe]
+group = weapon
+tier = magic
+level = 35
+in = steel
+amount = 30
+gold = 90000
+
+[recipe]
+group = weapon
+tier = magic
+level = 45
+in = steel
+amount = 40
+gold = 120000
+
+[recipe]
+group = weapon
+tier = magic
+level = 50
+in = steel
+amount = 50
+gold = 150000
+
+[recipe]
+group = weapon
+tier = rare
+level = 40
+in = platinum
+amount = 10
+gold = 250000
+
+[recipe]
+group = weapon
+tier = rare
+level = 50
+in = platinum
+amount = 20
+gold = 500000
+
+[recipe]
+group = weapon
+tier = rare
+level = 60
+in = platinum
+amount = 30
+gold = 750000
+
+[recipe]
+group = weapon
+tier = rare
+level = 70
+in = platinum
+amount = 40
+gold = 1000000
+
+[recipe]
+group = weapon
+tier = rare
+level = 80
+in = platinum
+amount = 50
+gold = 1500000
+
+[recipe]
+group = weapon
+tier = unique
+level = 60
+in = mithril
+amount = 10
+gold = 2000000
+
+[recipe]
+group = weapon
+tier = unique
+level = 70
+in = mithril
+amount = 20
+gold = 4000000
+
+[recipe]
+group = weapon
+tier = unique
+level = 80
+in = mithril
+amount = 30
+gold = 6000000
+
+[recipe]
+group = weapon
+tier = unique
+level = 90
+in = mithril
+amount = 40
+gold = 8000000
+
+[recipe]
+group = weapon
+tier = unique
+level = 100
+in = mithril
+amount = 50
+gold = 10000000
+
+[recipe]
+group = weapon
+tier = boss
+level = 80
+in = mithril
+amount = 500
+gold = 50000000
+
+[recipe]
+group = armor
+tier = normal
+level = 0
+in = iron
+amount = 1
+gold = 50
+
+[recipe]
+group = armor
+tier = normal
+level = 1
+in = iron
+amount = 2
+gold = 100
+
+[recipe]
+group = armor
+tier = normal
+level = 5
+in = iron
+amount = 10
+gold = 1000
+
+[recipe]
+group = armor
+tier = normal
+level = 10
+in = iron
+amount = 20
+gold = 2000
+
+[recipe]
+group = armor
+tier = normal
+level = 15
+in = iron
+amount = 40
+gold = 4000
+
+[recipe]
+group = armor
+tier = normal
+level = 20
+in = iron
+amount = 60
+gold = 6000
+
+[recipe]
+group = armor
+tier = normal
+level = 25
+in = iron
+amount = 80
+gold = 8000
+
+[recipe]
+group = armor
+tier = magic
+level = 20
+in = steel
+amount = 10
+gold = 30000
+
+[recipe]
+group = armor
+tier = magic
+level = 25
+in = steel
+amount = 20
+gold = 60000
+
+[recipe]
+group = armor
+tier = magic
+level = 35
+in = steel
+amount = 30
+gold = 90000
+
+[recipe]
+group = armor
+tier = magic
+level = 45
+in = steel
+amount = 40
+gold = 120000
+
+[recipe]
+group = armor
+tier = magic
+level = 50
+in = steel
+amount = 50
+gold = 150000
+
+[recipe]
+group = armor
+tier = rare
+level = 40
+in = platinum
+amount = 10
+gold = 250000
+
+[recipe]
+group = armor
+tier = rare
+level = 50
+in = platinum
+amount = 20
+gold = 500000
+
+[recipe]
+group = armor
+tier = rare
+level = 60
+in = platinum
+amount = 30
+gold = 750000
+
+[recipe]
+group = armor
+tier = rare
+level = 70
+in = platinum
+amount = 40
+gold = 1000000
+
+[recipe]
+group = armor
+tier = rare
+level = 80
+in = platinum
+amount = 50
+gold = 1500000
+
+[recipe]
+group = armor
+tier = unique
+level = 60
+in = mithril
+amount = 10
+gold = 2000000
+
+[recipe]
+group = armor
+tier = unique
+level = 70
+in = mithril
+amount = 20
+gold = 4000000
+
+[recipe]
+group = armor
+tier = unique
+level = 80
+in = mithril
+amount = 30
+gold = 6000000
+
+[recipe]
+group = armor
+tier = unique
+level = 90
+in = mithril
+amount = 40
+gold = 8000000
+
+[recipe]
+group = armor
+tier = unique
+level = 100
+in = mithril
+amount = 50
+gold = 10000000
+
+[recipe]
+group = armor
+tier = boss
+level = 80
+in = mithril
+amount = 500
+gold = 50000000
+
+[recipe]
+group = offhand
+tier = normal
+in = iron
+amount = 25
+gold = 10000
+
+[recipe]
+group = offhand
+tier = magic
+in = steel
+amount = 25
+gold = 100000
+
+[recipe]
+group = offhand
+tier = rare
+in = platinum
+amount = 25
+gold = 1000000
+
+[recipe]
+group = offhand
+tier = unique
+in = mithril
+amount = 25
+gold = 15000000
+
+[recipe]
+group = offhand
+tier = boss
+in = mithril
+amount = 1500
+gold = 90000000
+
+[recipe]
+group = material
+out = steel
+in = iron
+amount = 10
+gold = 5000
+
+[recipe]
+group = material
+out = platinum
+in = steel
+amount = 10
+gold = 10000
+
+[recipe]
+group = material
+out = mithril
+in = platinum
+amount = 10
+gold = 50000
+
+[recipe]
+group = stone
+out = stone_weapon_magic
+in = stone_weapon_normal
+amount = 10
+gold = 500
+
+[recipe]
+group = stone
+out = stone_armor_magic
+in = stone_armor_normal
+amount = 10
+gold = 500
+
+[recipe]
+group = stone
+out = stone_jewelry_magic
+in = stone_jewelry_normal
+amount = 10
+gold = 1000
+
+[recipe]
+group = stone
+out = stone_weapon_rare
+in = stone_weapon_magic
+amount = 10
+gold = 5000
+
+[recipe]
+group = stone
+out = stone_armor_rare
+in = stone_armor_magic
+amount = 10
+gold = 5000
+
+[recipe]
+group = stone
+out = stone_jewelry_rare
+in = stone_jewelry_magic
+amount = 10
+gold = 10000
+
+[recipe]
+group = stone
+out = stone_weapon_unique
+in = stone_weapon_rare
+amount = 10
+gold = 50000
+
+[recipe]
+group = stone
+out = stone_armor_unique
+in = stone_armor_rare
+amount = 10
+gold = 50000
+
+[recipe]
+group = stone
+out = stone_jewelry_unique
+in = stone_jewelry_rare
+amount = 10
+gold = 100000
+
+[recipe]
+group = stone
+out = stone_weapon_boss
+in = stone_weapon_unique
+amount = 10
+gold = 500000
+
+[recipe]
+group = stone
+out = stone_armor_boss
+in = stone_armor_unique
+amount = 10
+gold = 500000
+
+[recipe]
+group = stone
+out = stone_jewelry_boss
+in = stone_jewelry_unique
+amount = 10
+gold = 1000000
+
+[recipe]
+group = stone
+out = stone_weapon_legendary
+in = stone_weapon_boss
+amount = 10
+gold = 5000000
+
+[recipe]
+group = stone
+out = stone_armor_legendary
+in = stone_armor_boss
+amount = 10
+gold = 5000000
+
+[recipe]
+group = stone
+out = stone_jewelry_legendary
+in = stone_jewelry_boss
+amount = 10
+gold = 10000000
+
+[recipe]
+group = jewelstone
+out = stone_jewelry_normal
+in = stone_weapon_normal
+amount = 10
+gold = 500
+
+[recipe]
+group = jewelstone
+out = stone_jewelry_normal
+in = stone_armor_normal
+amount = 20
+gold = 500
+
+[recipe]
+group = jewelstone
+out = stone_jewelry_magic
+in = stone_weapon_magic
+amount = 10
+gold = 5000
+
+[recipe]
+group = jewelstone
+out = stone_jewelry_magic
+in = stone_armor_magic
+amount = 20
+gold = 5000
+
+[recipe]
+group = jewelstone
+out = stone_jewelry_rare
+in = stone_weapon_rare
+amount = 10
+gold = 50000
+
+[recipe]
+group = jewelstone
+out = stone_jewelry_rare
+in = stone_armor_rare
+amount = 20
+gold = 50000
+
+[recipe]
+group = jewelstone
+out = stone_jewelry_unique
+in = stone_weapon_unique
+amount = 10
+gold = 500000
+
+[recipe]
+group = jewelstone
+out = stone_jewelry_unique
+in = stone_armor_unique
+amount = 20
+gold = 500000
+
+[recipe]
+group = jewelstone
+out = stone_jewelry_boss
+in = stone_weapon_boss
+amount = 10
+gold = 5000000
+
+[recipe]
+group = jewelstone
+out = stone_jewelry_boss
+in = stone_armor_boss
+amount = 20
+gold = 5000000
+
+[recipe]
+group = jewelstone
+out = stone_jewelry_legendary
+in = stone_weapon_legendary
+amount = 10
+gold = 50000000
+
+[recipe]
+group = jewelstone
+out = stone_jewelry_legendary
+in = stone_armor_legendary
+amount = 20
+gold = 50000000
+

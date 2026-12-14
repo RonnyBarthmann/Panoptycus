@@ -4,7 +4,7 @@
 > („vibe-coded“, aufbauend auf einer nicht vibe-codierten Basis). Näheres steht in [CONTRIBUTORS](CONTRIBUTORS).
 
 **Panoptycus** ist ein **Idle-RPG-Manager** in C11 mit SDL2, im Stil von „Panoptyca“: Mehrere Helden laufen im **Autopilot** durch
-zur Laufzeit erzeugte Karten, besiegen Monster, sammeln Kisten und werden durch Ausrüstung, Handwerk und Tränke stärker.
+zur Laufzeit erzeugte Karten, besiegen Monster, sammeln Kisten und werden durch Ausrüstung, Herstellen und Tränke stärker.
 Das Projekt ist zugleich eine **technische Spielwiese**: Es gibt keine Bilddateien (alle Grafiken und Karten werden berechnet),
 einen **Software-Renderer mit Streifen-Threads** und Ports für **Android** und **UEFI** (bootbar ohne Betriebssystem).
 
@@ -25,10 +25,10 @@ Alle Befehle und weitere Plattformen: [doc/COMPILE.md](doc/COMPILE.md).
 * **7 Klassen** (Ritter, Magier, Bogenschütze, Krieger, Assassine, Schamane, Priester), je 6 Skills (4 belegbar) und 24 Waffen;
   24 Rüstungssätze; bis zu **16 Heldenplätze**, freigeschaltet über das Spielerlevel.
 * **6 Seltenheitsstufen** (Normal, Magisch, Selten, Einzigartig, Boss, Legendär; Kistenchance 1 : 10 … 1 : 1 000 000),
-  **14 Ausrüstungsplätze**, dauerhafte Tränke, Ringe, Halsketten, Flügel; Handwerk, Verbessern mit Verstärkungssteinen (Stufe 0–21), Diamanten-Shop mit Zeit-Limits, Schriftrollen (zeitlich begrenzte Boni).
+  **14 Ausrüstungsplätze**, dauerhafte Tränke, Ringe, Halsketten, Flügel; Herstellen und Zerlegen, Verbessern mit Verstärkungssteinen (Stufe 0–21), Diamanten-Shop mit Zeit-Limits, Schriftrollen (zeitlich begrenzte Boni).
 * **10 Kapitel** (Level 1–100), je 10 Karten, dazu 10 Tempel und 10 Ruinen; Zwischenbosse und Endbosse.
 * **Offline-Fortschritt:** die Zeit seit dem letzten Speichern (bis `offline_max_hours`) wird beim Start nachgespielt.
-* Ansichten: Vollbild pro Held, 2×2-Raster mit 4 speicherbaren Anordnungen, Menü-Reiter (Helden, Inventar, Handwerk, Shop, Karten, Einstellungen).
+* Ansichten: Vollbild pro Held, 2×2-Raster mit 4 speicherbaren Anordnungen, Menü-Reiter (Helden, Inventar, Herstellen, Shop, Karten, Einstellungen).
 * Balancing vollständig in lesbaren Textdateien (`data/*.dat`, `panoptycus.conf`); Basis: [doc/Strength.ods](doc/Strength.ods).
 
 Spielanleitung: **[doc/MANUAL.md](doc/MANUAL.md)**.

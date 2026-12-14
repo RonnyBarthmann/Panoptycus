@@ -161,8 +161,6 @@ typedef struct {
     int    layouts[LAYOUT_COUNT][4];
     int    activeLayout;
     long long totalKills;
-    int    shopTimer;                /* Frames bis zum nächsten Nachschub */
-    int    shopStock[TIER_COUNT][MAT_COUNT];
 } Player;
 
 typedef struct {

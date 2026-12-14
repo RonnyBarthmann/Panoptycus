@@ -312,7 +312,7 @@ int CfgSave(const char *path) {
                "# Einstellungen, die im Spiel unter \"Einstellungen\" änderbar sind, haben einen\n"
                "# sinnvollen Bereich: name_min / name_max / name_step (Schrittweite). Werte außerhalb des Bereichs werden\n"
                "# aus dieser Datei unverändert übernommen und erst korrigiert, wenn sie im Spiel geändert werden.\n"
-               "# Weitere Dateien im Ordner data/: strength.dat, tiers.dat, monsters.dat, shop.dat, maps.dat\n");
+               "# Weitere Dateien im Ordner data/: strength.dat, tiers.dat, craft.dat, monsters.dat, shop.dat, maps.dat\n");
     fprintf(f, "\n# ---- Helden ----\n# Mindest-Spielerlevel für den zweiten, dritten, ... Helden (höchstens %d Werte; der erste Held ist von Anfang an da)\nhero_unlock_levels = ", HERO_UNLOCK_MAX);
     for (int i = 0; i < cfgHeroUnlockN; i++) fprintf(f, "%s%d", i ? "," : "", cfgHeroUnlock[i]);
     fprintf(f, "\n");

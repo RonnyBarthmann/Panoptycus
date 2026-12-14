@@ -4,8 +4,7 @@
 #  path    z. B. Kostenlos/Täglich
 #  name    Anzeigename;  info  Tooltip/Zusatzinfo (darf leer sein)
 #  give    Item-ID (z. B. wings_magic, bag_rare, scroll_luck) oder Sonderwert:
-#          diamonds, random_stone, random_stone_weapon|armor|jewelry, random_ring, random_necklace,
-#          material_shop (zeigt den Materialhändler mit Gold)
+#          diamonds, random_stone, random_stone_weapon|armor|jewelry, random_ring, random_necklace
 #  amount  Stückzahl (bei diamonds: Betrag)
 #  limit   none | daily N | weekly N | monthly N | savegame N   (N Käufe je Zeitraum)
 #  cost    Preis in Diamanten (0 = kostenlos)
@@ -319,14 +318,4 @@ give = bag_legendary
 amount = 1
 limit = savegame 1
 cost = 20000
-
-[offer]
-id = material_shop
-path = Allgemeine Waren/Material
-name = Materialhändler
-info = Material gegen Gold
-give = material_shop
-amount = 1
-limit = none
-cost = 0
 

@@ -52,7 +52,7 @@ cp "$ROOT"/*.c "$ROOT"/*.h "$ROOT"/*.inc "$JNI/src/"
 #      Grafiken und Karten werden zur Laufzeit erzeugt.
 rm -rf "$ASSETS"
 mkdir -p "$ASSETS/data"
-for f in maps.dat monsters.dat shop.dat strength.dat tiers.dat panoptycus.default.conf; do cp "$ROOT/data/$f" "$ASSETS/data/"; done
+for f in craft.dat maps.dat monsters.dat shop.dat strength.dat tiers.dat panoptycus.default.conf; do cp "$ROOT/data/$f" "$ASSETS/data/"; done
 
 # ---- Debug-Schlüssel sicherstellen (zum Signieren) ----
 KS="$HOME/.android/debug.keystore"
