@@ -75,6 +75,8 @@ int main(int argc, char **argv)
     GameMain();
 
     SDL_Wrapper_Quit();
-
+#ifdef __ANDROID__
+    exit(0);   /* Prozess wirklich beenden: sonst bleiben static-Daten bis zum naechsten Start erhalten */
+#endif
     return 0;
 }

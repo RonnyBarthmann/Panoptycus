@@ -41,7 +41,8 @@ static long long gLoadedSaveTime = 0;       /* Zeitpunkt des geladenen Spielstan
 static int editorMode = 0;
 
 static void SaveGame(void) {
-    FILE *f = fopen(PathSave(), "wb");
+    char tmp[1024]; snprintf(tmp, sizeof tmp, "%s.tmp", PathSave());   /* erst in Temp-Datei, dann umbenennen: kein halber Spielstand bei Abbruch */
+    FILE *f = fopen(tmp, "wb");
     if (!f) return;
     SaveHeader h = { SAVE_MAGIC, StageCount, (int)sizeof heroes, (int)sizeof player };
     SaveHeaderExt e = { (editorMode && gLoadedSaveTime > 0) ? gLoadedSaveTime : (long long)time(NULL), StoryChapters, StoryMapsPerChapter, StageCount - StoryChapters * StoryMapsPerChapter };
@@ -49,7 +50,13 @@ static void SaveGame(void) {
     fwrite(&e, sizeof e, 1, f);
     fwrite(&player, sizeof player, 1, f);
     fwrite(heroes, sizeof heroes, 1, f);
-    fclose(f);
+    int werr = ferror(f);
+    if (fclose(f) != 0) werr = 1;
+    if (werr) { remove(tmp); return; }
+#ifdef _WIN32
+    remove(PathSave());
+#endif
+    if (rename(tmp, PathSave()) != 0) remove(tmp);
 }
 
 /* Stage-Nummer eines älteren Spielstands (anderer Kartenaufbau) in die heutige umrechnen (-1 = gibt es nicht mehr) */
@@ -320,6 +327,12 @@ void GameMain(void) {
 
     srand(getenv("PANOPTYCUS_SEED") ? (unsigned)atoi(getenv("PANOPTYCUS_SEED")) : (unsigned)time(NULL));
     if (editorMode) { EditorMain(Canvas); return; }
+    /* Alle Laufzeitdaten zuruecksetzen: unter Android bleibt der Prozess (und damit alle static-Variablen) nach dem
+     * Beenden der Activity oft erhalten; alte Instanzen wuerden sonst als "Leichen" weiterlaufen und Slots belegen. */
+    memset(instances, 0, sizeof instances); memset(projectiles, 0, sizeof projectiles);
+    memset(floatTexts, 0, sizeof floatTexts); memset(fxs, 0, sizeof fxs);
+    for (int i = 0; i < MAX_HEROES; i++) ClearHero(i);
+    memset(&player, 0, sizeof player);
     if (!LoadGame()) NewGame();
     if (HeroCount() == 0) NewGame();
     SyncLayouts();
