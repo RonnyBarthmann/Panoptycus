@@ -21,6 +21,12 @@ clean:
 savegame-parser: tools/savegame-parser.c tools/savegame-parser.h items.c config.c
 	$(CC) $(CFLAGS) -I. -DSAVEPARSER_MAIN -o $@ tools/savegame-parser.c items.c config.c -lm
 
+# Test der Item-Logik (Strings, Verstärkung, Tabellen); läuft im Ordner tests/
+test-items:
+	mkdir -p tests/bin
+	$(CC) $(CFLAGS) -o tests/bin/test_items tests/test_items.c items.c config.c -lm
+	cd tests && bin/test_items
+
 # Test der Zwei-Finger-Zoom-Geste (ohne Display)
 test-view:
 	mkdir -p tests/bin
@@ -49,4 +55,4 @@ mapgen-preview:
 	$(CC) $(CFLAGS) -O2 -o tests/bin/mapgen_preview tests/mapgen_preview.c mapgen.c raster.c $(LDFLAGS)
 	@echo "Aufruf: tests/bin/mapgen_preview STIL VARIANTE SEED PRAEFIX   (STIL 0 Feld, 1 Tempel, 2 Ruinen)"
 
-.PHONY: all clean savegame-parser FORCE test-view test-mapgen mapgen-preview android android-init
+.PHONY: all clean savegame-parser FORCE test-items test-view test-mapgen mapgen-preview android android-init

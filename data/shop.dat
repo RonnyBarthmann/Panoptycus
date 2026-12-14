@@ -1,0 +1,332 @@
+# Panoptycus - shop.dat
+# Angebote des Shops. Die Reiter ergeben sich aus path (Ebenen durch / getrennt, Reihenfolge wie in der Datei).
+#  id      eindeutiger Name (max. 31 Zeichen); der Kaufzähler im Spielstand hängt daran
+#  path    z. B. Kostenlos/Täglich
+#  name    Anzeigename;  info  Tooltip/Zusatzinfo (darf leer sein)
+#  give    Item-ID (z. B. wings_magic, bag_rare, scroll_luck) oder Sonderwert:
+#          diamonds, random_stone, random_stone_weapon|armor|jewelry, random_ring, random_necklace,
+#          material_shop (zeigt den Materialhändler mit Gold)
+#  amount  Stückzahl (bei diamonds: Betrag)
+#  limit   none | daily N | weekly N | monthly N | savegame N   (N Käufe je Zeitraum)
+#  cost    Preis in Diamanten (0 = kostenlos)
+
+[offer]
+id = free_stones
+path = Kostenlos/Täglich
+name = Zufällige Verstärkungssteine
+info = Jeder Stein: Art und Stufe zufällig, alle gleich wahrscheinlich
+give = random_stone
+amount = 30
+limit = daily 1
+cost = 0
+
+[offer]
+id = free_scroll_explore
+path = Kostenlos/Täglich
+name = Schriftrolle der Erkundung
+info = 3 Stunden +100 % Kisten
+give = scroll_exploration
+amount = 1
+limit = daily 1
+cost = 0
+
+[offer]
+id = free_scroll_xp
+path = Kostenlos/Täglich
+name = Schriftrolle der Erfahrung
+info = 3 Stunden +100 % EP
+give = scroll_experience
+amount = 1
+limit = daily 1
+cost = 0
+
+[offer]
+id = free_scroll_luck
+path = Kostenlos/Täglich
+name = Schriftrolle der Glück
+info = 3 Stunden bessere Seltenheit von Kisten
+give = scroll_luck
+amount = 1
+limit = daily 1
+cost = 0
+
+[offer]
+id = free_scroll_gold
+path = Kostenlos/Täglich
+name = Schriftrolle der Überfluss
+info = 3 Stunden +100 % Gold
+give = scroll_abundance
+amount = 1
+limit = daily 1
+cost = 0
+
+[offer]
+id = free_dia_daily
+path = Kostenlos/Täglich
+name = Diamanten
+info = 
+give = diamonds
+amount = 1000
+limit = daily 1
+cost = 0
+
+[offer]
+id = free_dia_weekly
+path = Kostenlos/Wöchentlich
+name = Diamanten
+info = 
+give = diamonds
+amount = 2000
+limit = weekly 1
+cost = 0
+
+[offer]
+id = free_dia_monthly
+path = Kostenlos/Monatlich
+name = Diamanten
+info = 
+give = diamonds
+amount = 5000
+limit = monthly 1
+cost = 0
+
+[offer]
+id = wings_normal
+path = Premium/Flügel
+name = Normale Flügel
+info = Erhöht das Lauftempo
+give = wings_normal
+amount = 1
+limit = none
+cost = 1000
+
+[offer]
+id = wings_magic
+path = Premium/Flügel
+name = Magische Flügel
+info = Erhöht das Lauftempo
+give = wings_magic
+amount = 1
+limit = savegame 4
+cost = 2000
+
+[offer]
+id = wings_rare
+path = Premium/Flügel
+name = Seltene Flügel
+info = Erhöht das Lauftempo
+give = wings_rare
+amount = 1
+limit = savegame 2
+cost = 5000
+
+[offer]
+id = wings_unique
+path = Premium/Flügel
+name = Einzigartige Flügel
+info = Erhöht das Lauftempo
+give = wings_unique
+amount = 1
+limit = savegame 1
+cost = 10000
+
+[offer]
+id = wings_boss
+path = Premium/Flügel
+name = Boss-Flügel
+info = Erhöht das Lauftempo
+give = wings_boss
+amount = 1
+limit = savegame 1
+cost = 10000
+
+[offer]
+id = wings_legendary
+path = Premium/Flügel
+name = Legendäre Flügel
+info = Erhöht das Lauftempo
+give = wings_legendary
+amount = 1
+limit = savegame 1
+cost = 10000
+
+[offer]
+id = box_ring_free
+path = Zufallsbox/Schmuck
+name = Zufällige Ringe
+info = Wahrscheinlichkeitsverteilung wie Kistendrop
+give = random_ring
+amount = 10
+limit = daily 1
+cost = 0
+
+[offer]
+id = box_neck_free
+path = Zufallsbox/Schmuck
+name = Zufällige Halsketten
+info = Wahrscheinlichkeitsverteilung wie Kistendrop
+give = random_necklace
+amount = 5
+limit = daily 1
+cost = 0
+
+[offer]
+id = box_ring_1
+path = Zufallsbox/Schmuck
+name = Zufälliger Ring
+info = Wahrscheinlichkeitsverteilung wie Kistendrop
+give = random_ring
+amount = 1
+limit = none
+cost = 50
+
+[offer]
+id = box_neck_1
+path = Zufallsbox/Schmuck
+name = Zufällige Halskette
+info = Wahrscheinlichkeitsverteilung wie Kistendrop
+give = random_necklace
+amount = 1
+limit = none
+cost = 150
+
+[offer]
+id = box_ring_10
+path = Zufallsbox/Schmuck
+name = Zufälliger Ring
+info = Wahrscheinlichkeitsverteilung wie Kistendrop
+give = random_ring
+amount = 10
+limit = none
+cost = 500
+
+[offer]
+id = box_neck_10
+path = Zufallsbox/Schmuck
+name = Zufällige Halskette
+info = Wahrscheinlichkeitsverteilung wie Kistendrop
+give = random_necklace
+amount = 10
+limit = none
+cost = 1500
+
+[offer]
+id = box_ring_30
+path = Zufallsbox/Schmuck
+name = Zufälliger Ring
+info = Wahrscheinlichkeitsverteilung wie Kistendrop
+give = random_ring
+amount = 30
+limit = none
+cost = 1500
+
+[offer]
+id = box_neck_30
+path = Zufallsbox/Schmuck
+name = Zufällige Halskette
+info = Wahrscheinlichkeitsverteilung wie Kistendrop
+give = random_necklace
+amount = 30
+limit = none
+cost = 4500
+
+[offer]
+id = upg_weapon
+path = Allgemeine Waren/Aufwertung
+name = Zufälliger Waffen-Verstärkungsstein
+info = Stufe zufällig, alle gleich wahrscheinlich
+give = random_stone_weapon
+amount = 30
+limit = daily 5
+cost = 100
+
+[offer]
+id = upg_armor
+path = Allgemeine Waren/Aufwertung
+name = Zufälliger Rüstungs-Verstärkungsstein
+info = Stufe zufällig, alle gleich wahrscheinlich
+give = random_stone_armor
+amount = 30
+limit = daily 5
+cost = 100
+
+[offer]
+id = upg_jewelry
+path = Allgemeine Waren/Aufwertung
+name = Zufälliger Schmuck-Verstärkungsstein
+info = Stufe zufällig, alle gleich wahrscheinlich
+give = random_stone_jewelry
+amount = 30
+limit = daily 3
+cost = 300
+
+[offer]
+id = bag_normal
+path = Allgemeine Waren/Beutel
+name = Normaler Beutel
+info = Mehr Kistenkapazität
+give = bag_normal
+amount = 1
+limit = none
+cost = 500
+
+[offer]
+id = bag_magic
+path = Allgemeine Waren/Beutel
+name = Magischer Beutel
+info = Mehr Kistenkapazität
+give = bag_magic
+amount = 1
+limit = savegame 4
+cost = 1000
+
+[offer]
+id = bag_rare
+path = Allgemeine Waren/Beutel
+name = Seltener Beutel
+info = Mehr Kistenkapazität
+give = bag_rare
+amount = 1
+limit = savegame 2
+cost = 2000
+
+[offer]
+id = bag_unique
+path = Allgemeine Waren/Beutel
+name = Einzigartiger Beutel
+info = Mehr Kistenkapazität
+give = bag_unique
+amount = 1
+limit = savegame 1
+cost = 5000
+
+[offer]
+id = bag_boss
+path = Allgemeine Waren/Beutel
+name = Boss-Beutel
+info = Mehr Kistenkapazität
+give = bag_boss
+amount = 1
+limit = savegame 1
+cost = 10000
+
+[offer]
+id = bag_legendary
+path = Allgemeine Waren/Beutel
+name = Legendärer Beutel
+info = Mehr Kistenkapazität
+give = bag_legendary
+amount = 1
+limit = savegame 1
+cost = 20000
+
+[offer]
+id = material_shop
+path = Allgemeine Waren/Material
+name = Materialhändler
+info = Material gegen Gold
+give = material_shop
+amount = 1
+limit = none
+cost = 0
+

@@ -47,6 +47,22 @@ static void Dir(double angle, double *dx, double *dy) {
 static int Rnd(int n) { return n > 0 ? rand() % n : 0; }
 static double Rnd01(void) { return rand() / (RAND_MAX + 1.0); }
 
+/* ---- Schriftrollen: aktiv <=> Zielzeit in der Zukunft (nie im Offline-Fortschritt) ---- */
+static int gScrollsOff = 0;
+static int ScrollActive(int k) {
+    if (gScrollsOff || k < 0 || k >= SCR_COUNT || player.scrollUntil[k] <= 0) return 0;
+    return player.scrollUntil[k] > (long long)time(NULL);
+}
+static double ScrollXpMul(void)   { return ScrollActive(SCR_XP) ? 2.0 : 1.0; }
+static double ScrollGoldMul(void) { return ScrollActive(SCR_GOLD) ? 2.0 : 1.0; }
+/* Kistenchance der Stufe t: 1/chestDen, mit Erkundung (x2) und Glück (x2..x64 je Stufe), höchstens 100 % */
+static double ChestChance(int t) {
+    double p = 1.0 / (double)TierChestDenominator(t);
+    if (ScrollActive(SCR_EXPLORE)) p *= 2.0;
+    if (ScrollActive(SCR_LUCK)) p *= (double)(1 << (t + 1));
+    return p > 1.0 ? 1.0 : p;
+}
+
 static void rotate_point(double *x, double *y, double a) {
     a = fmod(a, 360.0);
     if (a < 0.0) a += 360.0;
@@ -85,18 +101,17 @@ static void AddFx(int inst, int kind, double x, double y, double x2, double y2, 
 /* Inventar                                                           */
 /* ================================================================== */
 
-#define MAT_STACK_MAX 9999
 
 static int InvAdd(const Item *it) {
     if (ItemIsEmpty(it)) return 1;
     if (ItemIsStackable(it)) {
         for (int i = 0; i < MAX_INV; i++) {
             Item *s = &player.inv[i];
-            if (s->cat == it->cat && s->tier == it->tier && s->kind == it->kind && s->count < MAT_STACK_MAX) {
-                int space = MAT_STACK_MAX - s->count, add = it->count < space ? it->count : space;
-                s->count += add;
-                if (add == it->count) return 1;
-                Item rest = *it; rest.count -= add;
+            if (ItemSame(s, it) && s->value < STACK_MAX) {
+                int space = STACK_MAX - s->value, add = it->value < space ? it->value : space;
+                s->value += add;
+                if (add == it->value) return 1;
+                Item rest = *it; rest.value -= add;
                 return InvAdd(&rest);
             }
         }
@@ -115,38 +130,38 @@ static int InvMaterialCount(int tier, int kind) {
     int n = 0;
     for (int i = 0; i < MAX_INV; i++) {
         Item *s = &player.inv[i];
-        if (s->cat == CAT_MATERIAL && s->tier == tier && s->kind == kind) n += s->count;
+        if (ICAT(s) == CAT_MATERIAL && ITIER(s) == tier && IKIND(s) == kind) n += s->value;
     }
     return n;
 }
 static void InvTakeMaterial(int tier, int kind, int n) {
     for (int i = 0; i < MAX_INV && n > 0; i++) {
         Item *s = &player.inv[i];
-        if (s->cat == CAT_MATERIAL && s->tier == tier && s->kind == kind) {
-            int t = s->count < n ? s->count : n;
-            s->count -= t; n -= t;
-            if (s->count == 0) memset(s, 0, sizeof *s);
+        if (ICAT(s) == CAT_MATERIAL && ITIER(s) == tier && IKIND(s) == kind) {
+            int t = s->value < n ? s->value : n;
+            s->value -= t; n -= t;
+            if (s->value == 0) memset(s, 0, sizeof *s);
         }
     }
 }
 static int RecipeAffordable(const Recipe *r) {
     if (player.gold < r->gold) return 0;
     for (int i = 0; i < r->matCount; i++)
-        if (InvMaterialCount(r->mats[i].tier, r->mats[i].kind) < r->mats[i].count) return 0;
+        if (InvMaterialCount(ITIER(&r->mats[i]), IKIND(&r->mats[i])) < r->mats[i].value) return 0;
     return 1;
 }
 static void RecipePay(const Recipe *r) {
     player.gold -= r->gold;
-    for (int i = 0; i < r->matCount; i++) InvTakeMaterial(r->mats[i].tier, r->mats[i].kind, r->mats[i].count);
+    for (int i = 0; i < r->matCount; i++) InvTakeMaterial(ITIER(&r->mats[i]), IKIND(&r->mats[i]), r->mats[i].value);
 }
 static int InvCompare(const void *a, const void *b) {
     const Item *x = a, *y = b;
     if (ItemIsEmpty(x) != ItemIsEmpty(y)) return ItemIsEmpty(x) - ItemIsEmpty(y);
-    if (x->cat != y->cat) return x->cat - y->cat;
-    if (x->tier != y->tier) return y->tier - x->tier;
-    if (x->kind != y->kind) return x->kind - y->kind;
-    if (x->idx != y->idx) return y->idx - x->idx;
-    return y->level - x->level;
+    if (ICAT(x) != ICAT(y)) return ICAT(x) - ICAT(y);
+    if (ITIER(x) != ITIER(y)) return ITIER(y) - ITIER(x);
+    if (IKIND(x) != IKIND(y)) return IKIND(x) - IKIND(y);
+    if (IIDX(x) != IIDX(y)) return IIDX(y) - IIDX(x);
+    return y->value - x->value;
 }
 static void InvSort(void) { qsort(player.inv, MAX_INV, sizeof(Item), InvCompare); }
 
@@ -201,7 +216,7 @@ static void HeroAutoAssignSkills(int h) {
 }
 
 static int EquipSlotFor(const Item *it, int preferred) {
-    switch (it->cat) {
+    switch (ICAT(it)) {
     case CAT_WEAPON:   return EQ_WEAPON;
     case CAT_OFFHAND:  return EQ_OFFHAND;
     case CAT_HELM:     return EQ_HELM;
@@ -224,7 +239,7 @@ static int EquipSlotFor(const Item *it, int preferred) {
 /* 0 = ok, sonst Grund (für die UI) */
 static const char *HeroEquipProblem(int h, const Item *it) {
     if (ItemIsEmpty(it) || EquipSlotFor(it, -1) < 0) return "Nicht ausrüstbar";
-    if ((it->cat == CAT_WEAPON || it->cat == CAT_OFFHAND) && it->kind != heroes[h].class) return "Falsche Klasse";
+    if ((ICAT(it) == CAT_WEAPON || ICAT(it) == CAT_OFFHAND) && IKIND(it) != heroes[h].class) return "Falsche Klasse";
     if (ItemRequiredLevel(it) > heroes[h].level) return "Held-Level zu niedrig";
     return NULL;
 }
@@ -234,9 +249,9 @@ static int HeroEquip(int h, int invIdx, int preferredSlot) {
     Item it = player.inv[invIdx];
     if (HeroEquipProblem(h, &it)) return 0;
     int slot = EquipSlotFor(&it, preferredSlot);
-    if (it.cat == CAT_RING && preferredSlot != EQ_RING1 && preferredSlot != EQ_RING2)
+    if (ICAT(&it) == CAT_RING && preferredSlot != EQ_RING1 && preferredSlot != EQ_RING2)
         slot = ItemIsEmpty(&heroes[h].equip[EQ_RING1]) ? EQ_RING1 : (ItemIsEmpty(&heroes[h].equip[EQ_RING2]) ? EQ_RING2 : EQ_RING1);
-    if (it.cat == CAT_POTION && (preferredSlot < EQ_POT1 || preferredSlot > EQ_POT3)) {
+    if (ICAT(&it) == CAT_POTION && (preferredSlot < EQ_POT1 || preferredSlot > EQ_POT3)) {
         slot = EQ_POT1;
         for (int s = EQ_POT1; s <= EQ_POT3; s++) if (ItemIsEmpty(&heroes[h].equip[s])) { slot = s; break; }
     }
@@ -336,7 +351,7 @@ static int CollectChests(int h, int *outItems) {
         while (H->chests[t] > 0) {
             Item it = ChestLoot(t, H->chestLevel[t] > 0 ? H->chestLevel[t] : 1);
             if (!InvAdd(&it)) return opened;           /* Inventar voll */
-            if (it.cat != CAT_MATERIAL) items++;
+            if (ICAT(&it) != CAT_MATERIAL) items++;
             H->chests[t]--; opened++;
         }
         H->chestLevel[t] = 0;
@@ -352,9 +367,9 @@ static int CollectChests(int h, int *outItems) {
 static void HeroFillPotions(int h, int refill) {
     for (int s = EQ_POT1; s <= EQ_POT3; s++) {
         Item *p = &heroes[h].equip[s];
-        if (p->cat != CAT_POTION) continue;
-        int add = refill < 0 ? 100 : PotionKillRefill(p->tier);
-        int c = p->count + add; p->count = (unsigned short)(c > 100 ? 100 : c);
+        if (ICAT(p) != CAT_POTION) continue;
+        double add = refill < 0 ? 100 : PotionKillRefill(ITIER(p));
+        PotionSetCharge(p, PotionCharge(p) + add);
     }
 }
 
@@ -369,11 +384,11 @@ static void HeroSetBuff(int h, int b, double pct, int frames) {
 static int HeroUsePotion(int h, int slot) {
     Hero *H = &heroes[h];
     Item *p = &H->equip[EQ_POT1 + slot];
-    if (H->hp <= 0 || p->cat != CAT_POTION) return 0;
-    int cost = PotionUseCost(p->tier);
-    if (p->count < cost) return 0;
-    double e = PotionEffectPct(p->kind, p->tier);
-    switch (p->kind) {
+    if (H->hp <= 0 || ICAT(p) != CAT_POTION) return 0;
+    int cost = PotionUseCost(ITIER(p));
+    if (PotionCharge(p) + 1e-6 < cost) return 0;
+    double e = PotionEffectPct(IKIND(p), ITIER(p));
+    switch (IKIND(p)) {
     case POT_HEALTH:
         if (H->hp >= H->hpMax) return 0;
         H->hp += H->hpMax * e / 100.0 * (1.0 + H->healPower / 100.0); if (H->hp > H->hpMax) H->hp = H->hpMax;
@@ -383,12 +398,12 @@ static int HeroUsePotion(int h, int slot) {
         if (H->mana >= H->manaMax) return 0;
         H->mana += H->manaMax * e / 100.0; if (H->mana > H->manaMax) H->mana = H->manaMax;
         break;
-    case POT_SPEED:    if (HeroBuffActive(h, BUFF_SPEED))    return 0; HeroSetBuff(h, BUFF_SPEED, e, PotionDurationFrames(p->tier)); break;
-    case POT_ARMOR:    if (HeroBuffActive(h, BUFF_ARMOR))    return 0; HeroSetBuff(h, BUFF_ARMOR, e, PotionDurationFrames(p->tier)); break;
-    case POT_ATKSPEED: if (HeroBuffActive(h, BUFF_ATKSPEED)) return 0; HeroSetBuff(h, BUFF_ATKSPEED, e, PotionDurationFrames(p->tier)); break;
+    case POT_SPEED:    if (HeroBuffActive(h, BUFF_SPEED))    return 0; HeroSetBuff(h, BUFF_SPEED, e, PotionDurationFrames(ITIER(p))); break;
+    case POT_ARMOR:    if (HeroBuffActive(h, BUFF_ARMOR))    return 0; HeroSetBuff(h, BUFF_ARMOR, e, PotionDurationFrames(ITIER(p))); break;
+    case POT_ATKSPEED: if (HeroBuffActive(h, BUFF_ATKSPEED)) return 0; HeroSetBuff(h, BUFF_ATKSPEED, e, PotionDurationFrames(ITIER(p))); break;
     }
-    p->count -= cost;
-    AddFx(H->inst, p->kind == POT_HEALTH ? FX_HEAL : FX_AURA, H->x, H->y, 0, 0, 50, 28, p->kind == POT_MANA ? 0x4080FF : p->kind == POT_HEALTH ? 0x40E060 : p->kind == POT_SPEED ? 0x60E060 : p->kind == POT_ARMOR ? 0x80C0FF : 0xFFE040);
+    PotionSetCharge(p, PotionCharge(p) - cost);
+    AddFx(H->inst, IKIND(p) == POT_HEALTH ? FX_HEAL : FX_AURA, H->x, H->y, 0, 0, 50, 28, IKIND(p) == POT_MANA ? 0x4080FF : IKIND(p) == POT_HEALTH ? 0x40E060 : IKIND(p) == POT_SPEED ? 0x60E060 : IKIND(p) == POT_ARMOR ? 0x80C0FF : 0xFFE040);
     return 1;
 }
 
@@ -562,7 +577,7 @@ static void StageCleared(int in) {
     I->state = RUN_CLEARED; I->timer = 240;
     const StageDef *S = &Stages[I->stage];
     double bonus = GoldPerKill(S->level) * (first ? cfg.stage_bonus_first : cfg.stage_bonus_repeat);
-    player.gold += bonus;
+    player.gold += bonus * ScrollGoldMul();
     for (int k = 0; k < I->nHeroes; k++) HeroGainXp(I->heroId[k], XpForKill(S->level) * (first ? 40 : 10) * S->xpMul);
     PlayerGainXp(XpForKill(S->level) * (first ? 40 : 10));
     /* automatisch zur nächsten Geschichts-Karte, wenn das erlaubt ist */
@@ -581,7 +596,7 @@ static void MonsterDies(int in, int mi) {
     if (!m->alive) return;
     m->alive = 0; m->hp = 0;
     const StageDef *S = &Stages[I->stage];
-    double xp = XpForKill(m->level) * Tiers[m->tier].monXp * S->xpMul;
+    double xp = XpForKill(m->level) * Tiers[m->tier].monXp * S->xpMul * ScrollXpMul();
     for (int k = 0; k < I->nHeroes; k++) {
         int h = I->heroId[k];
         if (heroes[h].hp <= 0) continue;
@@ -591,13 +606,13 @@ static void MonsterDies(int in, int mi) {
     }
     PlayerGainXp(xp * cfg.player_xp_share);
     player.totalKills++;
-    player.gold += GoldPerKill(m->level) * Tiers[m->tier].monGold;
+    player.gold += GoldPerKill(m->level) * Tiers[m->tier].monGold * ScrollGoldMul();
     /* Kisten: der Held, der den Kill gemacht hat (sonst der erste lebende) */
     int owner = m->lastHero >= 0 ? m->lastHero : I->heroId[0];
     if (owner < 0 || heroes[owner].hp <= 0) owner = I->heroId[0];
     for (int r = 0; r < Tiers[m->tier].monChestRolls; r++)
         for (int t = 0; t < TIER_COUNT; t++)
-            if ((unsigned)rand() % (unsigned)TierChestDenominator(t) == 0) AddChest(owner, t, S->level);
+            if (Rnd01() < ChestChance(t)) AddChest(owner, t, S->level);
     AddFx(in, FX_FLASH, m->x, m->y, 0, 0, m->radius * 1.6, 12, 0xFFFFFF);
     if (m->role == ROLE_BOSS && I->state == RUN_PLAYING) StageCleared(in);
 }
@@ -1126,7 +1141,7 @@ static int HeroStepTo(int h, double tx, double ty) {
 static int HeroPotionSlotOfKind(int h, int kind) {
     for (int s = 0; s < 3; s++) {
         Item *p = &heroes[h].equip[EQ_POT1 + s];
-        if (p->cat == CAT_POTION && p->kind == kind && p->count >= PotionUseCost(p->tier)) return s;
+        if (ICAT(p) == CAT_POTION && IKIND(p) == kind && PotionCharge(p) + 1e-6 >= PotionUseCost(ITIER(p))) return s;
     }
     return -1;
 }
@@ -1504,12 +1519,36 @@ static int CraftItem(const Item *target) {
     return 1;
 }
 
+/* Verstärkungssteine im Inventar (Art + Stufe müssen zum Item passen) */
+static int InvStoneCount(int kind, int tier) {
+    int n = 0;
+    for (int i = 0; i < MAX_INV; i++) {
+        Item *s = &player.inv[i];
+        if (ICAT(s) == CAT_STONE && IKIND(s) == kind && ITIER(s) == tier) n += s->value;
+    }
+    return n;
+}
+static void InvTakeStone(int kind, int tier, int n) {
+    for (int i = 0; i < MAX_INV && n > 0; i++) {
+        Item *s = &player.inv[i];
+        if (ICAT(s) == CAT_STONE && IKIND(s) == kind && ITIER(s) == tier) {
+            int t = s->value < n ? s->value : n;
+            s->value -= t; n -= t;
+            if (s->value == 0) memset(s, 0, sizeof *s);
+        }
+    }
+}
+/* Ergebnis von UpgradeItemPtr */
+enum { UP_NO = 0, UP_OK, UP_FAIL };
+/* Ein Verstärkungsversuch: verbraucht immer einen passenden Stein; bei Misserfolg bleibt das Item-Level. */
 static int UpgradeItemPtr(Item *it) {
-    Recipe r;
-    if (!ItemUpgradeRecipe(it, &r) || !RecipeAffordable(&r)) return 0;
-    RecipePay(&r);
-    ItemLevelUp(it, Rnd(100));
-    return 1;
+    int sk = ItemStoneKind(it);
+    if (sk < 0 || !ItemCanLevel(it)) return UP_NO;
+    if (InvStoneCount(sk, ITIER(it)) < 1) return UP_NO;
+    double chance = ItemUpgradeChance(it);
+    InvTakeStone(sk, ITIER(it), 1);
+    if (Rnd(10000) < (int)(chance * 100 + 0.5)) { ItemLevelUp(it, Rnd(100)); return UP_OK; }
+    return UP_FAIL;
 }
 
 static int SellItem(int invIdx) {
@@ -1550,5 +1589,111 @@ static int ShopBuyMaterial(int tier, int kind) {
     Item m = ItemMakeMaterial(tier, kind, 1);
     if (!InvAdd(&m)) return 0;
     player.gold -= price; player.shopStock[tier][kind]--;
+    return 1;
+}
+
+/* ================================================================== */
+/* Diamanten-Shop (shop.dat): Limits, Käufe, Schriftrollen benutzen    */
+/* ================================================================== */
+
+static long long DaysFromCivil(int y, int m, int d) {          /* Tage seit 1970-01-01 (m: 1..12) */
+    y -= m <= 2;
+    long long era = (y >= 0 ? y : y - 399) / 400;
+    long long yoe = y - era * 400, doy = (153 * (m + (m > 2 ? -3 : 9)) + 2) / 5 + d - 1;
+    long long doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
+    return era * 146097 + doe - 719468;
+}
+/* Tages-, Wochen- (Montag = Wochenanfang) und Monatsnummer der lokalen Zeit */
+static void ShopStamps(int *day, int *week, int *month) {
+    time_t t = time(NULL); struct tm tmv;
+#ifdef _WIN32
+    localtime_s(&tmv, &t);
+#else
+    localtime_r(&t, &tmv);
+#endif
+    long long days = DaysFromCivil(tmv.tm_year + 1900, tmv.tm_mon + 1, tmv.tm_mday);
+    *day = (int)days; *week = (int)((days + 3) / 7); *month = (tmv.tm_year + 1900) * 12 + tmv.tm_mon;
+}
+/* setzt abgelaufene Limits zurück (täglich / wöchentlich / monatlich) */
+static void ShopCheckPeriods(void) {
+    int d, w, m; ShopStamps(&d, &w, &m);
+    int rd = d != player.dayStamp, rw = w != player.weekStamp, rm = m != player.monthStamp;
+    if (!rd && !rw && !rm) return;
+    for (int i = 0; i < MAX_SHOP_COUNTS; i++) {
+        ShopCount *c = &player.shopCounts[i];
+        if (!c->id[0]) continue;
+        if ((c->per == SHOPLIM_DAILY && rd) || (c->per == SHOPLIM_WEEKLY && rw) || (c->per == SHOPLIM_MONTHLY && rm)) memset(c, 0, sizeof *c);
+    }
+    player.dayStamp = d; player.weekStamp = w; player.monthStamp = m;
+}
+static ShopCount *ShopCountFor(const ShopOffer *o, int create) {
+    ShopCount *freeSlot = NULL;
+    for (int i = 0; i < MAX_SHOP_COUNTS; i++) {
+        ShopCount *c = &player.shopCounts[i];
+        if (!c->id[0]) { if (!freeSlot) freeSlot = c; continue; }
+        if (!strncmp(c->id, o->id, sizeof c->id)) return c;
+    }
+    if (create && freeSlot) { snprintf(freeSlot->id, sizeof freeSlot->id, "%s", o->id); freeSlot->per = (unsigned char)o->limKind; return freeSlot; }
+    return NULL;
+}
+/* verbleibende Käufe (-1 = unbegrenzt) */
+static int ShopOfferLeft(const ShopOffer *o) {
+    if (o->limKind == SHOPLIM_NONE) return -1;
+    ShopCount *c = ShopCountFor(o, 0);
+    int used = c ? c->n : 0;
+    return o->limN > used ? o->limN - used : 0;
+}
+static Item ShopMakeFromId(const char *id, int amount) {
+    Item r; memset(&r, 0, sizeof r);
+    const ItemDef *d = ItemDefFind(id);
+    if (!d) return r;
+    if (d->cat == CAT_STONE || d->cat == CAT_SCROLL || d->cat == CAT_MATERIAL) return ItemMakeStack(d->cat, d->tier, d->kind, amount);
+    r = ItemMake(d->cat, d->tier, d->kind, d->idx);
+    if (d->cat == CAT_POTION) r.value = POTION_FULL;
+    return r;
+}
+/* Kauf eines Angebots (atomar: bei Platzmangel ändert sich nichts). Rückgabe 1 = gekauft, sonst err = Grund */
+static int ShopBuyOffer(int oi, char *err, int errSize) {
+    ShopCheckPeriods();
+    const ShopOffer *o = &ShopOffers[oi];
+    if (ShopOfferLeft(o) == 0) { snprintf(err, errSize, "Limit erreicht"); return 0; }
+    if (player.diamonds < o->cost) { snprintf(err, errSize, "Nicht genug Diamanten"); return 0; }
+    static Item backup[MAX_INV];
+    memcpy(backup, player.inv, sizeof backup);
+    int ok = 1;
+    if (!strcmp(o->give, "diamonds")) player.diamonds += o->amount;
+    else if (!strncmp(o->give, "random_stone", 12)) {
+        int fixedKind = !strcmp(o->give, "random_stone_weapon") ? STONE_WEAPON : !strcmp(o->give, "random_stone_armor") ? STONE_ARMOR : !strcmp(o->give, "random_stone_jewelry") ? STONE_JEWELRY : -1;
+        for (int i = 0; i < o->amount && ok; i++) {
+            Item s = ItemMakeStack(CAT_STONE, Rnd(TIER_COUNT), fixedKind >= 0 ? fixedKind : Rnd(STONE_COUNT), 1);
+            ok = InvAdd(&s);
+        }
+    } else if (!strcmp(o->give, "random_ring") || !strcmp(o->give, "random_necklace")) {
+        int neck = o->give[7] == 'n';
+        for (int i = 0; i < o->amount && ok; i++) { Item j = ItemRandomJewelry(neck); ok = InvAdd(&j); }
+    } else {
+        Item it = ShopMakeFromId(o->give, o->amount);
+        if (ItemIsEmpty(&it)) { snprintf(err, errSize, "Angebot ungültig"); return 0; }
+        if (ItemIsStackable(&it)) ok = InvAdd(&it);
+        else for (int i = 0; i < o->amount && ok; i++) ok = InvAdd(&it);
+    }
+    if (!ok) { memcpy(player.inv, backup, sizeof backup); snprintf(err, errSize, "Nicht genug freie Inventarplätze"); return 0; }
+    player.diamonds -= o->cost;
+    if (o->limKind != SHOPLIM_NONE) {
+        ShopCount *c = ShopCountFor(o, 1);
+        if (!c) { snprintf(err, errSize, "Zähler voll"); return 0; }
+        c->n++;
+    }
+    return 1;
+}
+
+/* Schriftrolle aus dem Inventar benutzen: verlängert die Wirkung um scroll_hours ab jetzt bzw. ab Ablaufzeit */
+static int UseScroll(int invIdx) {
+    Item *it = &player.inv[invIdx];
+    if (ICAT(it) != CAT_SCROLL) return 0;
+    int k = IKIND(it);
+    long long now = (long long)time(NULL), base = player.scrollUntil[k] > now ? player.scrollUntil[k] : now;
+    player.scrollUntil[k] = base + (long long)(cfg.scroll_hours * 3600.0);
+    if (--it->value == 0) memset(it, 0, sizeof *it);
     return 1;
 }

@@ -10,8 +10,7 @@
 #include "view.h"
 
 #define DEBUG 1
-#define SAVE_MAGIC     0x50414E35u   /* "PAN5": mit Zeitstempel und Kartenaufbau */
-#define SAVE_MAGIC_OLD 0x50414E34u   /* "PAN4": 10 Kapitel x 5 Karten */
+#define SAVE_MAGIC     0x50414E36u   /* "PAN6": Item-Strings, Diamanten, Schriftrollen, Shop-Zähler */
 
 #define MOUSEBUTTON_Left 1
 #define MOUSEBUTTON_Right 2
@@ -36,7 +35,7 @@ static int renderHeight;
 /* ================================================================== */
 
 typedef struct { unsigned int magic; int stageCount, heroSize, playerSize; } SaveHeader;
-typedef struct { long long saveTime; int chapters, perChapter, tail; } SaveHeaderExt;   /* ab PAN5 */
+typedef struct { long long saveTime; int chapters, perChapter, tail; } SaveHeaderExt;   
 
 static long long gLoadedSaveTime = 0;       /* Zeitpunkt des geladenen Spielstands (0 = unbekannt) */
 static int editorMode = 0;
@@ -73,10 +72,9 @@ static int LoadSaveRaw(void) {
     FILE *f = fopen(PathSave(), "rb");
     if (!f) return 0;
     SaveHeader h; SaveHeaderExt e;
-    int ok = fread(&h, sizeof h, 1, f) == 1 && (h.magic == SAVE_MAGIC || h.magic == SAVE_MAGIC_OLD) &&
+    int ok = fread(&h, sizeof h, 1, f) == 1 && h.magic == SAVE_MAGIC &&
              h.heroSize == (int)sizeof heroes && h.playerSize == (int)sizeof player;
-    if (ok && h.magic == SAVE_MAGIC) ok = fread(&e, sizeof e, 1, f) == 1;
-    else { e.saveTime = 0; e.chapters = 10; e.perChapter = 5; e.tail = h.stageCount - 50; }
+    if (ok) ok = fread(&e, sizeof e, 1, f) == 1;
     ok = ok && fread(&player, sizeof player, 1, f) == 1 && fread(heroes, sizeof heroes, 1, f) == 1;
     fclose(f);
     if (!ok) return 0;
@@ -157,6 +155,7 @@ int GameLoadConfigs(void) {
     }
     int errors = LoadItemConfigs(DATA_DIR);
     errors += LoadMonsterConf(DATA_DIR);
+    errors += LoadShopConf(DATA_DIR);
     errors += LoadMapsDat(DATA_DIR);
     return errors;
 }
@@ -242,6 +241,7 @@ static void OfflineProgress(int Canvas, View *view) {
     gStatHeroXp = gStatPlayerXp = 0; memset(gStatChests, 0, sizeof gStatChests);
     long long kills0 = player.totalKills; int lvl0 = player.level;
     MapgenSetSync(1);                                        /* die Simulation braucht die Kollision sofort */
+    gScrollsOff = 1;                                         /* Schriftrollen wirken im Offline-Fortschritt nie */
     double tStart = GetTimeSeconds();
     int aborted = 0;
     while (done < total && !aborted && !ShouldQuit()) {
@@ -301,6 +301,7 @@ static void OfflineProgress(int Canvas, View *view) {
         if (getenv("PANOPTYCUS_OFFLINE_ABORT") && GetTimeSeconds() - tStart > atof(getenv("PANOPTYCUS_OFFLINE_ABORT"))) aborted = 1;   /* Test-Hook */
     }
     MapgenSetSync(0);
+    gScrollsOff = 0;
     for (int i = 0; i < MAX_HEROES; i++) if (heroes[i].isHero) heroes[i].focus = -1;
 }
 
@@ -338,6 +339,66 @@ void GameMain(void) {
     SetPauseCallback(SaveGame);                               /* App im Hintergrund (Android): sofort speichern */
 
     /* Test-Hooks (Umgebungsvariablen) */
+    if (getenv("PANOPTYCUS_SELFTEST")) {                  /* Shop, Verstärkung, Schriftrollen prüfen (Test-Hook) */
+        int bad = 0;
+#define T(c) do { if (!(c)) { printf("FAIL: %s\n", #c); bad++; } } while (0)
+        char err[80];
+        T(ShopOfferCount > 20);
+        int oFreeStones = -1, oDia = -1, oWing = -1, oScroll = -1, oRing30 = -1, oBag = -1;
+        for (int i = 0; i < ShopOfferCount; i++) {
+            if (!strcmp(ShopOffers[i].id, "free_stones")) oFreeStones = i;
+            if (!strcmp(ShopOffers[i].id, "free_dia_daily")) oDia = i;
+            if (!strcmp(ShopOffers[i].id, "wings_magic")) oWing = i;
+            if (!strcmp(ShopOffers[i].id, "free_scroll_luck")) oScroll = i;
+            if (!strcmp(ShopOffers[i].id, "box_ring_30")) oRing30 = i;
+            if (!strcmp(ShopOffers[i].id, "bag_normal")) oBag = i;
+        }
+        T(oFreeStones >= 0 && oDia >= 0 && oWing >= 0 && oScroll >= 0 && oRing30 >= 0 && oBag >= 0);
+        memset(player.inv, 0, sizeof player.inv); player.diamonds = 0;
+        T(ShopBuyOffer(oDia, err, sizeof err) && player.diamonds == 1000);
+        T(!ShopBuyOffer(oDia, err, sizeof err));                        /* Tageslimit */
+        player.dayStamp--; T((ShopCheckPeriods(), ShopBuyOffer(oDia, err, sizeof err)));   /* neuer Tag */
+        T(ShopBuyOffer(oFreeStones, err, sizeof err));
+        int stones = 0; for (int i = 0; i < MAX_INV; i++) if (ICAT(&player.inv[i]) == CAT_STONE) stones += player.inv[i].value;
+        T(stones == 30);
+        /* Platzmangel: Inventar fast voll -> Kauf abgelehnt, nichts verändert, Limit nicht verbraucht */
+        Item fill = ItemMake(CAT_HELM, 0, 0, 0);
+        for (int i = 0; i < MAX_INV; i++) if (ItemIsEmpty(&player.inv[i])) player.inv[i] = fill;
+        player.inv[MAX_INV - 1] = (Item){0}; player.inv[MAX_INV - 2] = (Item){0};
+        player.diamonds = 1000000;
+        T(!ShopBuyOffer(oRing30, err, sizeof err));
+        T(ShopOfferLeft(&ShopOffers[oRing30]) == -1 && player.diamonds == 1000000 && InvFreeSlots() == 2);
+        T(ShopBuyOffer(oBag, err, sizeof err) && player.diamonds == 1000000 - ShopOffers[oBag].cost);
+        /* Savegame-Limit Flügel 4x */
+        player.diamonds = 1000000; memset(player.inv, 0, sizeof player.inv);
+        for (int i = 0; i < 4; i++) T(ShopBuyOffer(oWing, err, sizeof err));
+        T(!ShopBuyOffer(oWing, err, sizeof err));
+        /* Schriftrolle */
+        T(ShopBuyOffer(oScroll, err, sizeof err));
+        int si = -1; for (int i = 0; i < MAX_INV; i++) if (ICAT(&player.inv[i]) == CAT_SCROLL) si = i;
+        T(si >= 0 && !ScrollActive(SCR_LUCK));
+        T(UseScroll(si) && ScrollActive(SCR_LUCK));
+        long long u1 = player.scrollUntil[SCR_LUCK];
+        { Item s2 = ItemMakeStack(CAT_SCROLL, 0, SCR_LUCK, 1); InvAdd(&s2); for (int i = 0; i < MAX_INV; i++) if (ICAT(&player.inv[i]) == CAT_SCROLL) si = i; UseScroll(si); }
+        T(player.scrollUntil[SCR_LUCK] - u1 == (long long)(cfg.scroll_hours * 3600));
+        gScrollsOff = 1; T(!ScrollActive(SCR_LUCK)); gScrollsOff = 0;
+        T(ChestChance(TIER_NORMAL) == 1.0 || ChestChance(TIER_NORMAL) > 1.0 / TierChestDenominator(TIER_NORMAL));
+        /* Verstärkung */
+        memset(player.inv, 0, sizeof player.inv);
+        Item w = ItemMake(CAT_WEAPON, TIER_NORMAL, 0, 0);
+        T(UpgradeItemPtr(&w) == UP_NO);                                 /* kein Stein */
+        Item st = ItemMakeStack(CAT_STONE, TIER_MAGIC, STONE_WEAPON, 50); InvAdd(&st);
+        T(UpgradeItemPtr(&w) == UP_NO);                                 /* falsche Stufe */
+        st = ItemMakeStack(CAT_STONE, TIER_NORMAL, STONE_WEAPON, 1000); InvAdd(&st);
+        for (int i = 0; i < 3; i++) T(UpgradeItemPtr(&w) == UP_OK);     /* 0..3 = 100 % */
+        T(w.value == 3);
+        int ok = 0, fail = 0; w.value = 19;
+        for (int i = 0; i < 900 && w.value < 20; i++) { int r = UpgradeItemPtr(&w); if (r == UP_OK) ok++; else fail++; }
+        T(w.value >= 20 && fail > 0);
+        T(InvStoneCount(STONE_WEAPON, TIER_NORMAL) == 1000 - 3 - ok - fail);
+        printf(bad ? "SELFTEST: %d FEHLER\n" : "SELFTEST OK\n", bad);
+        return;
+    }
     if (getenv("PANOPTYCUS_SIM")) {                       /* nur simulieren, dann Statistik ausgeben */
         long frames = atol(getenv("PANOPTYCUS_SIM"));
         if (getenv("PANOPTYCUS_SIM_HEROES")) {

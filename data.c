@@ -89,6 +89,60 @@ static int LoadMonsterConf(const char *dir) {
     return confErrors - before;
 }
 
+
+/* ================================================================== */
+/* Shop-Angebote (shop.dat)                                           */
+/* ================================================================== */
+
+enum { SHOPLIM_NONE = 0, SHOPLIM_DAILY, SHOPLIM_WEEKLY, SHOPLIM_MONTHLY, SHOPLIM_SAVEGAME };
+#define MAX_OFFERS 128
+typedef struct {
+    char id[32], path[64], name[64], info[128], give[32];
+    int amount, limKind, limN;
+    long long cost;
+} ShopOffer;
+static ShopOffer ShopOffers[MAX_OFFERS];
+static int ShopOfferCount = 0;
+
+static int LoadShopConf(const char *dir) {
+    int before = confErrors;
+    char path[256]; ConfDoc d;
+    snprintf(path, sizeof path, "%s%sshop.dat", dir, *dir ? "/" : "");
+    ShopOfferCount = 0;
+    if (!ConfLoad(&d, path)) { fprintf(stderr, "Fehler: %s nicht gefunden\n", path); return 1; }
+    int n = ConfSectionCount(&d, "offer");
+    for (int k = 0; k < n && k < MAX_OFFERS; k++) {
+        int s = ConfSection(&d, "offer", k);
+        ShopOffer *o = &ShopOffers[ShopOfferCount];
+        memset(o, 0, sizeof *o);
+        const char *v;
+        v = ConfStr(&d, s, "id", 1);   snprintf(o->id, sizeof o->id, "%s", v ? v : "");
+        v = ConfStr(&d, s, "path", 1); snprintf(o->path, sizeof o->path, "%s", v ? v : "");
+        v = ConfStr(&d, s, "name", 1); snprintf(o->name, sizeof o->name, "%s", v ? v : "?");
+        v = ConfStr(&d, s, "info", 0); snprintf(o->info, sizeof o->info, "%s", v ? v : "");
+        v = ConfStr(&d, s, "give", 1); snprintf(o->give, sizeof o->give, "%s", v ? v : "");
+        o->amount = (int)ConfNum(&d, s, "amount"); if (o->amount < 1) o->amount = 1;
+        o->cost = (long long)ConfNum(&d, s, "cost");
+        v = ConfStr(&d, s, "limit", 1);
+        if (v) {
+            char w[16] = ""; int nn = 0;
+            sscanf(v, "%15s %d", w, &nn);
+            if (!strcmp(w, "none")) o->limKind = SHOPLIM_NONE;
+            else if (!strcmp(w, "daily")) o->limKind = SHOPLIM_DAILY;
+            else if (!strcmp(w, "weekly")) o->limKind = SHOPLIM_WEEKLY;
+            else if (!strcmp(w, "monthly")) o->limKind = SHOPLIM_MONTHLY;
+            else if (!strcmp(w, "savegame")) o->limKind = SHOPLIM_SAVEGAME;
+            else ConfError(&d, 0, "limit '%s' unbekannt (none|daily|weekly|monthly|savegame)", v);
+            o->limN = nn;
+            if (o->limKind != SHOPLIM_NONE && nn < 1) ConfError(&d, 0, "limit '%s': Anzahl fehlt", v);
+        }
+        if (!o->id[0] || !o->path[0]) { ConfError(&d, 0, "Angebot %d: id/path fehlt", k + 1); continue; }
+        ShopOfferCount++;
+    }
+    ConfFree(&d);
+    return confErrors - before;
+}
+
 /* ================================================================== */
 /* Kartenvorlagen, Kapitel (maps.dat)                                 */
 /* ================================================================== */

@@ -145,8 +145,15 @@ typedef struct {
 } Instance;
 
 /* ---- Spieler ---- */
+/* Kauf-Zähler eines Shop-Angebots (für Limits): per = Periode (SHOPLIM_*), n = Käufe in der laufenden Periode */
+typedef struct { char id[32]; unsigned short n; unsigned char per, pad; } ShopCount;
+#define MAX_SHOP_COUNTS 128
 typedef struct {
     double gold;
+    long long diamonds;
+    long long scrollUntil[SCR_COUNT];  /* Unix-Zeit (Sekunden), bis wann die Schriftrolle wirkt; aktiv <=> in der Zukunft */
+    int    dayStamp, weekStamp, monthStamp;   /* lokale Tages-/Wochen-/Monatsnummer des letzten Shop-Besuchs (Limit-Rücksetzung) */
+    ShopCount shopCounts[MAX_SHOP_COUNTS];
     int    level;
     double xp;
     Item   inv[MAX_INV];

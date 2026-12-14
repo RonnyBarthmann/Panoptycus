@@ -292,7 +292,7 @@ static void DrawFloatTexts(int in, double cx, double cy) {
     }
 }
 
-static const char *HeroWingsTier(const Hero *H) { return H->equip[EQ_WINGS].cat == CAT_WINGS ? TierName(H->equip[EQ_WINGS].tier) : NULL; }
+static const char *HeroWingsTier(const Hero *H) { return ICAT(&H->equip[EQ_WINGS]) == CAT_WINGS ? TierName(ITIER(&H->equip[EQ_WINGS])) : NULL; }
 
 static void DrawHeroFigure(int h) {
     Hero *H = &heroes[h];
@@ -303,7 +303,7 @@ static void DrawHeroFigure(int h) {
     DrawGlow(x0, y0, 70, CLASS_COLORS[H->class % CLASS_COUNT], dead ? 60 : 140);
     /* Flügel nur mit ausgerüsteten Flügeln, getönt in der Tier-Farbe */
     if (HeroWingsTier(H)) {
-        unsigned int wc = TierColor(H->equip[EQ_WINGS].tier);
+        unsigned int wc = TierColor(ITIER(&H->equip[EQ_WINGS]));
         for (int side = 0; side < 2; side++) {
             double x = side ? 20 : -20, y = 40;
             double sw = H->walking ? sin(H->walkCycle / 10) * 10 : 0;
@@ -327,7 +327,7 @@ static void DrawHeroFigure(int h) {
     int wic = WEAPON_ICON[H->class % CLASS_COUNT];
     DrawImageRotated(UiIcon[wic], (int)((x0 + rx) * scale), (int)((y0 + ry) * scale), ang + aSw + (H->attacking ? sin((double)H->attackCycle / (H->attackTotal ? H->attackTotal : 1) * M_PIMALDAUMEN) * 50 : 0), 2.2 * scale);
     DrawSpriteTint(Tex_handR, x0 + rx, y0 + ry, ang + aSw, 0.5, 0xFFFFFF, alpha);
-    if (H->equip[EQ_OFFHAND].cat == CAT_OFFHAND) {
+    if (ICAT(&H->equip[EQ_OFFHAND]) == CAT_OFFHAND) {
         double ox = -48, oy = -8; rotate_point(&ox, &oy, ang);
         DrawImageRotated(UiIcon[OFFHAND_ICON[H->class % CLASS_COUNT]], (int)((x0 + ox + lx * 0.2) * scale), (int)((y0 + oy + ly * 0.2) * scale), ang, 1.1 * scale);
     }
@@ -428,10 +428,10 @@ static void DrawHud(int h, double u) {
         char k[12]; snprintf(k, sizeof k, "%d", s + 1);
         UiText(x + 4 * u, L.skillY + 2 * u, 22 * u, 0x000000, k);
         /* Trank mit Dauerwirkung: Restdauer als Balken + Sekunden, solange der Buff läuft */
-        if (!ItemIsEmpty(p) && p->cat == CAT_POTION && (p->kind == POT_SPEED || p->kind == POT_ARMOR || p->kind == POT_ATKSPEED)) {
-            int b = p->kind == POT_SPEED ? BUFF_SPEED : p->kind == POT_ARMOR ? BUFF_ARMOR : BUFF_ATKSPEED;
+        if (!ItemIsEmpty(p) && ICAT(p) == CAT_POTION && (IKIND(p) == POT_SPEED || IKIND(p) == POT_ARMOR || IKIND(p) == POT_ATKSPEED)) {
+            int b = IKIND(p) == POT_SPEED ? BUFF_SPEED : IKIND(p) == POT_ARMOR ? BUFF_ARMOR : BUFF_ATKSPEED;
             if (H->buffF[b] > 0) {
-                int mx = PotionDurationFrames(p->tier); if (mx < H->buffF[b]) mx = H->buffF[b];
+                int mx = PotionDurationFrames(ITIER(p)); if (mx < H->buffF[b]) mx = H->buffF[b];
                 double f = (double)H->buffF[b] / mx;
                 UiFillA(x, L.skillY, L.size, L.size * (1.0 - f), 0x000000, 120);      /* abgelaufener Teil dunkel von oben */
                 UiFill(x + 2, L.skillY + L.size - 9 * u, L.size - 4, 7 * u, 0x302820);

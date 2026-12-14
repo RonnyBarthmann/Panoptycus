@@ -16,7 +16,7 @@
 #  potion_cost           Ladung (von 100), die ein Schluck verbraucht
 #  potion_refill         Ladung, die ein Kill zurückgibt
 #  craft_base/craft_step Materialmenge beim Herstellen: base + step * Nummer der Waffe/Rüstung in der Stufe
-#  craft_simple          Materialmenge für Sekundärwaffen und Taschen
+#  craft_simple          Materialmenge für Sekundärwaffen und Beutel
 #  craft_potion          Materialmenge für Tränke
 #  value_mul             Wertfaktor der Stufe (Verkauf/Herstellkosten)
 #  material_value        Wert eines Materials dieser Stufe

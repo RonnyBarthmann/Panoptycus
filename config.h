@@ -117,11 +117,10 @@ int         ConfParseNums(const char *s, double *out, int max);
  X(chest_base_capacity,   10,   0, 1e6, 0, "Kisten und Items", "Kistenkapazität eines Helden ohne Ausrüstung") \
  X(chest_item_percent,    15,   0,  100, 0, "Kisten und Items", "Wahrscheinlichkeit (%), dass eine Kiste ein Item statt Material enthält") \
  X(chest_wings_den,      400,   1, 1e9, 0, "Kisten und Items", "Flügel: 1 von x Kisten (extrem selten)") \
- X(level_skip_chance,     20,   0,  100, 0, "Kisten und Items", "Chance (%) beim Verbessern von Level 19 direkt auf 21 zu springen") \
+ X(level_skip_chance,     20,   0,  100, 0, "Kisten und Items", "Chance (%), dass eine gelungene Verstärkung von Level 19 direkt auf 21 springt") \
  X(sell_factor,         0.35,   0,  100, 0, "Kisten und Items", "Verkaufswert = Basiswert * Faktor") \
  X(craft_gold_factor,    0.5,   0,  100, 0, "Kisten und Items", "Gold-Kosten beim Herstellen (Anteil des Basiswerts)") \
- X(upgrade_gold_factor,  0.5,   0,  100, 0, "Kisten und Items", "Gold-Kosten beim Verbessern (Anteil des Basiswerts)") \
- X(upgrade_gold_growth, 1.35,   1,  100, 0, "Kisten und Items", "Verteuerung je Item-Level beim Verbessern") \
+ X(scroll_hours,           3,   0,  720, 0, "Kisten und Items", "Wirkdauer einer Schriftrolle in Stunden (Echtzeit; mehrere addieren sich)") \
  X(loot_w_weapon,         20,   0, 1e6, 0, "Kisten und Items", "Gewicht Waffen bei Item-Drops") \
  X(loot_w_offhand,         8,   0, 1e6, 0, "Kisten und Items", "Gewicht Sekundärwaffen") \
  X(loot_w_helm,            8,   0, 1e6, 0, "Kisten und Items", "Gewicht Helme") \
@@ -168,6 +167,9 @@ const char *PathSave(void);
 #define HERO_UNLOCK_MAX 15
 extern int cfgHeroUnlock[HERO_UNLOCK_MAX];
 extern int cfgHeroUnlockN;
+/* Erfolgschance (%) beim Verstärken je bisherigem Item-Level 0..19 (upgrade_chances = a,b,c,...) */
+#define UPGRADE_LEVELS 20
+extern double cfgUpChance[UPGRADE_LEVELS];
 extern int gDebugFlag;                 /* --debug auf der Kommandozeile */
 #define DebugMode() (gDebugFlag || cfg.debug != 0)
 int  CfgSave(const char *path);                      /* schreibt game.conf mit Kommentaren */

@@ -218,6 +218,7 @@ const char *PathSave(void) { return pathSave; }
 Cfg cfg;
 int cfgHeroUnlock[HERO_UNLOCK_MAX] = { 2, 3, 5, 10, 13, 16, 20, 25, 30, 35, 40, 50, 60, 70, 80 };
 int cfgHeroUnlockN = HERO_UNLOCK_MAX;
+double cfgUpChance[UPGRADE_LEVELS] = { 100, 100, 100, 100, 80, 75, 70, 65, 60, 50, 40, 30, 25, 20, 10, 9, 8, 7, 5, 3 };
 int gDebugFlag = 0;
 CfgDef cfgDefs[] = {
 #define X(n, d, mi, ma, r, g, desc) { #n, &cfg.n, d, mi, ma, r, g, desc, mi, ma, 1 },
@@ -271,6 +272,17 @@ int CfgLoad(const char *path) {
         if (!strcmp(d.e[i].key, "renderHeight")) snprintf(d.e[i].key, sizeof d.e[i].key, "render_height");
         if (!strcmp(d.e[i].key, "renderDistance")) snprintf(d.e[i].key, sizeof d.e[i].key, "render_distance");
         if (!strcmp(d.e[i].key, "hero_slots_start") || !strcmp(d.e[i].key, "hero_slots_max")) continue;   /* abgelöst durch hero_unlock_levels */
+        if (!strcmp(d.e[i].key, "upgrade_gold_factor") || !strcmp(d.e[i].key, "upgrade_gold_growth")) continue;   /* abgelöst durch Verstärkungssteine */
+        if (!strcmp(d.e[i].key, "upgrade_chances")) {
+            int n = 0; const char *p = d.e[i].val;
+            while (*p && n < UPGRADE_LEVELS) {
+                char *end; double v = strtod(p, &end);
+                if (end == p) break;
+                cfgUpChance[n++] = v < 0 ? 0 : v > 100 ? 100 : v;
+                p = end; while (*p == ',' || *p == ' ' || *p == '\t') p++;
+            }
+            continue;
+        }
         if (!strcmp(d.e[i].key, "hero_unlock_levels")) {
             int n = 0; const char *p = d.e[i].val;
             while (*p && n < HERO_UNLOCK_MAX) {
@@ -300,9 +312,12 @@ int CfgSave(const char *path) {
                "# Einstellungen, die im Spiel unter \"Einstellungen\" änderbar sind, haben einen\n"
                "# sinnvollen Bereich: name_min / name_max / name_step (Schrittweite). Werte außerhalb des Bereichs werden\n"
                "# aus dieser Datei unverändert übernommen und erst korrigiert, wenn sie im Spiel geändert werden.\n"
-               "# Weitere Dateien im Ordner data/: strength.dat, tiers.dat, monsters.dat, maps.dat\n");
+               "# Weitere Dateien im Ordner data/: strength.dat, tiers.dat, monsters.dat, shop.dat, maps.dat\n");
     fprintf(f, "\n# ---- Helden ----\n# Mindest-Spielerlevel für den zweiten, dritten, ... Helden (höchstens %d Werte; der erste Held ist von Anfang an da)\nhero_unlock_levels = ", HERO_UNLOCK_MAX);
     for (int i = 0; i < cfgHeroUnlockN; i++) fprintf(f, "%s%d", i ? "," : "", cfgHeroUnlock[i]);
+    fprintf(f, "\n");
+    fprintf(f, "\n# ---- Verstärken ----\n# Erfolgschance (%%) beim Verstärken eines Items mit bisherigem Item-Level 0, 1, ... 19 (genau %d Werte)\nupgrade_chances = ", UPGRADE_LEVELS);
+    for (int i = 0; i < UPGRADE_LEVELS; i++) fprintf(f, "%s%.10g", i ? "," : "", cfgUpChance[i]);
     fprintf(f, "\n");
     const char *group = "";
     for (int i = 0; i < cfgCount; i++) {

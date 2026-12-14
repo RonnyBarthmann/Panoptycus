@@ -184,7 +184,8 @@ enum {
     IC_SHIELD, IC_ORB, IC_QUIVER, IC_THROWAXE, IC_THROWDAGGER, IC_RATTLE, IC_BOOK,
     IC_HELM, IC_ARMOR, IC_GLOVES, IC_BOOTS, IC_BAG, IC_RING, IC_RING1, IC_RING2, IC_RING3, IC_NECK, IC_NECK1, IC_NECK2, IC_NECK3,
     IC_POT_RED, IC_POT_BLUE, IC_POT_GREEN, IC_POT_GRAY, IC_POT_YELLOW,
-    IC_WINGS, IC_ORE, IC_WOOD, IC_LEATHER, IC_ESSENCE, IC_CHESTBOX, IC_COUNT
+    IC_WINGS, IC_ORE, IC_WOOD, IC_LEATHER, IC_ESSENCE, IC_CHESTBOX,
+    IC_STONE, IC_STONE1, IC_STONE2, IC_SCROLL, IC_SCROLL1, IC_SCROLL2, IC_SCROLL3, IC_DIAMOND, IC_COUNT
 };
 
 /* Edelsteinfarben je Schmuckart: Krieger hellblau, Assassine lila, Elementar hellgrün, Leben rubinrot */
@@ -261,6 +262,15 @@ static void IcDraw(int id) {
     case IC_WOOD:   IcRect(10, 18, 42, 13, WOODC); IcCircle(52, 24, 7, 0xC9A06A); IcRect(14, 36, 42, 13, 0x9C6A35); IcCircle(14, 42, 7, 0xC9A06A); break;
     case IC_LEATHER:IcRect(14, 14, 36, 36, 0xB98050); IcRect(14, 14, 36, 8, 0x9C6A35); for (int i = 0; i < 5; i++) IcCircle(18 + i * 7, 44, 1, 0xF5E6C8); break;
     case IC_ESSENCE:IcCircle(32, 40, 15, 0xB070F0); IcLine(32, 8, 20, 32, 3, 0xB070F0); IcLine(32, 8, 44, 32, 3, 0xB070F0); IcCircle(27, 36, 4, 0xFFFFFF); break;
+    case IC_STONE: case IC_STONE1: case IC_STONE2: {        /* Verstärkungsstein: Kristall (Waffe rot, Rüstung blau, Schmuck grün) */
+        static const unsigned col[3] = { 0xE05048, 0x4880E8, 0x50C860 };
+        unsigned c = col[id - IC_STONE];
+        IcCircle(32, 36, 17, 0x8A8F9C); IcRect(26, 14, 12, 22, c); IcCircle(32, 14, 6, c); IcCircle(32, 40, 10, c); IcCircle(28, 32, 3, 0xFFFFFF); break; }
+    case IC_SCROLL: case IC_SCROLL1: case IC_SCROLL2: case IC_SCROLL3: {   /* Erkundung grün, Erfahrung blau, Glück gold, Überfluss rot */
+        static const unsigned col[4] = { 0x40B050, 0x4070E0, 0xF0C030, 0xD04040 };
+        IcRect(14, 16, 36, 32, 0xF5E6C8); IcRect(10, 12, 8, 40, 0xD8BE8C); IcRect(46, 12, 8, 40, 0xD8BE8C);
+        IcCircle(32, 32, 7, col[id - IC_SCROLL]); IcLine(22, 22, 42, 22, 1, 0x806040); IcLine(22, 42, 42, 42, 1, 0x806040); break; }
+    case IC_DIAMOND: IcRect(18, 20, 28, 10, 0x70D8F8); IcRect(24, 30, 16, 8, 0x50B8E8); IcRect(28, 38, 8, 8, 0x40A0D8); IcLine(18, 22, 32, 46, 1, 0xFFFFFF); break;
     case IC_CHESTBOX:IcRect(8, 28, 48, 26, 0x8A5A2B); IcRect(8, 14, 48, 16, 0xA9743C); IcRect(28, 14, 8, 40, GOLDC); IcCircle(32, 32, 4, 0x3A2A1A); break;
     }
 }
@@ -285,19 +295,21 @@ static const int MATERIAL_ICON[MAT_COUNT]  = { IC_ORE, IC_WOOD, IC_LEATHER, IC_E
 static const int POTION_ICON[POT_COUNT]    = { IC_POT_RED, IC_POT_BLUE, IC_POT_GREEN, IC_POT_GRAY, IC_POT_YELLOW };
 
 static int ItemIconId(const Item *it) {
-    switch (it->cat) {
-    case CAT_WEAPON:   return WEAPON_ICON[it->kind % CLASS_COUNT];
-    case CAT_OFFHAND:  return OFFHAND_ICON[it->kind % CLASS_COUNT];
+    switch (ICAT(it)) {
+    case CAT_WEAPON:   return WEAPON_ICON[IKIND(it) % CLASS_COUNT];
+    case CAT_OFFHAND:  return OFFHAND_ICON[IKIND(it) % CLASS_COUNT];
     case CAT_HELM:     return IC_HELM;
     case CAT_CHEST:    return IC_ARMOR;
     case CAT_GLOVES:   return IC_GLOVES;
     case CAT_BOOTS:    return IC_BOOTS;
     case CAT_BAG:      return IC_BAG;
-    case CAT_NECKLACE: return IC_NECK + it->kind % 4;
-    case CAT_RING:     return IC_RING + it->kind % 4;
-    case CAT_POTION:   return POTION_ICON[it->kind % POT_COUNT];
+    case CAT_NECKLACE: return IC_NECK + IKIND(it) % 4;
+    case CAT_RING:     return IC_RING + IKIND(it) % 4;
+    case CAT_POTION:   return POTION_ICON[IKIND(it) % POT_COUNT];
     case CAT_WINGS:    return IC_WINGS;
-    case CAT_MATERIAL: return MATERIAL_ICON[it->kind % MAT_COUNT];
+    case CAT_MATERIAL: return MATERIAL_ICON[IKIND(it) % MAT_COUNT];
+    case CAT_STONE:    return IC_STONE + IKIND(it) % STONE_COUNT;
+    case CAT_SCROLL:   return IC_SCROLL + IKIND(it) % SCR_COUNT;
     }
     return -1;
 }
@@ -315,21 +327,21 @@ static void UiItemIcon(double x, double y, double size, const Item *it) {
         UiFill(x, y, size, size, 0xA89880);
         return;
     }
-    UiFill(x - 2, y - 2, size + 4, size + 4, TierColorDark(it->tier));
-    UiFill(x, y, size, size, TierColor(it->tier));
+    UiFill(x - 2, y - 2, size + 4, size + 4, TierColorDark(ITIER(it)));
+    UiFill(x, y, size, size, TierColor(ITIER(it)));
     int ic = ItemIconId(it);
     if (ic >= 0) DrawImage(UiIcon[ic], (int)((x + size * 0.08) * scale), (int)((y + size * 0.08) * scale),
                            (int)(size * 0.84 * scale), (int)(size * 0.84 * scale));
-    if (it->cat == CAT_POTION) {   /* Füllstand */
+    if (ICAT(it) == CAT_POTION) {   /* Füllstand */
         UiFill(x + 3, y + size - 8, size - 6, 5, 0x302820);
-        UiFill(x + 3, y + size - 8, (size - 6) * it->count / 100.0, 5, 0x40D060);
+        UiFill(x + 3, y + size - 8, (size - 6) * PotionCharge(it) / 100.0, 5, 0x40D060);
     }
     char b[16];
-    if (it->cat == CAT_MATERIAL && it->count > 1) {
-        snprintf(b, sizeof b, "%d", it->count);
+    if ((ICAT(it) == CAT_MATERIAL || ICAT(it) == CAT_STONE || ICAT(it) == CAT_SCROLL) && it->value > 1) {
+        snprintf(b, sizeof b, "%d", it->value);
         UiTextR(x + size - 3, y + size - size * 0.34, size * 0.30, 0x000000, b);
-    } else if (it->level > 0 && it->cat != CAT_POTION) {
-        snprintf(b, sizeof b, "+%d", it->level);
+    } else if (it->value > 0 && ItemStoneKind(it) >= 0) {
+        snprintf(b, sizeof b, "+%d", it->value);
         UiTextR(x + size - 3, y + 2, size * 0.28, 0x000000, b);
     }
 }
@@ -363,7 +375,7 @@ static void UiDrawTooltip(void) {
     if (y < 4) y = 4;
     UiFill(x - 3, y - 3, w + 6, h + 6, COL_INK);
     UiFill(x, y, w, h, COL_PARCH_L);
-    UiFill(x, y, w, 40, TierColor(uiTipItem->tier));
+    UiFill(x, y, w, 40, TierColor(ITIER(uiTipItem)));
     UiText(x + 12, y + 6, 26, 0x000000, name);
     for (int i = 0; i < n; i++) {
         unsigned col = COL_INK;

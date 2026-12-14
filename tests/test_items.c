@@ -31,12 +31,12 @@ int main(void) {
     Item pot  = ItemMake(CAT_POTION, TIER_BOSS, POT_MANA, 0); CHECK(ItemRequiredLevel(&pot) == 1);
 
     /* Level 19 -> 21 Sprung */
-    Item s = ItemMake(CAT_WEAPON, TIER_NORMAL, 0, 0); s.level = 19;
+    Item s = ItemMake(CAT_WEAPON, TIER_NORMAL, 0, 0); s.value = 19;
     CHECK(ItemLevelUp(&s, 0) == 21);
-    s.level = 19; CHECK(ItemLevelUp(&s, 99) == 20);
+    s.value = 19; CHECK(ItemLevelUp(&s, 99) == 20);
     CHECK(!ItemCanLevel(&s));
-    s.level = 21; CHECK(!ItemCanLevel(&s));
-    s.level = 5; CHECK(ItemLevelUp(&s, 0) == 6);
+    s.value = 21; CHECK(!ItemCanLevel(&s));
+    s.value = 5; CHECK(ItemLevelUp(&s, 0) == 6);
 
     /* Halskette = 2 Ringe */
     Item rg = ItemMake(CAT_RING, TIER_RARE, JEW_WARRIOR, 0), nk = ItemMake(CAT_NECKLACE, TIER_RARE, JEW_WARRIOR, 0);
@@ -51,7 +51,7 @@ int main(void) {
     Recipe rc;
     CHECK(!ItemRecipe(&ring, &rc)); CHECK(!ItemRecipe(&wing, &rc));
     Item bw = ItemMake(CAT_WEAPON, TIER_BOSS, CLASS_Mage, 0);
-    CHECK(ItemRecipe(&bw, &rc) && rc.mats[0].tier == TIER_BOSS);   /* Boss-Waffe braucht Boss-Material */
+    CHECK(ItemRecipe(&bw, &rc) && ITIER(&rc.mats[0]) == TIER_BOSS);   /* Boss-Waffe braucht Boss-Material */
 
     /* Wachstum: Waffen-Stärke monoton in Level und Slot (je Tier) */
     for (int slot = 0; slot < 24; slot++) for (int l = 1; l <= 21; l++) CHECK(TableStrength(slot, l) >= TableStrength(slot, l-1));
@@ -59,14 +59,28 @@ int main(void) {
     CHECK(MonsterBaseHP(100) > 1e6 * 5 && MonsterBaseHP(1) < 100);
     CHECK(HeroSlotsForPlayerLevel(1) == 1 && HeroSlotsForPlayerLevel(5) == 4 && HeroSlotsForPlayerLevel(100) == 16);
 
+    /* Item-Strings */
+    CHECK(sizeof(Item) == 34);
+    { Item k = ItemMake(CAT_WEAPON, TIER_NORMAL, CLASS_Knight, 6); CHECK(!strcmp(k.id, "sword_normal_25")); CHECK(ICAT(&k) == CAT_WEAPON && IIDX(&k) == 6); }
+    { Item k = ItemMake(CAT_RING, TIER_RARE, JEW_LIFE, 0); CHECK(!strcmp(k.id, "ring_life_rare")); }
+    { Item k = ItemMakeStack(CAT_SCROLL, 0, SCR_LUCK, 3); CHECK(!strcmp(k.id, "scroll_luck") && k.value == 3 && ItemIsStackable(&k)); }
+    { Item k = ItemMakeStack(CAT_STONE, TIER_MAGIC, STONE_ARMOR, 5); CHECK(!strcmp(k.id, "stone_armor_magic")); }
+    { Item k; memset(&k, 0, sizeof k); ItemSetId(&k, "bogus_item"); CHECK(ItemIsUnknown(&k) && ICAT(&k) == CAT_NONE); }
+    /* Verstärkung: Stein-Art je Kategorie, Erfolgschancen aus der Konfiguration */
+    { Item k = ItemMake(CAT_OFFHAND, TIER_NORMAL, 0, 0); CHECK(ItemStoneKind(&k) == STONE_WEAPON);
+      Item h = ItemMake(CAT_HELM, TIER_NORMAL, 0, 0); CHECK(ItemStoneKind(&h) == STONE_ARMOR);
+      Item r2 = ItemMake(CAT_NECKLACE, TIER_NORMAL, 0, 0); CHECK(ItemStoneKind(&r2) == STONE_JEWELRY);
+      Item bg = ItemMake(CAT_BAG, TIER_NORMAL, 0, 0); CHECK(ItemStoneKind(&bg) < 0 && !ItemCanLevel(&bg));
+      k.value = 3; CHECK(ItemUpgradeChance(&k) == 100); k.value = 9; CHECK(ItemUpgradeChance(&k) == 50); k.value = 19; CHECK(ItemUpgradeChance(&k) == 3); }
+
     /* Kisten-Loot: Tier bleibt erhalten, Mindestlevel wird respektiert */
     srand(1);
     int items = 0, mats = 0;
     for (int i = 0; i < 20000; i++) {
         Item it = ChestLoot(TIER_RARE, 45);
-        CHECK(it.tier == TIER_RARE);
-        if (it.cat == CAT_MATERIAL) mats++; else items++;
-        if (it.cat == CAT_WEAPON || (it.cat >= CAT_HELM && it.cat <= CAT_BOOTS)) CHECK(ItemRequiredLevel(&it) <= 45);
+        CHECK(ITIER(&it) == TIER_RARE);
+        if (ICAT(&it) == CAT_MATERIAL) mats++; else items++;
+        if (ICAT(&it) == CAT_WEAPON || (ICAT(&it) >= CAT_HELM && ICAT(&it) <= CAT_BOOTS)) CHECK(ItemRequiredLevel(&it) <= 45);
     }
     printf("Kisten: %d Items, %d Materialien (Items seltener: %s)\n", items, mats, items < mats ? "ja" : "NEIN");
     CHECK(items < mats);

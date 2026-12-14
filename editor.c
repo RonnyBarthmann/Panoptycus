@@ -56,20 +56,40 @@ static int EdKindMax(int cat) {
     case CAT_RING: case CAT_NECKLACE:  return JEW_COUNT - 1;
     case CAT_POTION:                   return POT_COUNT - 1;
     case CAT_MATERIAL:                 return MAT_COUNT - 1;
+    case CAT_STONE:                    return STONE_COUNT - 1;
+    case CAT_SCROLL:                   return SCR_COUNT - 1;
     }
     return 0;
 }
+static int EdHasTier(int cat) { return cat != CAT_SCROLL && cat != CAT_NONE; }
+static int EdIsStack(int cat) { return cat == CAT_MATERIAL || cat == CAT_STONE || cat == CAT_SCROLL; }
+/* baut das Item aus Kategorie/Stufe/Art/Nummer/Wert neu (alles wird auf Gültiges geklemmt) */
+static Item EdBuild(int cat, int tier, int kind, int idx, int value) {
+    Item r; memset(&r, 0, sizeof r);
+    if (cat <= CAT_NONE || cat >= CAT_COUNT) return r;
+    if (tier < 0) tier = 0;
+    if (tier >= TIER_COUNT) tier = TIER_COUNT - 1;
+    if (!EdHasTier(cat)) tier = 0;
+    if (kind < 0) kind = 0;
+    if (kind > EdKindMax(cat)) kind = EdKindMax(cat);
+    if (EdHasIdx(cat)) { int n = TierSlotCount(tier); if (idx >= n) idx = n - 1; if (idx < 0) idx = 0; }
+    else idx = 0;
+    if (EdIsStack(cat)) {
+        if (value < 1) value = 1;
+        if (value > STACK_MAX) value = STACK_MAX;
+        return ItemMakeStack(cat, tier, kind, value);
+    }
+    r = ItemMake(cat, tier, kind, idx);
+    if (r.id[0] == 0) return r;
+    if (cat == CAT_POTION) { if (value < 0) value = 0; if (value > POTION_FULL) value = POTION_FULL; r.value = (unsigned short)value; }
+    else if (EdHasLevel(cat)) { if (value < 0) value = 0; if (value > ITEM_MAX_LEVEL) value = ITEM_MAX_LEVEL; r.value = (unsigned short)value; }
+    else r.value = 0;
+    return r;
+}
 /* bringt ein Item in einen gültigen Zustand */
 static void EdNormalize(Item *it) {
-    if (it->cat == CAT_NONE || it->cat >= CAT_COUNT) { memset(it, 0, sizeof *it); return; }
-    if (it->tier >= TIER_COUNT) it->tier = TIER_COUNT - 1;
-    if (it->kind > EdKindMax(it->cat)) it->kind = (unsigned char)EdKindMax(it->cat);
-    if (EdHasIdx(it->cat)) { int n = TierSlotCount(it->tier); if (it->idx >= n) it->idx = (unsigned char)(n - 1); }
-    else it->idx = 0;
-    if (!EdHasLevel(it->cat)) it->level = 0; else if (it->level > ITEM_MAX_LEVEL) it->level = ITEM_MAX_LEVEL;
-    if (it->cat == CAT_POTION) { if (it->count > 100) it->count = 100; }
-    else if (it->cat == CAT_MATERIAL) { if (it->count < 1) it->count = 1; }
-    else it->count = 1;
+    if (ItemIsEmpty(it) || ICAT(it) == CAT_NONE) return;     /* leer oder unbekannt: unverändert */
+    *it = EdBuild(ICAT(it), ITIER(it), IKIND(it), IIDX(it), it->value);
 }
 
 /* markierter Slot (NULL, wenn keiner) und ob er den Editor-Slot-Inhalt annimmt */
@@ -128,42 +148,45 @@ static void EdItemEditor(double x0, double y0, int allowMaterial) {
     double y = y0 + 256, lw = 150, w = 300;
     if (UiButtonEx(x0 + 24, y, 200, 40, "Leeren", 1, 0xE8B0A8)) memset(&edItem, 0, sizeof edItem);
     y += 56;
-    int cat = edItem.cat;
+    int cat = ICAT(&edItem);
     if (EdSel(x0 + 24, y, lw, w, "Kategorie", &cat, 0, CAT_COUNT - 1, cat == CAT_NONE ? "(leer)" : CategoryName(cat))) {
-        edItem = cat == CAT_NONE ? (Item){0} : ItemMake(cat, edItem.tier, 0, 0);
-        if (cat == CAT_MATERIAL) edItem.count = 1;
+        edItem = EdBuild(cat, ITIER(&edItem), 0, 0, EdIsStack(cat) ? 1 : (cat == CAT_POTION ? POTION_FULL : 0));
     }
     y += 52;
-    if (edItem.cat != CAT_NONE) {
-        int t = edItem.tier;
-        if (EdSel(x0 + 24, y, lw, w, "Stufe", &t, 0, TIER_COUNT - 1, TierName(t))) edItem.tier = (unsigned char)t;
-        y += 52;
-        int cmax = EdKindMax(edItem.cat);
+    if (ICAT(&edItem) != CAT_NONE) {
+        int t = ITIER(&edItem);
+        if (EdHasTier(ICAT(&edItem))) {
+            if (EdSel(x0 + 24, y, lw, w, "Stufe", &t, 0, TIER_COUNT - 1, TierName(t))) edItem = EdBuild(ICAT(&edItem), t, IKIND(&edItem), IIDX(&edItem), edItem.value);
+            y += 52;
+        }
+        int cmax = EdKindMax(ICAT(&edItem));
         if (cmax > 0) {
-            int k = edItem.kind; const char *kn = "";
+            int k = IKIND(&edItem); const char *kn = "";
             const char *klabel = "Art";
-            switch (edItem.cat) {
+            switch (ICAT(&edItem)) {
             case CAT_WEAPON: case CAT_OFFHAND: kn = ClassName(k); klabel = "Klasse"; break;
             case CAT_RING: kn = JewelryName(k, 0); break;
             case CAT_NECKLACE: kn = JewelryName(k, 1); break;
             case CAT_POTION: kn = PotionName(k); break;
             case CAT_MATERIAL: kn = MaterialName(k); break;
+            case CAT_STONE: kn = StoneName(k); break;
+            case CAT_SCROLL: kn = ScrollName(k); break;
             }
-            if (EdSel(x0 + 24, y, lw, w, klabel, &k, 0, cmax, kn)) edItem.kind = (unsigned char)k;
+            if (EdSel(x0 + 24, y, lw, w, klabel, &k, 0, cmax, kn)) edItem = EdBuild(ICAT(&edItem), ITIER(&edItem), k, IIDX(&edItem), edItem.value);
             y += 52;
         }
-        if (EdHasIdx(edItem.cat)) {
-            int n = TierSlotCount(edItem.tier), ix = edItem.idx; char b[32];
+        if (EdHasIdx(ICAT(&edItem))) {
+            int n = TierSlotCount(ITIER(&edItem)), ix = IIDX(&edItem); char b[32];
             snprintf(b, sizeof b, "%d von %d", ix + 1, n);
-            if (EdSel(x0 + 24, y, lw, w, "Nummer", &ix, 0, n - 1, b)) edItem.idx = (unsigned char)ix;
+            if (EdSel(x0 + 24, y, lw, w, "Nummer", &ix, 0, n - 1, b)) edItem = EdBuild(ICAT(&edItem), ITIER(&edItem), IKIND(&edItem), ix, edItem.value);
             y += 52;
         }
-        if (EdHasLevel(edItem.cat)) {
-            EdNum(9001, x0 + 24, y, lw, 150, "Item-Level", T_UC, &edItem.level, 0, ITEM_MAX_LEVEL);
+        if (EdHasLevel(ICAT(&edItem))) {
+            EdNum(9001, x0 + 24, y, lw, 150, "Item-Level", T_US, &edItem.value, 0, ITEM_MAX_LEVEL);
             y += 52;
         }
-        if (edItem.cat == CAT_POTION) { EdNum(9002, x0 + 24, y, lw, 150, "Ladung (0-100)", T_US, &edItem.count, 0, 100); y += 52; }
-        if (edItem.cat == CAT_MATERIAL) { EdNum(9003, x0 + 24, y, lw, 150, "Anzahl", T_US, &edItem.count, 1, 65535); y += 52; }
+        if (ICAT(&edItem) == CAT_POTION) { EdNum(9002, x0 + 24, y, lw, 150, "Ladung (65535=100%)", T_US, &edItem.value, 0, POTION_FULL); y += 52; }
+        if (EdIsStack(ICAT(&edItem))) { EdNum(9003, x0 + 24, y, lw, 150, "Anzahl", T_US, &edItem.value, 1, STACK_MAX); y += 52; }
     }
     EdNormalize(&edItem);
     /* Hinweis zu den Mindest-Leveln */
@@ -210,6 +233,8 @@ static void EdSanitize(void) {
     if (player.level < 1) player.level = 1;
     if (player.level > PLAYER_MAX_LEVEL) player.level = PLAYER_MAX_LEVEL;
     if (player.gold < 0) player.gold = 0;
+    if (player.diamonds < 0) player.diamonds = 0;
+    for (int k = 0; k < SCR_COUNT; k++) if (player.scrollUntil[k] < 0) player.scrollUntil[k] = 0;
     if (player.activeLayout < 0 || player.activeLayout >= LAYOUT_COUNT) player.activeLayout = 0;
     for (int l = 0; l < LAYOUT_COUNT; l++) for (int c = 0; c < 4; c++) {
         int h = player.layouts[l][c];
@@ -360,7 +385,7 @@ static void EdHeroMetaView(void) {
     EdCheck(x, y, "Nur Hauptweg (keine Abzweige)", &H->mainOnly); y += 52;
     /* Warnungen */
     for (int s = EQ_WEAPON; s <= EQ_OFFHAND; s++)
-        if (!ItemIsEmpty(&H->equip[s]) && H->equip[s].kind != H->class) { UiText(x, y, 18, COL_BAD, s == EQ_WEAPON ? "Achtung: Waffe passt nicht zur Klasse." : "Achtung: Nebenhand passt nicht zur Klasse."); y += 26; }
+        if (!ItemIsEmpty(&H->equip[s]) && IKIND(&H->equip[s]) != H->class) { UiText(x, y, 18, COL_BAD, s == EQ_WEAPON ? "Achtung: Waffe passt nicht zur Klasse." : "Achtung: Nebenhand passt nicht zur Klasse."); y += 26; }
     y += 10;
     UiText(x, y, 16, COL_MUTED, "Nicht editierbar (werden beim Laden neu berechnet):");
     UiText(x, y + 22, 16, COL_MUTED, "Position, Leben/Mana, Abklingzeiten, Buffs.");
@@ -414,6 +439,7 @@ static void EdPlayerMetaView(void) {
     UiPanelTitle(10, 90, 620, "Allgemein / Shop"); UiPanelTitle(640, 90, 1270, "Anordnungen und Karten");
     double x = 30, y = 148;
     EdNum(2001, x, y, 190, 200, "Gold", T_DBL, &player.gold, 0, 1e18); y += 52;
+    EdNum(2010, x, y, 190, 200, "Diamanten", T_LONG, &player.diamonds, 0, 9e15); y += 52;
     EdNum(2002, x, y, 190, 120, "Spieler-Level", T_INT, &player.level, 1, PLAYER_MAX_LEVEL);
     UiTextf(x + 190 + 38 + 120 + 50, y + 6, 16, COL_MUTED, "%d Heldenplätze", HeroSlotsForPlayerLevel(player.level)); y += 52;
     EdNum(2003, x, y, 190, 200, "Erfahrung (EP)", T_DBL, &player.xp, 0, 1e18); y += 52;
@@ -423,6 +449,15 @@ static void EdPlayerMetaView(void) {
     UiText(x + 190 + 38 + 120 + 50, y + 6, 16, COL_MUTED, "0-3"); y += 52;
     EdNum(2006, x, y, 190, 120, "Shop-Timer", T_INT, &player.shopTimer, 0, RestockFrames());
     UiText(x + 190 + 38 + 120 + 50, y + 6, 16, COL_MUTED, "60 = 1 s"); y += 52;
+    {   /* Schriftrollen: Zielzeit (Unix); aktiv, solange sie in der Zukunft liegt */
+        static const int ids[SCR_COUNT] = { 2011, 2012, 2013, 2014 };
+        for (int k = 0; k < SCR_COUNT; k++) {
+            char lb[48]; snprintf(lb, sizeof lb, "Rolle %s bis", ScrollName(k));
+            EdNum(ids[k], x, y, 190, 240, lb, T_LONG, &player.scrollUntil[k], 0, 4e12); y += 46;
+        }
+        if (UiButton(x, y, 300, 36, "Shop-Zähler zurücksetzen")) { memset(player.shopCounts, 0, sizeof player.shopCounts); Toast("Kauf-Limits zurückgesetzt"); }
+        y += 52;
+    }
     /* Zeitpunkt des Spielstands (Header); bestimmt den Offline-Fortschritt beim nächsten Start */
     EdNum(2007, x, y, 190, 240, "Spielstand-Zeit (Unix)", T_LONG, &gLoadedSaveTime, 0, 4e12); y += 46;
     if (gLoadedSaveTime > 0) { time_t tt = (time_t)gLoadedSaveTime; char tb[64]; strftime(tb, sizeof tb, "%d.%m.%Y %H:%M:%S", localtime(&tt)); UiText(x, y, 18, COL_MUTED, tb); }
@@ -513,7 +548,7 @@ static void EditorMain(int Canvas) {
             player.inv[n++] = ItemMakeMaterial(t, MAT_ORE, 123);
         }
         heroes[0].equip[EQ_HELM] = ItemMake(CAT_HELM, TIER_RARE, 0, 1);
-        edItem = ItemMake(CAT_HELM, TIER_UNIQUE, 0, 2); edItem.level = 7;
+        edItem = ItemMake(CAT_HELM, TIER_UNIQUE, 0, 2); edItem.value = 7;
     }
     if (getenv("PANOPTYCUS_EDTEST")) {              /* Roundtrip-Test ohne Fenster-Interaktion */
         if (!strcmp(getenv("PANOPTYCUS_EDTEST"), "write")) {
@@ -524,8 +559,8 @@ static void EditorMain(int Canvas) {
             EdSave();
         } else {
             printf("gold %.1f lvl %d inv167 cat %d tier %d count %d cleared7 %d | hero0 lvl %d xp %.0f name %s chest tier %d | hero3 active %d class %d wings %d\n",
-                   player.gold, player.level, player.inv[167].cat, player.inv[167].tier, player.inv[167].count, player.cleared[7],
-                   heroes[0].level, heroes[0].xp, heroes[0].name, heroes[0].equip[EQ_CHEST].tier, heroes[3].isHero, heroes[3].class, heroes[3].equip[EQ_WINGS].cat);
+                   player.gold, player.level, ICAT(&player.inv[167]), ITIER(&player.inv[167]), player.inv[167].value, player.cleared[7],
+                   heroes[0].level, heroes[0].xp, heroes[0].name, ITIER(&heroes[0].equip[EQ_CHEST]), heroes[3].isHero, heroes[3].class, ICAT(&heroes[3].equip[EQ_WINGS]));
         }
         return;
     }

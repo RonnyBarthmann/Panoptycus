@@ -11,6 +11,7 @@ Die Befehle für die Abhängigkeiten gelten für **Debian/Ubuntu**; Fedora/Arch 
 | Spiel (Linux/Unix) | `make` | `./panoptycus` |
 | Aufräumen | `make clean` | entfernt `*.o`, `panoptycus`, `savegame-parser` |
 | Spielstand-Listing (Entwicklungswerkzeug) | `make savegame-parser` | `./savegame-parser` |
+| Test Item-Logik | `make test-items` | baut und startet `tests/bin/test_items` (Item-Strings, Verstärkung, Tabellen) |
 | Test Zwei-Finger-Zoom | `make test-view` | baut und startet `tests/bin/test_view` |
 | Test Kartengenerator | `make test-mapgen` | baut und startet `tests/bin/test_mapgen` |
 | Karten-Vorschaubilder | `make mapgen-preview` | `tests/bin/mapgen_preview` |
@@ -101,6 +102,7 @@ Das Spiel im Hauptverzeichnis wird dafür nicht verändert. Details: [UEFI.md](U
 
 ```
 make savegame-parser && ./savegame-parser [--local] [--all] [Datei]     # Spielstand als lesbares Listing (ohne SDL)
+make test-items                                                         # Item-Strings, Verstärkung, Tabellen
 make test-view                                                          # Zwei-Finger-Zoom
 make test-mapgen                                                        # Kartengenerator, Chunk-Verwaltung, Threads
 make mapgen-preview && tests/bin/mapgen_preview STIL VARIANTE SEED PRÄFIX

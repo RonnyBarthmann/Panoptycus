@@ -35,7 +35,7 @@ werden: `main.c`, `sdl_wrapper.c`, `sdl_wrapper_sw.c`, `config.c`, `items.c`, `r
 |---|---|
 | `main.c` | `main()`, Kommandozeile, Start |
 | `game.c` / `game.h` | Hauptschleife, Speichern/Laden (`SaveGame`, Spielstandformat), Offline-Fortschritt, Tastenbehandlung (`HandleKey`), Test-Haken (Umgebungsvariablen), bindet die Abschnitte ein |
-| `sim.c` | **Simulation**: Helden, Inventar, Karten-Instanzen, Monster-KI, Kampf, Skills, Projektile, Kisten, Autopilot, Shop, Handwerk-Aktionen ([AUTOPILOT.md](AUTOPILOT.md)) |
+| `sim.c` | **Simulation**: Helden, Inventar, Karten-Instanzen, Monster-KI, Kampf, Skills, Projektile, Kisten, Autopilot, Shop, Handwerk-Aktionen, Verstärkung (`UpgradeItemPtr`), Schriftrollen, Diamanten-Shop (`ShopBuyOffer`, Limits) ([AUTOPILOT.md](AUTOPILOT.md)) |
 | `data.c` | Spieldaten: **Skill-Tabelle** `SkillDefs`, Monstertypen, Kartenvorlagen (`maps.dat` lesen), Kapitel, Tempel, Ruinen |
 | `render.c` | Darstellung: Texturen, Monster-Sprites, Heldenansicht, HUD, Projektile, Effekte |
 | `screens.c` | Bildschirme: Vollbild-Held, 2×2-Raster, Menü-Reiter (Helden, Inventar, Handwerk, Shop, Karten, Einstellungen) |
@@ -55,6 +55,7 @@ werden: `main.c`, `sdl_wrapper.c`, `sdl_wrapper_sw.c`, `config.c`, `items.c`, `r
 | `sdl_wrapper_sw.c` / `.h` | Software-Renderer ([RENDERING.md](RENDERING.md)) |
 | `view.h` | Zwei-Finger-Zoom (reine Rechenfunktionen, testbar) |
 | `font_data.inc`, `font_atlas.inc` | eingebettete Schrift |
+| `data/shop.dat` | Shop-Angebote (geladen in `data.c`, `LoadShopConf`) |
 | `tools/savegame-parser.[ch]` | Entwicklungswerkzeug: Spielstand als Listing (`make savegame-parser`) |
 | `tests/` | Testprogramme |
 | `data/` | Daten- und Konfigurationsdateien ([CONFIG.md](CONFIG.md)) |
@@ -70,7 +71,7 @@ Alles, was Spielbalance ist, steht in `data/*.dat` und `panoptycus.conf`. Im Que
 | Wert | Ort |
 |---|---|
 | `MAX_HEROES 16`, `MAX_MONSTERS 4096`, `MAX_PROJECTILES 2048`, `MAX_WAYPOINTS 64`, `MAX_INV 168`, `MAX_STAGES 256`, `MAX_TEMPLATES 32`, `MAX_FLOATTEXT 160`, `LAYOUT_COUNT 4` (Raster-Anordnungen), `FPS 60`, `HERO_MAX_LEVEL`, `PLAYER_MAX_LEVEL 100`, `SKILLS_PER_CLASS 6`, Monster-/Projektil-Typen | `core.h` |
-| `TIER_COUNT 6`, `CLASS_COUNT 7`, Kategorien, Item-Level (`ITEM_MAX_LEVEL 21`), `SLOTS_PER_CLASS 24`, Potion-/Material-Arten | `items.h` |
+| `TIER_COUNT 6`, `CLASS_COUNT 7`, Kategorien (inkl. `CAT_STONE`, `CAT_SCROLL`), `STACK_MAX`, `POTION_FULL`, Item-Level (`ITEM_MAX_LEVEL 21`), `SLOTS_PER_CLASS 24`, Potion-/Material-Arten | `items.h` |
 | Ausrüstungsplätze `EQ_*` (14) | `core.h` |
 | `HERO_RADIUS 26`, `MAT_STACK_MAX 9999`, `MAX_FX` und alle KI-Zahlen (Aufmerksamkeit, Abklingzeiten der Monster, Ausweichwinkel, Stuck-Zeiten) | `sim.c` |
 | **Skills** (Name, Freischalt-Level, Art, Mana, Abklingzeit, Radius …) | `data.c`, Tabelle `SkillDefs` |
@@ -93,11 +94,12 @@ Alles, was Spielbalance ist, steht in `data/*.dat` und `panoptycus.conf`. Im Que
 * **Neue Ansicht/Schaltfläche:** `screens.c` (Bausteine `UiButton`, `UiPanel`, `UiNumField` … aus `ui.c`).
 * **Neues Monster:** `data/monsters.dat` (Werte) + `MONSTER_*` in `core.h` + Verhalten in `MonsterUpdate` (`sim.c`) + Grafik in `render.c`/`gfx.c`.
 * **Neue Karte:** `[layout]` in `data/maps.dat` (mit `--mapview` entwerfen), ggf. `[chapter]`; siehe [MAPGEN.md](MAPGEN.md).
-* **Spielstandformat:** `Player` und `Hero` in `core.h` werden 1:1 gespeichert; bei Änderungen `SAVE_MAGIC` und die Lade-Umrechnung
+* **Items als Strings:** Ein `Item` ist `char id[32]` (z. B. `sword_normal_25`, `ring_life_rare`, `stone_armor_magic`, `scroll_luck`; Format `<typ>_<tier>[_<mindestlevel>]`, Kleinbuchstaben) plus `unsigned short value` (Ausrüstung: Item-Level; Trank: Ladung 0–65535; Material/Stein/Schriftrolle: Stapelgröße). Zur Laufzeit schlägt `ItemDefOf()` die ID in einer Registry (Hash-Tabelle, `RegistryBuild()` am Ende von `LoadItemConfigs`) nach; die Makros `ICAT/ITIER/IKIND/IIDX` lesen daraus. Unbekannte IDs bleiben im Spielstand erhalten, sind aber wirkungslos. Waffenwörter: sword/shield, staff/ball, bow/quiver, axe/hatchet, knife/dagger, totem/dreamcatcher, scepter/book.
+* **Spielstandformat:** (aktuell `PAN6`; ältere Spielstände werden nicht mehr gelesen)  `Player` und `Hero` in `core.h` werden 1:1 gespeichert; bei Änderungen `SAVE_MAGIC` und die Lade-Umrechnung
   in `game.c` anpassen; `tools/savegame-parser.c` passt sich per `offsetof` selbst an.
 * **Stil:** Kommentare und Meldungen sind Deutsch; Funktionsnamen `PascalCase`, Dateivariablen `camelCase`/`gName`; keine Header für
   die Unity-Abschnitte. Plattformspezifisches nur hinter `#ifdef __ANDROID__` bzw. `#ifdef PANOPTYCUS_UEFI`.
-* **Wo hakt es?** `PANOPTYCUS_FPS=1` (Leistung), `PANOPTYCUS_SIM=n` (Simulation ohne Fenster), `PANOPTYCUS_SHOT=n` (Screenshot),
+* **Wo hakt es?** `PANOPTYCUS_FPS=1` (Leistung), `PANOPTYCUS_SIM=n` (Simulation ohne Fenster), `PANOPTYCUS_SELFTEST=1` (prüft Shop, Verstärkung, Schriftrollen; Ausgabe `SELFTEST OK`), `PANOPTYCUS_SHOT=n` (Screenshot),
   `--debug` ([CONFIG.md](CONFIG.md)).
 
 ## 6. Threads

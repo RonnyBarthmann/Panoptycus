@@ -34,7 +34,7 @@ ein Symbol und verlassen sie mit **Zurück**.
 ### Ansicht „Helden“ (Standard)
 
 Alle **16 Heldenplätze** untereinander. Pro Zeile: Klassensymbol, Name, Klasse und Level, dahinter die **14 Ausrüstungsslots**
-(Waffe, Sekundär, Helm, Brust, Handschuhe, Stiefel, Tasche, Halskette, Ring, Ring, Trank 1–3, Flügel).
+(Waffe, Sekundär, Helm, Brust, Handschuhe, Stiefel, Beutel, Halskette, Ring, Ring, Trank 1–3, Flügel).
 Ein Slot nimmt nur Items an, die dort erlaubt sind (Helm nur in Helm-Slots, Waffe nur der passenden Klasse usw.).
 
 * Klick auf das **Klassensymbol** öffnet die *Held-Daten* (Ansicht 3). Bei leeren Plätzen (Symbol „+“) legen Sie dort einen Helden an.
@@ -60,8 +60,9 @@ Drei Spalten:
 
 ### Ansicht „Spieler-Daten“ (über das Truhen-Symbol)
 
-* **Allgemein / Shop:** *Gold*, *Spieler-Level* (daneben Anzahl freigeschalteter Heldenplätze), *Erfahrung*, *Besiegte Gegner*,
+* **Allgemein / Shop:** *Gold*, *Diamanten*, *Spieler-Level* (daneben Anzahl freigeschalteter Heldenplätze), *Erfahrung*, *Besiegte Gegner*,
   *Aktive Anordnung* (0–3), *Shop-Timer* (60 = 1 s bis zum nächsten Nachschub).
+  **Schriftrollen:** je Rolle (Erkundung, Erfahrung, Glück, Überfluss) die Endzeit als Unix-Zeit (0 = inaktiv; aktiv, solange sie in der Zukunft liegt). Der Knopf *Shop-Zähler zurücksetzen* löscht alle Kauf-Zähler (Limits).
   **Zeit des letzten Speicherns** (bestimmt den Offline-Fortschritt beim nächsten Spielstart): Buttons *Jetzt*, *−1 Stunde*,
   *−8 Stunden* – so testen Sie den Offline-Fortschritt.
   **Shop-Vorrat:** Tabelle Stufe × Material (Erz, Holz, Leder, Essenz).
@@ -76,13 +77,13 @@ Der Editor-Slot ist eine „Schablone“: Sie bauen dort ein Item zusammen und s
 | Feld | Bedeutung |
 |---|---|
 | *Leeren* | Editor-Slot leeren |
-| *Kategorie* | Waffe, Sekundärwaffe, Helm, Brust, Handschuhe, Stiefel, Tasche, Halskette, Ring, Trank, Flügel, Material |
+| *Kategorie* | Waffe, Sekundärwaffe, Helm, Brust, Handschuhe, Stiefel, Beutel, Halskette, Ring, Trank, Flügel, Material, Verstärkungsstein, Schriftrolle |
 | *Stufe* | Normal … Legendär |
-| *Klasse* / *Art* | bei Waffe/Sekundärwaffe die Klasse; bei Ring/Halskette der Schmucktyp; bei Trank die Sorte; bei Material die Art |
+| *Klasse* / *Art* | bei Waffe/Sekundärwaffe die Klasse; bei Ring/Halskette der Schmucktyp; bei Trank die Sorte; bei Material die Art; bei Verstärkungsstein Waffe/Rüstung/Schmuck; bei Schriftrolle die Sorte (Schriftrollen haben keine Stufe) |
 | *Nummer* | „n von m“: welche Waffe bzw. Rüstung der Stufe |
-| *Item-Level* | 0–21 |
-| *Ladung (0–100)* | nur bei Tränken |
-| *Anzahl* | nur bei Material (1–65535) |
+| *Item-Level* | 0–21 (nur Waffe, Sekundärwaffe, Rüstung, Schmuck) |
+| *Ladung (65535 = 100 %)* | nur bei Tränken (0–65535) |
+| *Anzahl* | bei Material, Verstärkungsstein, Schriftrolle (1–9999) |
 
 Darunter steht das **benötigte Helden-Level** des Items. Ungültige Kombinationen werden automatisch korrigiert (`EdNormalize`).
 
