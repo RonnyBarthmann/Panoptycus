@@ -290,13 +290,15 @@ static void UiInitIcons(void) {
     for (int id = 0; id < IC_COUNT; id++) {
         for (int i = 0; i < IC_SIZE * IC_SIZE; i++) icBuf[i] = 0;
         for (icPass = 0; icPass < 2; icPass++) IcDraw(id);
-        UiIcon[id] = CreateImage(IC_SIZE, IC_SIZE);
-        DrawOutput(UiIcon[id]);
-        for (int y = 0; y < IC_SIZE; y++)
-            for (int x = 0; x < IC_SIZE; x++)
-                if (icBuf[y * IC_SIZE + x]) Plot(x, y, icBuf[y * IC_SIZE + x]);
+        /* statische Textur statt Render-Ziel: überlebt Fenster-Resize/Device-Reset (D3D) */
+        static unsigned char px[IC_SIZE * IC_SIZE * 4];
+        for (int i = 0; i < IC_SIZE * IC_SIZE; i++) {
+            unsigned c = (unsigned)icBuf[i];
+            px[i * 4] = (c >> 24) & 255; px[i * 4 + 1] = (c >> 16) & 255; px[i * 4 + 2] = (c >> 8) & 255;
+            px[i * 4 + 3] = c & 255;
+        }
+        UiIcon[id] = CreateImageFromPixels(IC_SIZE, IC_SIZE, px);
     }
-    DrawOutput(0);
 }
 
 static const int WEAPON_ICON[CLASS_COUNT]  = { IC_SWORD, IC_STAFF, IC_BOW, IC_AXE, IC_DAGGER, IC_TOTEM, IC_MACE };
