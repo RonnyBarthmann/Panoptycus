@@ -1605,12 +1605,9 @@ static long long DaysFromCivil(int y, int m, int d) {          /* Tage seit 1970
 }
 /* Tages-, Wochen- (Montag = Wochenanfang) und Monatsnummer der lokalen Zeit */
 static void ShopStamps(int *day, int *week, int *month) {
-    time_t t = time(NULL); struct tm tmv;
-#ifdef _WIN32
-    localtime_s(&tmv, &t);
-#else
-    localtime_r(&t, &tmv);
-#endif
+    time_t t = time(NULL);
+    const struct tm *lt = localtime(&t);                      /* lokale Gerätezeit (UEFI: UTC) */
+    struct tm tmv = *lt;
     long long days = DaysFromCivil(tmv.tm_year + 1900, tmv.tm_mon + 1, tmv.tm_mday);
     *day = (int)days; *week = (int)((days + 3) / 7); *month = (tmv.tm_year + 1900) * 12 + tmv.tm_mon;
 }
