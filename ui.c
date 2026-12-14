@@ -329,6 +329,7 @@ static int ItemIconId(const Item *it) {
 /* ---------------------------------------------------------------- */
 
 static const Item *uiTipItem = NULL;
+static char uiTipStr[200] = "";            /* einfacher Text-Tooltip (z. B. Schriftrollen-Anzeige) */
 
 /* Zeichnet ein Item-Icon mit Tier-Hintergrund (ohne Interaktion). */
 static void UiItemIcon(double x, double y, double size, const Item *it) {
@@ -371,6 +372,15 @@ static int UiItemSlot(double x, double y, double size, const Item *it, int selec
 }
 
 static void UiDrawTooltip(void) {
+    if (uiTipStr[0]) {
+        double w = UiTextWidth(uiTipStr, 22) + 24, h = 40;
+        double x = uiMX - w - 12, y = uiMY - h - 12;
+        if (x < 4) x = uiMX + 24;
+        if (y < 4) y = uiMY + 16;
+        UiFill(x - 3, y - 3, w + 6, h + 6, COL_INK); UiFill(x, y, w, h, COL_PARCH_L);
+        UiText(x + 12, y + 7, 22, COL_INK, uiTipStr);
+        uiTipStr[0] = 0;
+    }
     if (!uiTipItem || ItemIsEmpty(uiTipItem)) { uiTipItem = NULL; return; }
     char name[64], lines[14][72];
     ItemName(uiTipItem, name, sizeof name);
@@ -403,6 +413,9 @@ static void UiDrawTooltip(void) {
 typedef struct { double off; } UiScroll;
 static UiScroll *uiScrollDrag = NULL;
 static double    uiScrollDragDY = 0;
+static UiScroll *uiPan = NULL;            /* Liste, die gerade mit gedrückter Maus/Finger gezogen wird */
+static double    uiPanY0 = 0, uiPanOff0 = 0;
+static int       uiPanMoved = 0;
 
 /* Beginnt einen scrollbaren Bereich (x,y,w,h). content = Gesamthöhe des Inhalts.
  * Gezeichnet wird bei  y - s->off  (Rückgabewert); rechts 16 px bleiben für die Leiste frei.
@@ -413,6 +426,19 @@ static double UiScrollBegin(UiScroll *s, double x, double y, double w, double h,
     if (hov && uiWheel && maxOff > 0) { s->off -= uiWheel * 72.0; uiWheel = 0; }
     if (s->off > maxOff) s->off = maxOff;
     if (s->off < 0) s->off = 0;
+    /* Ziehen im Listeninhalt (Touch/Maus): Liste folgt dem Zeiger; ein Druck wählt nebenbei weiterhin das Element unter dem Zeiger */
+    if (maxOff > 0) {
+        if (uiClick && !uiClickUsed && hov && uiMX < x + w - 16) { uiPan = s; uiPanY0 = uiMY; uiPanOff0 = s->off; uiPanMoved = 0; }
+        if (uiPan == s) {
+            if (!uiDown) uiPan = NULL;
+            else {
+                if (fabs(uiMY - uiPanY0) > 8) uiPanMoved = 1;
+                if (uiPanMoved) s->off = uiPanOff0 - (uiMY - uiPanY0);
+            }
+        }
+        if (s->off > maxOff) s->off = maxOff;
+        if (s->off < 0) s->off = 0;
+    }
     if (maxOff > 0) {
         double tx = x + w - 14, th = h * h / content;
         if (th < 36) th = 36;

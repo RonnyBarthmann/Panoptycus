@@ -390,6 +390,32 @@ static void DrawSkillSlot(int h, int slot, double x, double y, double size, doub
     { char kb[2] = { "QWER"[slot & 3], 0 }; UiText(x + size * 0.70, y + size * 0.62, 30 * u, 0x000000, kb); }
 }
 
+/* Schriftrollen-Symbole: nur aktive (onlyActive) oder alle (inaktive ausgegraut); mit Tooltip und Restzeit.
+ * rightAlign: x ist die rechte Kante, sonst die linke. */
+static void DrawScrollIcons(double x, double y, double size, int onlyActive, int rightAlign) {
+    long long now = (long long)time(NULL);
+    int shown = 0;
+    for (int k = 0; k < SCR_COUNT; k++) if (!onlyActive || ScrollActive(k)) shown++;
+    double gap = size * 0.12, x0 = rightAlign ? x - shown * (size + gap) + gap : x;
+    int i = 0;
+    for (int k = 0; k < SCR_COUNT; k++) {
+        int act = ScrollActive(k);
+        if (onlyActive && !act) continue;
+        double sx = x0 + i++ * (size + gap);
+        UiFill(sx - 2, y - 2, size + 4, size + 4, COL_INK);
+        UiFill(sx, y, size, size, act ? 0xF3D9B1 : 0x706860);
+        DrawImageScaled(UiIcon[IC_SCROLL + k], (int)(sx + size * 0.06), (int)(y + size * 0.06), (int)(size * 0.88), (int)(size * 0.88));
+        if (!act) UiFillA(sx, y, size, size, 0x303030, 150);
+        char rest[24] = "";
+        if (act) { long long r = player.scrollUntil[k] - now; snprintf(rest, sizeof rest, "%lld:%02lld h", r / 3600, (r / 60) % 60); UiTextC(sx + size / 2, y + size + 2, size * 0.30, COL_INK, rest); }
+        if (UiHover(sx, y, size, size)) {
+            static const char *EFF[SCR_COUNT] = { "Kistenchance x2", "doppelte Erfahrung", "bessere Seltenheit von Kisten", "doppeltes Gold" };
+            if (act) snprintf(uiTipStr, sizeof uiTipStr, "%s: %s, noch %s", ScrollName(k), EFF[k], rest);
+            else snprintf(uiTipStr, sizeof uiTipStr, "%s: nicht aktiv (%s)", ScrollName(k), EFF[k]);
+        }
+    }
+}
+
 static void DrawHud(int h, double u) {
     Hero *H = &heroes[h];
     char a[32], b[32], line[80];
@@ -409,6 +435,9 @@ static void DrawHud(int h, double u) {
     UiBar(28, 20 + 114 * u * 0.9, bw, 12 * u * 0.9, H->level >= HERO_MAX_LEVEL ? 1.0 : H->xp / need, 0xD9A400);
     Instance *I = H->inst >= 0 ? &instances[H->inst] : NULL;
     if (I) UiText(26, 20 + 130 * u * 0.9, 20 * u * 0.9, COL_INK, Stages[I->stage].name);
+
+    /* Aktive Schriftrollen: rechts neben der Leben/Mana-Box (nur im Vollbild; im Raster stehen alle vier unten rechts) */
+    if (u <= 1) DrawScrollIcons(14 + 372 * u * 0.9 + 20 + 14, 20, 56 * u * 0.9, 1, 0);
 
     /* rechts oben: Autopilot-Anzeige (+ Kachel-Symbol im Vollbild) */
     double sz = 80 * (u > 1 ? 1.4 : 1);

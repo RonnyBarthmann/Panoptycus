@@ -49,7 +49,7 @@ jobs:
           SDL="$PWD/SDL2-${SDL2_VERSION}/$P"; IMG="$PWD/SDL2_image-${SDL2_IMAGE_VERSION}/$P"
           SRCS="main.c sdl_wrapper.c sdl_wrapper_sw.c config.c items.c raster.c mapgen.c pngout.c export.c game.c"
           $P-gcc -std=gnu11 -O2 -Wall -I"$SDL/include/SDL2" -I"$IMG/include/SDL2" -o panoptycus.exe $SRCS \
-            -L"$SDL/lib" -L"$IMG/lib" -lSDL2 -lSDL2_image -lz -lm -static-libgcc
+            -L"$SDL/lib" -L"$IMG/lib" -lSDL2 -lSDL2_image -l:libz.a -lm -static-libgcc
           mkdir -p dll && cp "$SDL/bin/"*.dll "$IMG/bin/"*.dll dll/
       - name: Paket
         run: |

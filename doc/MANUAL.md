@@ -57,7 +57,9 @@ Starten Sie `./panoptycus` (Windows: `panoptycus.exe`). Sie beginnen mit **einem
 * **Reiter Karten:** Kapitel, Karten, Tempel und Ruinen auswählen; zeigt, welcher Held wohin geht.
 * **Reiter Einstellungen:** Vollbild, Auflösung, Sichtweite, VSync, Bildrate, Schadenszahlen, Spielgeschwindigkeit, Autospeichern
   (siehe [CONFIG.md](CONFIG.md)). Änderung von `render_height` wirkt nach Neustart.
-* Zahlenfelder: anklicken und tippen; `+`/`-` und Mausrad ändern den Wert sofort. Lange Listen haben Scrollbalken.
+* Zahlenfelder: anklicken und tippen; `+`/`-` und Mausrad ändern den Wert sofort. Lange Listen haben Scrollbalken und lassen sich auch mit gedrückter Maustaste ziehen (wichtig für Touch/Android).
+* **„+ Neuen Helden rekrutieren“** (Reiter Helden) öffnet ein Vollbild-Overlay: links die Heldenklassen, in der Mitte ein (generiertes) Artwork, rechts alle Besonderheiten der Klasse (Waffen, Tempo, Multiplikatoren, Fertigkeiten). Erst „Rekrutieren“ erstellt den Helden; Esc/„Abbrechen“ schließt.
+* **Schriftrollen-Anzeige:** In der Vollbild-Ansicht stehen die aktiven Schriftrollen als Icons rechts neben dem HP/Mana-Kasten, in der Rasteransicht unten rechts alle vier (inaktive ausgegraut, Tooltip mit Wirkung und Restzeit).
 
 ## 4. Helden
 
@@ -163,7 +165,7 @@ Gold und Material werden zum Verstärken **nicht** mehr gebraucht. Steine bekomm
   Held sammelt sie ein (Taste `g` / `f` oder automatisch beim Drüberlaufen). Jeder Held trägt höchstens
   `chest_base_capacity` (10) **plus** Beutel und Brustrüstung; ist er voll, **geht die Kiste verloren**. In der Kiste ist mit
   `chest_item_percent` (10 %) ein Item, sonst Material: Normal 1× Eisen, Magisch 1× Stahl, Selten 1× Platin, Einzigartig 1× Mithril, Boss 10× Mithril, Legendär 100× Mithril.
-* **Herstellen:** Die Rezepte stehen in `data/craft.dat`; je Rezept ein Stapel Material (oder Verstärkungssteine) plus Gold. Die Rezepte gelten für alle Heldenklassen bzw. alle Rüstungsteile gleich.
+* **Herstellen:** Ein Rezept wird durch Klick auf die ganze Zeile gewählt. Über „Herstellen“ steht eine Mengenzeile `max | +10 | − Zahl + | −10 | 0`; „max“ = so viele, wie Material, Gold und freie Inventarplätze erlauben. Die Rezepte stehen in `data/craft.dat`; je Rezept ein Stapel Material (oder Verstärkungssteine) plus Gold. Die Rezepte gelten für alle Heldenklassen bzw. alle Rüstungsteile gleich.
   * *Hauptwaffen* und *Rüstung* nach Stufe und Mindest-Level, z. B. Normal Level 1: 2× Eisen / 100 Gold … Level 25: 80× Eisen / 8000 Gold; Magisch 10–50× Stahl (30.000–150.000 Gold); Selten 10–50× Platin (250.000–1.500.000 Gold); Einzigartig 10–50× Mithril (2–10 Mio. Gold); Boss-Level-80: 500× Mithril / 50 Mio. Gold. Das Level-0-Item der Stufe Normal gibt es nicht als Rezept – Helden bekommen es beim Anwerben.
   * *Nebenwaffen:* je 25× Eisen / Stahl / Platin / Mithril (10.000 / 100.000 / 1 Mio. / 15 Mio. Gold), Boss 1500× Mithril / 90 Mio. Gold.
   * *Verbrauchsmaterial:* Stahl = 10× Eisen (5000 Gold), Platin = 10× Stahl (10.000), Mithril = 10× Platin (50.000); Verstärkungssteine der nächsten Stufe aus 10 Steinen der Vorstufe; Schmuck-Steine zusätzlich aus 10 Waffen- oder 20 Rüstungssteinen derselben Stufe.

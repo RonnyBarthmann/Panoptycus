@@ -14,6 +14,8 @@ static int  activeHero = 0;
 static int  selHero = 0;                 /* im Menü gewählter Held */
 static int  selInv = -1;                 /* gewähltes Inventar-Item */
 static int  selSlot = -1;                /* gewählter Ausrüstungs-Slot (Helden-Tab) */
+static void UiTextWrapped(double x, double y, double w, double size, unsigned int rgb, const char *s);
+static int  craftQty = 1;                /* Herstellen: gewünschte Anzahl */
 static int  upOpen = 0;                  /* Verstärkungs-Overlay: 0 zu, 1 Ausrüstungs-Slot (selHero/selSlot), 2 Inventar (selInv) */
 static int  upLast = 0;                  /* Ergebnis des letzten Versuchs: 0 keins, 1 Erfolg, 2 Fehlschlag */
 static int  pickClass = 0;               /* Klassenwahl-Dialog offen */
@@ -188,6 +190,7 @@ static void GridScreen(int *heroCanvas, int canvas) {
         if (UiButtonEx(238 + l * 190, 975, 176, 46, b, swapCell < 0, l == player.activeLayout ? 0xFFE9CC : COL_PARCH_D)) player.activeLayout = l;
     }
     UiText(1010, 984, 22, COL_INK, "Klick auf ein Fenster = Vollbild");
+    DrawScrollIcons(1900, 1022, 46, 0, 1);
     /* Heldenwahl für ein Feld */
     if (swapCell >= 0) {
         int cur = lay[swapCell];
@@ -241,40 +244,73 @@ static void DrawStatLine(double x, double y, const char *label, const char *valu
     UiTextR(x + 300, y, 22, COL_INK, value);
 }
 
+static int pickSel = 0;                  /* im Rekrutierungs-Fenster markierte Klasse */
+
+/* Platzhalter-Artwork einer Klasse (per Software erzeugt; echte Artworks folgen später):
+ * Verlauf in der Klassenfarbe, Strahlen, großer Kopf des Helden mit Haupt- und Nebenwaffe */
+static void DrawClassArtwork(int c, double x, double y, double w, double h) {
+    unsigned col = CLASS_COLORS[c];
+    for (int i = 0; i < 24; i++) UiFill(x, y + h * i / 24, w, h / 24 + 1, Mix(Mix(col, 0x101018, 0.75), Mix(col, 0xFFFFFF, 0.25), i / 23.0));
+    double cx = x + w / 2, cy = y + h * 0.48;
+    for (int i = -6; i <= 6; i++) UiFillA(cx + i * w * 0.07 - 10, y, 20, h, 0xFFFFFF, 18);   /* Lichtstreifen */
+    UiFillA(x, y + h * 0.78, w, h * 0.22, 0x000000, 90);
+    double s = w * 0.62;
+    DrawImageScaled(Tex_head[c], (int)(cx - s / 2), (int)(cy - s / 2 - 20), (int)s, (int)s);
+    DrawImageScaled(UiIcon[WEAPON_ICON[c]], (int)(x + w * 0.04), (int)(y + h * 0.52), (int)(w * 0.26), (int)(w * 0.26));
+    DrawImageScaled(UiIcon[OFFHAND_ICON[c]], (int)(x + w * 0.70), (int)(y + h * 0.52), (int)(w * 0.26), (int)(w * 0.26));
+    UiFill(x - 4, y - 4, w + 8, 4, COL_INK); UiFill(x - 4, y + h, w + 8, 4, COL_INK);
+    UiFill(x - 4, y - 4, 4, h + 8, COL_INK); UiFill(x + w, y - 4, 4, h + 8, COL_INK);
+    UiTextC(cx, y + h * 0.84, 54, 0xFFFFFF, ClassName(c));
+}
+
+/* Fullscreen-Overlay "Neuen Helden rekrutieren": links Klassen, Mitte Artwork, rechts Besonderheiten */
 static void ClassPickDialog(void) {
-    UiFill(0, 78, 1920, 1002, 0x000000 | 0); UiFillA(0, 78, 1920, 1002, 0x000000, 150);
-    UiPanel(360, 160, 1200, 760);
-    UiPanelTitle(360, 160, 1200, "Neuen Helden erstellen - Klasse wählen");
-    UiTextField(5002, 390, 214, 220, 360, "Name (leer = automatisch)", newHeroName, (int)sizeof newHeroName);
+    static const char *MAINW[CLASS_COUNT] = { "Schwert", "Stab", "Bogen", "Axt", "Dolch", "Totem", "Szepter" };
+    static const char *OFFW[CLASS_COUNT]  = { "Schild", "Kugel", "Köcher", "Wurfbeil", "Wurfdolch", "Traumfänger", "Gebetbuch" };
+    if (pickSel < 0 || pickSel >= CLASS_COUNT) pickSel = 0;
+    UiFill(0, 78, 1920, 1002, COL_BG);
+    UiPanel(20, 94, 330, 962);
+    UiPanelTitle(20, 94, 330, "Heldenklasse");
     for (int c = 0; c < CLASS_COUNT; c++) {
-        double x = 390 + (c % 4) * 292, y = 270 + (c / 4) * 250;
-        UiFill(x - 3, y - 3, 270 + 6, 230 + 6, COL_INK);
-        UiFill(x, y, 270, 230, UiHover(x, y, 270, 230) ? COL_PARCH_L : COL_PARCH_D);
-        UiFill(x, y, 270, 8, CLASS_COLORS[c]);
-        DrawImageScaled(UiIcon[WEAPON_ICON[c]], x + 99, y + 18, 72, 72);
-        UiTextC(x + 135, y + 96, 30, COL_INK, ClassName(c));
-        /* Beschreibung in 2-3 Zeilen umbrechen */
-        const char *d = ClassDescription(c); char line[64]; int n = 0; double ly = y + 134;
-        while (*d && ly < y + 215) {
-            const char *sp = d; int len = 0, last = 0;
-            while (sp[len] && len < 40) { if (sp[len] == ' ') last = len; len++; }
-            if (sp[len] && last > 0) len = last;
-            n = len < 63 ? len : 63; memcpy(line, d, n); line[n] = 0;
-            UiTextC(x + 135, ly, 18, COL_INK, line);
-            d += len; while (*d == ' ') d++; ly += 22;
-        }
-        if (UiHover(x, y, 270, 230) && uiClick && !uiClickUsed) {
-            uiClickUsed = 1;
-            int h = CreateHero(c);
-            if (h >= 0) {
-                if (newHeroName[0]) snprintf(heroes[h].name, sizeof heroes[h].name, "%s", newHeroName);
-                StartStage(h, 0, -1); selHero = h; Toast("%s erstellt", heroes[h].name);
-            }
-            else Toast("Kein freier Heldenplatz");
-            pickClass = 0;
-        }
+        double y = 150 + c * 76;
+        if (UiButtonEx(34, y, 302, 66, ClassName(c), 1, c == pickSel ? 0xFFE9CC : COL_PARCH_D)) pickSel = c;
+        UiFill(34, y, 8, 66, CLASS_COLORS[c]);
     }
-    if (UiButton(1380, 860, 160, 46, "Abbrechen")) pickClass = 0;
+    UiText(34, 700, 20, COL_MUTED, "Name (leer = automatisch)");
+    UiTextField(5002, 34, 730, 0, 302, "", newHeroName, (int)sizeof newHeroName);
+    int c = pickSel;
+    DrawClassArtwork(c, 380, 110, 640, 900);
+
+    double rx = 1050, rw = 850;
+    UiPanel(rx, 94, rw, 962);
+    UiPanelTitle(rx, 94, rw, ClassName(c));
+    UiTextWrapped(rx + 24, 144, rw - 48, 24, COL_INK, ClassDescription(c));
+    double y = 232;
+    UiTextf(rx + 24, y, 22, COL_INK, "%s, Reichweite %.0f", ClassIsRanged(c) ? "Fernkampf" : "Nahkampf", ClassAttackRange(c)); y += 30;
+    UiTextf(rx + 24, y, 22, COL_INK, "Angriffstempo: alle %.2f s   Lauftempo: %.1f", ClassAttackInterval(c) / 60.0, ClassBaseMoveSpeed(c)); y += 30;
+    UiTextf(rx + 24, y, 22, COL_INK, "Leben x%.2f   Mana x%.2f   Angriff x%.2f", ClassCfg[c].hpMul, ClassCfg[c].manaMul, ClassCfg[c].atkMul); y += 30;
+    UiTextf(rx + 24, y, 22, COL_INK, "Hauptwaffe: %s   Nebenwaffe: %s", MAINW[c], OFFW[c]); y += 46;
+    UiText(rx + 24, y, 24, COL_INK, "Skills"); y += 34;
+    for (int i = 0; i < SKILLS_PER_CLASS; i++) {
+        int id = SKILL_ID(c, i);
+        const SkillDef *sk = &SkillDefs[id];
+        UiFill(rx + 22, y - 2, 68, 68, COL_INK); UiFill(rx + 24, y, 64, 64, 0x20202C);
+        DrawImageScaled(Tex_skillIcon[id], (int)rx + 26, (int)y + 2, 60, 60);
+        UiTextf(rx + 104, y - 2, 22, COL_INK, "%s (ab Level %d)", sk->name, sk->unlock);
+        UiTextWrapped(rx + 104, y + 24, rw - 130, 18, COL_MUTED, sk->desc);
+        y += 74;
+    }
+    int canRecruit = HeroCount() < HeroSlots();
+    if (UiButtonEx(rx + 24, 990, 380, 56, "Rekrutieren", canRecruit, 0xBFE3A8)) {
+        int h = CreateHero(c);
+        if (h >= 0) {
+            if (newHeroName[0]) snprintf(heroes[h].name, sizeof heroes[h].name, "%s", newHeroName);
+            StartStage(h, 0, -1); selHero = h; Toast("%s rekrutiert", heroes[h].name);
+        } else Toast("Kein freier Heldenplatz");
+        pickClass = 0;
+    }
+    if (!canRecruit) UiText(rx + 24, 954, 20, COL_BAD, "Kein freier Heldenplatz");
+    if (UiButton(rx + rw - 204, 990, 180, 56, "Abbrechen")) pickClass = 0;
 }
 
 /* Entlassen in zwei Schritten (erst "Wirklich?", dann entlassen); 1 = Held wurde entlassen */
@@ -312,7 +348,7 @@ static void HeroesTab(void) {
         row++;
     }
     UiScrollEnd();
-    if (UiButtonEx(36, 996, 488, 46, "+ Neuen Helden erstellen", HeroCount() < HeroSlots(), 0xBFE3A8)) { pickClass = 1; newHeroName[0] = 0; }
+    if (UiButtonEx(36, 996, 488, 46, "+ Neuen Helden rekrutieren", HeroCount() < HeroSlots(), 0xBFE3A8)) { pickClass = 1; pickSel = 0; newHeroName[0] = 0; }
     if (HeroCount() >= HeroSlots()) UiText(40, 960, 20, COL_MUTED, "Mehr Plätze: Spieler-Level steigern");
 
     if (!heroes[selHero].isHero) { UiText(600, 200, 32, COL_INK, "Noch kein Held. Erstelle deinen ersten Helden!"); return; }
@@ -700,14 +736,15 @@ static void CraftingTab(void) {
         UiFill(356, y, 950, 76, sel ? 0xFFE9CC : Mix(TierColor(ITIER(&out)), 0xFFFFFF, 0.6));
         UiFill(356, y, 10, 76, TierColor(ITIER(&out)));
         Recipe r; CraftRecipeToRecipe(c, &r);
-        int res = UiItemSlot(376, y + 4, 68, &out, sel);
+        UiItemSlot(376, y + 4, 68, &out, sel);
+        int rowHit = UiHover(356, y, 950, 76) && uiMY >= 200 && uiMY < 1050;
         char nm[64]; ItemName(&out, nm, sizeof nm);
         UiText(460, y + 8, 24, COL_INK, nm);
         if (c->group == CG_WEAPON || c->group == CG_ARMOR) UiTextf(460, y + 42, 18, COL_MUTED, "Benötigtes Helden-Level: %d", ItemRequiredLevel(&out));
         Item m = r.mats[0]; char mn[48]; ItemName(&m, mn, sizeof mn);
         char gb[32]; FormatNumber(c->gold, gb, sizeof gb);
         UiTextf(900, y + 24, 22, RecipeAffordable(&r) ? COL_GOOD : COL_INK, "%dx %s / %s Gold", c->inAmount, mn, gb);
-        if (res == 1) craftSel = list[k];
+        if (rowHit && uiClick && !uiClickUsed) { uiClickUsed = 1; if (craftSel != list[k]) craftQty = 1; craftSel = list[k]; }
     }
     UiScrollEnd();
     /* Rezept */
@@ -726,17 +763,40 @@ static void CraftingTab(void) {
         UiText(1380, y, 24, COL_INK, "Benötigt:"); y += 36;
         Item m = r.mats[0]; m.value = 1;
         int have = InvCountItem(&m);
+        int stackOut = ItemIsStackable(&it);
+        /* Höchstmenge: Material/Steine, Gold, freie Plätze (nicht stapelbare Ergebnisse) */
+        int maxQ = have / r.mats[0].value;
+        if (r.gold > 0) { double g = player.gold / r.gold; if (g < maxQ) maxQ = (int)g; }
+        if (!stackOut && InvFreeSlots() < maxQ) maxQ = InvFreeSlots();
+        if (maxQ > 9999) maxQ = 9999;
+        if (craftQty > maxQ) craftQty = maxQ > 0 ? maxQ : 1;
+        int q = craftQty;
         UiItemIcon(1380, y, 56, &m);
         char mn[48]; ItemName(&m, mn, sizeof mn);
-        UiTextf(1450, y + 4, 22, COL_INK, "%dx %s", r.mats[0].value, mn);
-        UiTextf(1450, y + 28, 20, have >= r.mats[0].value ? COL_GOOD : COL_BAD, "im Inventar: %d", have);
+        UiTextf(1450, y + 4, 22, COL_INK, "%dx %s", r.mats[0].value * q, mn);
+        UiTextf(1450, y + 28, 20, have >= r.mats[0].value * q ? COL_GOOD : COL_BAD, "im Inventar: %d", have);
         y += 70;
-        char b[32]; FormatNumber(r.gold, b, sizeof b);
-        UiTextf(1380, y + 4, 24, player.gold >= r.gold ? COL_INK : COL_BAD, "Gold: %s", b);
-        if (UiButtonEx(1380, 990, 500, 56, "Herstellen", RecipeAffordable(&r) && InvFreeSlots() > 0, 0xBFE3A8)) {
-            if (CraftRecipeDo(craftSel, craftClass)) Toast("%s hergestellt", nm);
+        char b[32]; FormatNumber(r.gold * q, b, sizeof b);
+        UiTextf(1380, y + 4, 24, player.gold >= r.gold * q ? COL_INK : COL_BAD, "Gold: %s", b);
+        /* Mengenwahl: max  +10  [-1 Zahl +1]  -10  0 */
+        double qy = 925;
+        UiText(1380, qy - 28, 18, COL_MUTED, "Menge");
+        if (UiButton(1380, qy, 72, 44, "max")) craftQty = maxQ;
+        if (UiButton(1458, qy, 66, 44, "+10")) craftQty = q + 10 > 9999 ? 9999 : q + 10;
+        if (UiButton(1532, qy, 40, 44, "-")) craftQty = q > 1 ? q - 1 : 0;
+        char qb[16]; snprintf(qb, sizeof qb, "%d", q);
+        UiFill(1574, qy, 76, 44, COL_PARCH_L); UiTextC(1612, qy + 8, 26, COL_INK, qb);
+        if (UiButton(1652, qy, 40, 44, "+")) craftQty = q < 9999 ? q + 1 : q;
+        if (UiButton(1700, qy, 66, 44, "-10")) craftQty = q > 10 ? q - 10 : 0;
+        if (UiButton(1774, qy, 60, 44, "0")) craftQty = 0;
+        int canQ = q >= 1 && q <= maxQ;
+        snprintf(mn, sizeof mn, "%dx herstellen", q);
+        if (UiButtonEx(1380, 990, 500, 56, q >= 1 ? mn : "Herstellen", canQ, 0xBFE3A8)) {
+            int made = 0;
+            for (int i = 0; i < q; i++) if (CraftRecipeDo(craftSel, craftClass)) made++; else break;
+            if (made) Toast("%dx %s hergestellt", made, nm);
         }
-        if (InvFreeSlots() == 0) UiText(1380, 1050, 16, COL_BAD, "Inventar voll");
+        if (!stackOut && InvFreeSlots() == 0) UiText(1380, 1050, 16, COL_BAD, "Inventar voll");
     } else UiText(1380, 210, 22, COL_MUTED, "Eintrag anklicken");
 }
 
@@ -1050,7 +1110,8 @@ static void KeysInventoryTab(int key) {
 
 /* wird aus HandleKey aufgerufen; key ist 0, wenn ein Eingabefeld die Taste verbraucht hat */
 static void ScreenKeys(int key) {
-    if (!key || pickClass) return;
+    if (pickClass) { if (key == 27) pickClass = 0; return; }
+    if (!key) return;
     if (upOpen) { if (key == 27) upOpen = 0; return; }
     if (key == KEY_TAB) { CycleScreens(1); return; }
     if (key == KEY_BACKTAB) { CycleScreens(-1); return; }

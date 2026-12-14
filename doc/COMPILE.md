@@ -55,7 +55,7 @@ sudo apt-get install -y --no-install-recommends mingw-w64 libz-mingw-w64-dev zip
 # SDL2 und SDL2_image (mingw-Entwicklungspakete) von https://github.com/libsdl-org entpacken, dann:
 x86_64-w64-mingw32-gcc -std=gnu11 -O2 -Wall -I<SDL2>/include/SDL2 -I<SDL2_image>/include/SDL2 \
     -o panoptycus.exe main.c sdl_wrapper.c sdl_wrapper_sw.c config.c items.c raster.c mapgen.c pngout.c export.c game.c \
-    -L<SDL2>/lib -L<SDL2_image>/lib -lSDL2 -lSDL2_image -lz -lm -static-libgcc
+    -L<SDL2>/lib -L<SDL2_image>/lib -lSDL2 -lSDL2_image -l:libz.a -lm -static-libgcc
 ```
 
 Das fertige Paket enthält `panoptycus.exe`, die SDL2-DLLs, `data/`, `doc/`, `panoptycus-portable.bat`, `README.md`, `LICENSE`, `AUTHORS`, `CONTRIBUTORS`.
