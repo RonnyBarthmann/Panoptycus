@@ -469,6 +469,61 @@ static Item *UpgradeTarget(void) {
     if (upOpen == 2 && selInv >= 0 && selInv < MAX_INV) return &player.inv[selInv];
     return NULL;
 }
+
+/* Massen-Zerlegen: Filter nach Stufe und Art; aufgewertete Items nur auf ausdrücklichen Wunsch */
+static int massTier[TIER_COUNT] = { 1, 1, 0, 0, 0, 0 };
+static int massCat[6] = { 1, 1, 1, 1, 0, 0 };          /* Waffen+Nebenwaffen, Rüstung, Beutel, Tränke, Schmuck, Flügel */
+static int massLeveled = 0;
+static int MassMatch(const Item *it) {
+    DisassemblyResult r;
+    if (ItemIsEmpty(it) || !ItemDisassemble(it, &r) || !massTier[ITIER(it)]) return 0;
+    if (!massLeveled && ItemStoneKind(it) >= 0 && it->value > 0) return 0;
+    switch (ICAT(it)) {
+    case CAT_WEAPON: case CAT_OFFHAND: return massCat[0];
+    case CAT_HELM: case CAT_CHEST: case CAT_GLOVES: case CAT_BOOTS: return massCat[1];
+    case CAT_BAG: return massCat[2];
+    case CAT_POTION: return massCat[3];
+    case CAT_RING: case CAT_NECKLACE: return massCat[4];
+    case CAT_WINGS: return massCat[5];
+    }
+    return 0;
+}
+static void MassDialog(void) {
+    UiFillA(0, 78, 1920, 1002, 0x000000, 150);
+    double x0 = 460, y0 = 170, w = 1000, h = 740;
+    UiPanel(x0, y0, w, h);
+    UiPanelTitle(x0, y0, w, "Massen-Zerlegen");
+    UiText(x0 + 30, y0 + 64, 22, COL_INK, "Stufen:");
+    for (int t = 0; t < TIER_COUNT; t++) UiCheck(x0 + 30 + (t % 3) * 300, y0 + 100 + (t / 3) * 44, TierName(t), &massTier[t]);
+    UiText(x0 + 30, y0 + 214, 22, COL_INK, "Gegenstände:");
+    static const char *CN[6] = { "Waffen / Nebenwaffen", "Rüstung", "Beutel", "Tränke", "Ringe / Halsketten", "Flügel" };
+    for (int c = 0; c < 6; c++) UiCheck(x0 + 30 + (c % 3) * 300, y0 + 250 + (c / 3) * 44, CN[c], &massCat[c]);
+    UiCheck(x0 + 30, y0 + 346, "Auch aufgewertete Gegenstände (Item-Level > 0)", &massLeveled);
+    int count = 0, mats[MAT_COUNT] = {0}, stones = 0; double gold = 0;
+    for (int i = 0; i < MAX_INV; i++) {
+        DisassemblyResult r;
+        if (!MassMatch(&player.inv[i]) || !ItemDisassemble(&player.inv[i], &r)) continue;
+        count++; mats[r.matKind] += r.matAmount; gold += r.gold; stones += r.stones;
+    }
+    char gb[32]; FormatNumber(gold, gb, sizeof gb);
+    UiTextf(x0 + 30, y0 + 410, 26, COL_INK, "%d Gegenstände werden zerlegt", count);
+    double y = y0 + 450;
+    for (int k = 0; k < MAT_COUNT; k++) if (mats[k]) {
+        Item m = ItemMakeMaterial(k, mats[k]); char nm[48], b[32]; ItemName(&m, nm, sizeof nm); FormatNumber(mats[k], b, sizeof b);
+        UiTextf(x0 + 30, y, 22, COL_INK, "%sx %s", b, nm); y += 30;
+    }
+    UiTextf(x0 + 30, y, 22, COL_INK, "%s Gold", gb); y += 30;
+    if (stones) UiTextf(x0 + 30, y, 22, COL_INK, "%d Verstärkungssteine", stones);
+    UiText(x0 + 30, y0 + h - 130, 18, COL_MUTED, "Boss- und legendäre Gegenstände, Schmuck und Flügel sind standardmäßig abgewählt.");
+    if (UiButtonEx(x0 + 30, y0 + h - 90, 420, 60, "Jetzt zerlegen", count > 0, 0xBFE3A8)) {
+        int done = 0;
+        for (int i = 0; i < MAX_INV; i++) if (MassMatch(&player.inv[i]) && DisassembleItem(i)) done++;
+        selInv = -1;
+        Toast("%d Gegenstände zerlegt", done);
+    }
+    if (UiButton(x0 + w - 230, y0 + h - 90, 200, 60, "Schließen")) upOpen = 0;
+}
+
 static void UpgradeDialog(void) {
     Item *it = UpgradeTarget();
     if (!it || ItemIsEmpty(it) || ItemStoneKind(it) < 0) { upOpen = 0; return; }
@@ -517,6 +572,7 @@ static void InventoryTab(void) {
     UiPanel(20, 96, INV_COLS * 70 + 28, 960);
     UiPanelTitle(20, 96, INV_COLS * 70 + 28, "Inventar");
     UiTextf(300, 102, 22, COL_INK, "%d / %d belegt", MAX_INV - InvFreeSlots(), MAX_INV);
+    if (UiButton(560, 100, 300, 34, "Massen-Zerlegen")) upOpen = 3;
     for (int i = 0; i < MAX_INV; i++) {
         double x = 34 + (i % INV_COLS) * 70, y = 152 + (i / INV_COLS) * 70;
         int res = UiItemSlot(x, y, INV_SIZE, &player.inv[i], i == selInv);
@@ -919,7 +975,7 @@ static void SettingsTab(void) {
 
 static void MenuScreen(void) {
     UiFill(0, 78, 1920, 1002, COL_BG);
-    if (upOpen && !UpgradeTarget()) upOpen = 0;
+    if (upOpen && upOpen != 3 && !UpgradeTarget()) upOpen = 0;
     switch (menuTab) {
     case TAB_HEROES: HeroesTab(); break;
     case TAB_INV:    InventoryTab(); break;
@@ -928,7 +984,7 @@ static void MenuScreen(void) {
     case TAB_MAPS:   MapsTab(); break;
     case TAB_SETTINGS: SettingsTab(); break;
     }
-    if (upOpen) { uiBlock = 0; UpgradeDialog(); }
+    if (upOpen) { uiBlock = 0; if (upOpen == 3) MassDialog(); else UpgradeDialog(); }
 }
 
 /* ================================================================== */

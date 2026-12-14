@@ -9,15 +9,7 @@
 #  tier    normal | magic | rare | unique | boss
 #  in      Item-ID des benötigten Stapels (z. B. iron, steel, stone_weapon_normal)
 #  amount  Anzahl davon;  gold  Goldkosten
-# Das Level-0-Item der Stufe Normal steht nicht in der Vorgabe; hier als Einstieg: 1x Eisen / 50 Gold.
-
-[recipe]
-group = weapon
-tier = normal
-level = 0
-in = iron
-amount = 1
-gold = 50
+# Das Level-0-Item der Stufe Normal gibt es nicht als Rezept (Helden bekommen es beim Anwerben).
 
 [recipe]
 group = weapon
@@ -194,14 +186,6 @@ level = 80
 in = mithril
 amount = 500
 gold = 50000000
-
-[recipe]
-group = armor
-tier = normal
-level = 0
-in = iron
-amount = 1
-gold = 50
 
 [recipe]
 group = armor

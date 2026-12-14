@@ -57,8 +57,8 @@ int main(void) {
           switch (cr->group) { case CG_WEAPON: nw++; break; case CG_OFFHAND: no++; break; case CG_ARMOR: na++; break;
                                case CG_MATERIAL: nm++; break; case CG_STONE: ns++; break; case CG_JSTONE: nj++; break; }
       }
-      CHECK(nw == 23 && na == 23 && no == 5 && nm == 3 && ns == 15 && nj == 12); }
-    { Item o = CraftOutput(&CraftRecipes[0], CLASS_Mage); CHECK(!strcmp(o.id, "staff_normal_0")); }
+      CHECK(nw == 22 && na == 22 && no == 5 && nm == 3 && ns == 15 && nj == 12); }
+    { Item o = CraftOutput(&CraftRecipes[0], CLASS_Mage); CHECK(!strcmp(o.id, "staff_normal_1")); }
     /* Zerlegen */
     { DisassemblyResult dr; Item st = ItemMakeStack(CAT_STONE, 0, 0, 5);
       CHECK(!ItemDisassemble(&st, &dr));
