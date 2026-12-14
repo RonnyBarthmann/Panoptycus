@@ -506,14 +506,29 @@ static Item *UpgradeTarget(void) {
     return NULL;
 }
 
+/* gleicher Item-String (bei Ausrüstung zusätzlich gleiches Item-Level) wie das gewählte Item */
+static int SameItemKind(const Item *sel, const Item *o) {
+    if (ItemIsEmpty(sel) || ItemIsEmpty(o) || strncmp(sel->id, o->id, sizeof sel->id) != 0) return 0;
+    if (!ItemDisassemble(o, &(DisassemblyResult){0})) return 0;
+    if (ItemStoneKind(sel) >= 0 && sel->value != o->value) return 0;
+    return 1;
+}
+static void DisassembleSame(int selIdx) {
+    Item ref = player.inv[selIdx]; int done = 0, full = 0;
+    for (int i = 0; i < MAX_INV; i++) if (SameItemKind(&ref, &player.inv[i])) { if (DisassembleItem(i)) done++; else { full = 1; break; } }
+    if (full) Toast("%d zerlegt - nicht genug freie Inventarplätze", done); else Toast("%d Gegenstände zerlegt", done);
+}
+
 /* Massen-Zerlegen: Filter nach Stufe und Art; aufgewertete Items nur auf ausdrücklichen Wunsch */
 static int massTier[TIER_COUNT] = { 1, 1, 0, 0, 0, 0 };
 static int massCat[6] = { 1, 1, 1, 1, 0, 0 };          /* Waffen+Nebenwaffen, Rüstung, Beutel, Tränke, Schmuck, Flügel */
 static int massLeveled = 0;
+static int massLvlOn = 0; static char massLvlBuf[8] = "1";   /* nur Gegenstände bis zu diesem Helden-Mindestlevel */
 static int MassMatch(const Item *it) {
     DisassemblyResult r;
     if (ItemIsEmpty(it) || !ItemDisassemble(it, &r) || !massTier[ITIER(it)]) return 0;
     if (!massLeveled && ItemStoneKind(it) >= 0 && it->value > 0) return 0;
+    if (massLvlOn && ItemRequiredLevel(it) > atoi(massLvlBuf)) return 0;
     switch (ICAT(it)) {
     case CAT_WEAPON: case CAT_OFFHAND: return massCat[0];
     case CAT_HELM: case CAT_CHEST: case CAT_GLOVES: case CAT_BOOTS: return massCat[1];
@@ -526,7 +541,7 @@ static int MassMatch(const Item *it) {
 }
 static void MassDialog(void) {
     UiFillA(0, 78, 1920, 1002, 0x000000, 150);
-    double x0 = 460, y0 = 170, w = 1000, h = 740;
+    double x0 = 460, y0 = 130, w = 1000, h = 820;
     UiPanel(x0, y0, w, h);
     UiPanelTitle(x0, y0, w, "Massen-Zerlegen");
     UiText(x0 + 30, y0 + 64, 22, COL_INK, "Stufen:");
@@ -535,6 +550,8 @@ static void MassDialog(void) {
     static const char *CN[6] = { "Waffen / Nebenwaffen", "Rüstung", "Beutel", "Tränke", "Ringe / Halsketten", "Flügel" };
     for (int c = 0; c < 6; c++) UiCheck(x0 + 30 + (c % 3) * 300, y0 + 250 + (c / 3) * 44, CN[c], &massCat[c]);
     UiCheck(x0 + 30, y0 + 346, "Auch aufgewertete Gegenstände (Item-Level > 0)", &massLeveled);
+    UiCheck(x0 + 30, y0 + 392, "Nur Gegenstände bis Helden-Mindestlevel:", &massLvlOn);
+    UiTextField(5003, x0 + 560, y0 + 388, 0, 90, "", massLvlBuf, sizeof massLvlBuf);
     int count = 0, mats[MAT_COUNT] = {0}, stones = 0; double gold = 0;
     for (int i = 0; i < MAX_INV; i++) {
         DisassemblyResult r;
@@ -542,8 +559,8 @@ static void MassDialog(void) {
         count++; mats[r.matKind] += r.matAmount; gold += r.gold; stones += r.stones;
     }
     char gb[32]; FormatNumber(gold, gb, sizeof gb);
-    UiTextf(x0 + 30, y0 + 410, 26, COL_INK, "%d Gegenstände werden zerlegt", count);
-    double y = y0 + 450;
+    UiTextf(x0 + 30, y0 + 450, 26, COL_INK, "%d Gegenstände werden zerlegt", count);
+    double y = y0 + 490;
     for (int k = 0; k < MAT_COUNT; k++) if (mats[k]) {
         Item m = ItemMakeMaterial(k, mats[k]); char nm[48], b[32]; ItemName(&m, nm, sizeof nm); FormatNumber(mats[k], b, sizeof b);
         UiTextf(x0 + 30, y, 22, COL_INK, "%sx %s", b, nm); y += 30;
@@ -647,7 +664,10 @@ static void InventoryTab(void) {
         } else if (UiButtonEx(rx + 14, by - 108, 474, 44, "Verstärken", ItemStoneKind(it) >= 0, 0xBFE3A8)) { upOpen = 2; upLast = 0; }
         DisassemblyResult dr;
         if (ItemDisassemble(it, &dr)) {
-            if (UiButton(rx + 258, by, 230, 44, "Zerlegen")) { if (DisassembleItem(selInv)) { Toast("Zerlegt"); selInv = -1; } else Toast("Nicht genug freie Inventarplätze"); }
+            if (UiButton(rx + 258, by, 230, 44, "Zerlegen")) { if (DisassembleItem(selInv)) Toast("Zerlegt"); else Toast("Nicht genug freie Inventarplätze"); }
+            int same = 0; for (int i = 0; i < MAX_INV; i++) if (SameItemKind(it, &player.inv[i])) same++;
+            char sl[48]; snprintf(sl, sizeof sl, "Gleiches zerlegen (%d)", same);
+            if (UiButton(rx + 14, by, 230, 44, sl)) DisassembleSame(selInv);
             Item mm = ItemMakeMaterial(dr.matKind, dr.matAmount); char mn[48], gb[32]; ItemName(&mm, mn, sizeof mn); FormatNumber(dr.gold, gb, sizeof gb);
             if (dr.stones > 0) snprintf(b, sizeof b, " + %dx Stein", dr.stones); else b[0] = 0;
             snprintf(lab, sizeof lab, "Ergibt: %dx %s, %s Gold%s", dr.matAmount, mn, gb, b);
@@ -1102,7 +1122,8 @@ static void KeysInventoryTab(int key) {
         const char *prob = HeroEquipProblem(selHero, it);
         if (prob) Toast("%s", prob); else { HeroEquip(selHero, selInv, -1); Toast("Angelegt"); }
     }
-    if (key == 'z' && ItemDisassemble(it, &(DisassemblyResult){0})) { if (DisassembleItem(selInv)) { Toast("Zerlegt"); selInv = -1; } else Toast("Nicht genug freie Inventarplätze"); }
+    /* z / s / S: zerlegen (zerlegbare Gegenstände sind nie stapelbar, Shift+S wirkt daher wie S); Markierung bleibt */
+    if ((key == 'z' || key == 's' || key == 'S') && ItemDisassemble(it, &(DisassemblyResult){0})) { if (DisassembleItem(selInv)) Toast("Zerlegt"); else Toast("Nicht genug freie Inventarplätze"); }
     if (key == 'o') { InvSort(); selInv = -1; }
     if (key == 'v' && ItemStoneKind(it) >= 0) { upOpen = 2; upLast = 0; }
 }
