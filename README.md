@@ -55,6 +55,7 @@ Spielanleitung: **[doc/MANUAL.md](doc/MANUAL.md)**.
 
 | Parameter | Wirkung |
 |---|---|
+| `--help`, `-h`, `/?` | Hilfe anzeigen und beenden (ein unbekannter Parameter zeigt „Unbekannter Parameter“ und die Hilfe) |
 | `--local`, `--portable` | Einstellungen und Spielstand im Ordner `data/` statt im Benutzerverzeichnis (auch `panoptycus-portable.sh` / `.bat`) |
 | `--software` | Software-Renderer erzwingen (kein GPU-Renderer nötig) |
 | `--debug` | Entwicklermodus: zusätzliche Einstellungen (Sichtweite, Spielgeschwindigkeit, Autospeichern) |

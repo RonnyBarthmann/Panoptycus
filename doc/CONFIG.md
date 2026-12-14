@@ -202,6 +202,7 @@ Skills ([SOURCECODE.md](SOURCECODE.md), `data.c`).
 
 | Parameter | Wirkung |
 |---|---|
+| `--help`, `-h`, `/?` | Hilfe anzeigen und beenden (ein unbekannter Parameter zeigt „Unbekannter Parameter“ und die Hilfe) |
 | `--local`, `--portable` | Einstellungen und Spielstand im Ordner `data/` statt im Benutzerverzeichnis |
 | `--software` | Software-Renderer erzwingen ([RENDERING.md](RENDERING.md)) |
 | `--debug` | Entwicklermodus (wie `debug = 1`): zusätzliche Einstellungen in der Ansicht „Einstellungen“ |

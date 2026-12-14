@@ -14,6 +14,26 @@
 #define WINDOW_HEIGHT 720
 #define WINDOW_TITLE  "Idle Heroes Manager"
 
+static void PrintHelp(FILE *f)
+{
+    fputs(
+"Panoptycus - Idle-RPG\n"
+"\n"
+"Aufruf: panoptycus [Optionen]\n"
+"\n"
+"Optionen:\n"
+"  --help, -h, /?            diese Hilfe anzeigen und beenden\n"
+"  --local, --portable       Einstellungen und Spielstand im Ordner data/ ablegen\n"
+"  --software                Software-Rendering erzwingen (kein GPU-Renderer)\n"
+"  --touch                   Touch-Bedienung erzwingen\n"
+"  --debug                   Debug-Ausgaben und -Funktionen einschalten\n"
+"  --editor                  Savegame-Editor starten\n"
+"  --livemap, --mapview      Live-Vorschau zum Entwerfen von Karten-Layouts\n"
+"  --dumpmaps [Ordner]       Karten als PNG exportieren (ohne Fenster)\n"
+"\n"
+"Weitere Informationen: README.md und doc/CONFIG.md\n", f);
+}
+
 int main(int argc, char **argv)
 {
     int software = 0, editor = 0, local = 0, touch = 0, livemap = 0, dumpmaps = 0; const char *dumpDir = "";
@@ -25,6 +45,8 @@ int main(int argc, char **argv)
         else if (!strcmp(argv[i], "--dumpmaps")) { dumpmaps = 1; if (i + 1 < argc && argv[i + 1][0] != '-') dumpDir = argv[++i]; }
         else if (!strcmp(argv[i], "--debug")) gDebugFlag = 1;
         else if (!strcmp(argv[i], "--local") || !strcmp(argv[i], "--portable")) local = 1;
+        else if (!strcmp(argv[i], "--help") || !strcmp(argv[i], "-h") || !strcmp(argv[i], "/?")) { PrintHelp(stdout); return 0; }
+        else { fprintf(stderr, "Unbekannter Parameter (unknown parameter): %s\n\n", argv[i]); PrintHelp(stderr); return 1; }
     }
     PathsInit(local);
 
