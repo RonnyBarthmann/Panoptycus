@@ -15,7 +15,11 @@ jobs:
           distribution: temurin
           java-version: '17'
       - name: panoptycus.apk bauen
-        run: ./android/build.sh
+        env:
+          KS_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+        run: |
+          if [ -n "$KS_B64" ]; then echo "$KS_B64" | base64 -d > "$RUNNER_TEMP/panoptycus.keystore"; export ANDROID_KEYSTORE="$RUNNER_TEMP/panoptycus.keystore"; fi
+          ./android/build.sh
       - uses: actions/upload-artifact@v4
         with:
           name: panoptycus-apk

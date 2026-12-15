@@ -85,6 +85,8 @@ make android          # -> android/build/panoptycus.apk   (BUILD_TYPE=Debug make
 
 Details: [ANDROID.md](ANDROID.md).
 
+**Updates ohne Deinstallieren:** Android akzeptiert eine neue APK nur mit derselben Signatur und einem nicht kleineren `versionCode`. `build.sh` setzt den `versionCode` bei jedem Build neu (Minuten seit 1970, überschreibbar mit `VERSION_CODE`) und benutzt den Schlüssel aus `ANDROID_KEYSTORE` (Datei, Passwort `android`, Alias `androiddebugkey`). In der CI kommt er aus dem GitHub-Secret `ANDROID_KEYSTORE_BASE64` (Base64 der Keystore-Datei). Ohne diese Variable wird ein neuer Debug-Schlüssel erzeugt und Updates über eine ältere APK sind nicht möglich.
+
 ## 5. UEFI
 
 ```

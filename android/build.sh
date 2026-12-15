@@ -54,13 +54,22 @@ rm -rf "$ASSETS"
 mkdir -p "$ASSETS/data"
 for f in craft.dat maps.dat monsters.dat shop.dat strength.dat tiers.dat panoptycus.default.conf; do cp "$ROOT/data/$f" "$ASSETS/data/"; done
 
-# ---- Debug-Schlüssel sicherstellen (zum Signieren) ----
-KS="$HOME/.android/debug.keystore"
-if [ ! -f "$KS" ]; then
-    mkdir -p "$HOME/.android"
-    keytool -genkeypair -keystore "$KS" -storepass android -keypass android -alias androiddebugkey \
+# ---- Signierschlüssel: Android akzeptiert ein Update nur mit derselben Signatur wie die installierte App.
+#      Ist ANDROID_KEYSTORE gesetzt (Pfad zu einer .keystore-Datei, Passwort "android", Alias androiddebugkey),
+#      wird sie benutzt (CI: aus dem GitHub-Secret ANDROID_KEYSTORE_BASE64); sonst wie bisher ein neuer Debug-Schlüssel
+#      (dann ist ein Update über eine frühere APK nicht möglich).
+mkdir -p "$HOME/.android"
+if [ -n "${ANDROID_KEYSTORE:-}" ] && [ -f "$ANDROID_KEYSTORE" ]; then
+    cp "$ANDROID_KEYSTORE" "$HOME/.android/debug.keystore"
+elif [ ! -f "$HOME/.android/debug.keystore" ]; then
+    keytool -genkeypair -keystore "$HOME/.android/debug.keystore" -storepass android -keypass android -alias androiddebugkey \
         -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
 fi
+
+# ---- versionCode: Minuten seit 1970, steigt mit jedem Build (Android lehnt sonst Updates mit gleichem/kleinerem Code ab) ----
+VC="${VERSION_CODE:-$(( $(date +%s) / 60 ))}"
+sed -i "s/versionCode [0-9]*/versionCode $VC/" "$PROJECT/app/build.gradle"
+sed -i "s/android:versionCode=\"[0-9]*\"/android:versionCode=\"$VC\"/" "$PROJECT/app/src/main/AndroidManifest.xml"
 
 [ "${SKIP_GRADLE:-0}" = 1 ] && { echo "Projekt liegt in $PROJECT (SKIP_GRADLE=1)"; exit 0; }
 
