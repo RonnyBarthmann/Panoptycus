@@ -247,12 +247,12 @@ static void OfflineProgress(int Canvas, View *view) {
     gStatHeroXp = gStatPlayerXp = 0; memset(gStatChests, 0, sizeof gStatChests);
     long long kills0 = player.totalKills; int lvl0 = player.level;
     MapgenSetSync(1);                                        /* die Simulation braucht die Kollision sofort */
-    gScrollsOff = 1;                                         /* Schriftrollen wirken im Offline-Fortschritt nie */
     double tStart = GetTimeSeconds();
     int aborted = 0;
     while (done < total && !aborted && !ShouldQuit()) {
         double t0 = GetTimeSeconds();
         while (done < total && GetTimeSeconds() - t0 < 0.08) {
+            gSimNow = gLoadedSaveTime + (long long)(done / (60.0 * (gs > 0 ? gs : 1)));   /* nachgespielte Zeit: Schriftrollen wirken bis zu ihrer Endzeit */
             for (int i = 0; i < 100 && done < total; i++, done += 1.0) {
                 SimStep(); engineStep++;
             }
@@ -306,7 +306,7 @@ static void OfflineProgress(int Canvas, View *view) {
         if (getenv("PANOPTYCUS_OFFLINE_ABORT") && GetTimeSeconds() - tStart > atof(getenv("PANOPTYCUS_OFFLINE_ABORT"))) aborted = 1;   /* Test-Hook */
     }
     MapgenSetSync(0);
-    gScrollsOff = 0;
+    gSimNow = 0;
     for (int i = 0; i < MAX_HEROES; i++) if (heroes[i].isHero) heroes[i].focus = -1;
 }
 
@@ -392,7 +392,7 @@ void GameMain(void) {
         long long u1 = player.scrollUntil[SCR_LUCK];
         { Item s2 = ItemMakeStack(CAT_SCROLL, 0, SCR_LUCK, 1); InvAdd(&s2); for (int i = 0; i < MAX_INV; i++) if (ICAT(&player.inv[i]) == CAT_SCROLL) si = i; UseScroll(si); }
         T(player.scrollUntil[SCR_LUCK] - u1 == (long long)(cfg.scroll_hours * 3600));
-        gScrollsOff = 1; T(!ScrollActive(SCR_LUCK)); gScrollsOff = 0;
+        gSimNow = player.scrollUntil[SCR_LUCK] + 1; T(!ScrollActive(SCR_LUCK)); gSimNow = player.scrollUntil[SCR_LUCK] - 1; T(ScrollActive(SCR_LUCK)); gSimNow = 0;
         T(ChestChance(TIER_NORMAL) == 1.0 || ChestChance(TIER_NORMAL) > 1.0 / TierChestDenominator(TIER_NORMAL));
         /* Verstärkung */
         memset(player.inv, 0, sizeof player.inv);

@@ -179,7 +179,7 @@ Gold und Material werden zum Verstärken **nicht** mehr gebraucht. Steine bekomm
   * *Allgemeine Waren* → *Aufwertung*: 30 zufällige Waffen-/Rüstungs-/Schmuck-Steine (täglich begrenzt); → *Beutel*: Normal bis Legendär; (Material gibt es nicht im Shop).
   * **Limits:** *Täglich* setzt sich beim Wechsel des Kalendertags zurück, *Wöchentlich* beim Wechsel von Sonntag auf Montag, *Monatlich* beim Monatswechsel (lokale Gerätezeit), *Savegame* nie. Eine Uhr-Umstellung wird nicht verhindert.
   * Ein Kauf wird **abgelehnt**, wenn das Inventar nicht genug freie Plätze hat; dann wird weder bezahlt noch das Limit verbraucht.
-* **Schriftrollen:** Im Inventar wählen und „Benutzen“. Jede wirkt **3 Stunden** Echtzeit (`scroll_hours`); weiteres Benutzen verlängert um 3 Stunden. Im Savegame steht nur die Endzeit; **im Offline-Fortschritt wirken sie nie**.
+* **Schriftrollen:** Im Inventar wählen und „Benutzen“. Jede wirkt **3 Stunden** Echtzeit (`scroll_hours`); weiteres Benutzen verlängert um 3 Stunden. Im Savegame steht nur die Endzeit; **im Offline-Fortschritt wirken sie bis zu ihrer Endzeit mit**: eine Rolle, die beim Beenden lief, galt für die ganze nachgespielte Zeit bis zum Ablauf (die Simulation rechnet ab dem Speicherzeitpunkt).
   * *Erkundung:* Kistenchance jeder Stufe ×2.
   * *Erfahrung:* jedes Monster gibt doppelte EP (Held und Spieler).
   * *Glück:* Kistenchance ×2 / ×4 / ×8 / ×16 / ×32 / ×64 für Normal … Legendär. Mit Erkundung multipliziert; höchstens 100 %.

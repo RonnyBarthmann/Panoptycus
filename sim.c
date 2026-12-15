@@ -47,11 +47,13 @@ static void Dir(double angle, double *dx, double *dy) {
 static int Rnd(int n) { return n > 0 ? rand() % n : 0; }
 static double Rnd01(void) { return rand() / (RAND_MAX + 1.0); }
 
-/* ---- Schriftrollen: aktiv <=> Zielzeit in der Zukunft (nie im Offline-Fortschritt) ---- */
-static int gScrollsOff = 0;
+/* ---- Schriftrollen: aktiv <=> Endzeit liegt nach der "Spielzeit". Im Normalbetrieb ist das die Echtzeit; im
+ * Offline-Fortschritt ist es die nachgespielte Zeit (gSimNow, ab dem Speicherzeitpunkt). Eine Rolle, die beim Speichern
+ * lief, wirkt so genau bis zu ihrer Endzeit mit. ---- */
+static long long gSimNow = 0;      /* 0 = Echtzeit */
 static int ScrollActive(int k) {
-    if (gScrollsOff || k < 0 || k >= SCR_COUNT || player.scrollUntil[k] <= 0) return 0;
-    return player.scrollUntil[k] > (long long)time(NULL);
+    if (k < 0 || k >= SCR_COUNT || player.scrollUntil[k] <= 0) return 0;
+    return player.scrollUntil[k] > (gSimNow > 0 ? gSimNow : (long long)time(NULL));
 }
 static double ScrollXpMul(void)   { return ScrollActive(SCR_XP) ? 2.0 : 1.0; }
 static double ScrollGoldMul(void) { return ScrollActive(SCR_GOLD) ? 2.0 : 1.0; }

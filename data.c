@@ -125,16 +125,23 @@ static int LoadShopConf(const char *dir) {
         o->cost = (long long)ConfNum(&d, s, "cost");
         v = ConfStr(&d, s, "limit", 1);
         if (v) {
-            char w[16] = ""; int nn = 0;
-            sscanf(v, "%15s %d", w, &nn);
+            /* kein sscanf: die UEFI-libc hat nur einen Platzhalter dafür */
+            char w[16] = ""; int nn = 0, ln = 0, wl = 0;
+            { int it = 0; const char *tv; ConfNext(&d, s, "limit", &it, &tv, &ln); }
+            const char *p = v;
+            while (*p == ' ' || *p == '\t') p++;
+            while (*p && *p != ' ' && *p != '\t' && wl < 15) w[wl++] = *p++;
+            w[wl] = 0;
+            while (*p == ' ' || *p == '\t') p++;
+            nn = atoi(p);
             if (!strcmp(w, "none")) o->limKind = SHOPLIM_NONE;
             else if (!strcmp(w, "daily")) o->limKind = SHOPLIM_DAILY;
             else if (!strcmp(w, "weekly")) o->limKind = SHOPLIM_WEEKLY;
             else if (!strcmp(w, "monthly")) o->limKind = SHOPLIM_MONTHLY;
             else if (!strcmp(w, "savegame")) o->limKind = SHOPLIM_SAVEGAME;
-            else ConfError(&d, 0, "limit '%s' unbekannt (none|daily|weekly|monthly|savegame)", v);
+            else ConfError(&d, ln, "limit '%s' unbekannt (none|daily|weekly|monthly|savegame)", v);
             o->limN = nn;
-            if (o->limKind != SHOPLIM_NONE && nn < 1) ConfError(&d, 0, "limit '%s': Anzahl fehlt", v);
+            if (o->limKind != SHOPLIM_NONE && nn < 1) ConfError(&d, ln, "limit '%s': Anzahl fehlt", v);
         }
         if (!o->id[0] || !o->path[0]) { ConfError(&d, 0, "Angebot %d: id/path fehlt", k + 1); continue; }
         ShopOfferCount++;
