@@ -29,6 +29,7 @@ static int renderHeight;
 #include "sim.c"
 #include "render.c"
 #include "screens.c"
+#include "godview.c"
 
 /* ================================================================== */
 /* Speichern / Laden                                                  */
@@ -323,6 +324,8 @@ void GameMain(void) {
     int heroCanvas[4];
     if (Canvas == 0) return;
     for (int i = 0; i < 4; i++) { heroCanvas[i] = CreateImage(renderWidth, renderHeight); if (!heroCanvas[i]) return; }
+    /* 4x4-Anordnung: 16 kleine Zeichenflächen in der Größe einer Kachel */
+    /* (nur mit --debug; die Flächen werden erst bei der ersten 4x4-Ansicht angelegt, siehe DrawHeroMini) */
     if (LoadTextures() == 0) return;
 
     srand(getenv("PANOPTYCUS_SEED") ? (unsigned)atoi(getenv("PANOPTYCUS_SEED")) : (unsigned)time(NULL));
@@ -448,6 +451,8 @@ void GameMain(void) {
         const char *sc = getenv("PANOPTYCUS_SCREEN");
         if (!strcmp(sc, "hero")) screen = SCR_HERO;
         else if (sc[0] == 'm') { screen = SCR_MENU; menuTab = atoi(sc + 1); }
+        else if (!strcmp(sc, "grid4")) { screen = SCR_GRID; player.activeLayout = LAYOUT_4X4; }
+        else if (!strcmp(sc, "god")) screen = SCR_GOD;
         if (getenv("PANOPTYCUS_DEBUGKEYS")) for (const char *k = getenv("PANOPTYCUS_DEBUGKEYS"); *k; k++) HandleKey(*k, &quit);
     }
 
@@ -500,6 +505,7 @@ void GameMain(void) {
         if (getenv("PANOPTYCUS_QUIT_AFTER") && now - lastTime0 > atof(getenv("PANOPTYCUS_QUIT_AFTER"))) quit = 1;   /* Test-Hook */
         if (getenv("PANOPTYCUS_FPS")) { static int fr = 0; static double t0 = 0; static double simT = 0; fr++; if (now - t0 > 2) { fprintf(stderr, "fps %.1f  simacc %.1f  chunks pending %d mem %ld\n", fr / (now - t0), simAcc, MapgenPending(), (long)MapgenMemoryUsed()); fr = 0; t0 = now; } (void)simT; }
         /* ---- Zeichnen ---- */
+        if (screen == SCR_GOD && !DebugMode()) screen = SCR_GRID;   /* God-View nur mit --debug */
         DrawOutput(Canvas);
         if (screen == SCR_HERO && heroes[activeHero].isHero) {
             DrawHeroView(Canvas, activeHero, 1.0);
@@ -508,6 +514,9 @@ void GameMain(void) {
         } else if (screen == SCR_GRID) {
             DrawImageScaled(CanvasBG, 0, 0, 1920, 1080);
             GridScreen(heroCanvas, Canvas);
+            DrawNavBar(1);
+        } else if (screen == SCR_GOD && DebugMode()) {
+            GodViewScreen();
             DrawNavBar(1);
         } else {
             MenuScreen();

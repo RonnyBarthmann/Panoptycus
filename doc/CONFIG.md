@@ -22,7 +22,7 @@ Pflichtdateien werden beim Start als Liste gemeldet (das Spiel startet dann nich
 * Eine Zeile je Einstellung: `name = wert`. Zahlen mit Punkt als Dezimaltrenner. Unbekannte Namen werden mit einer Warnung auf
   stderr ignoriert; ein Wert, der keine Zahl ist, ebenfalls.
 * Einstellungen, die im Spiel unter **Einstellungen** änderbar sind (`fullscreen`, `render_height`, `render_distance`, `vsync`, `max_fps`,
-  `floating_text`, `gamespeed`, `autosave_seconds`), haben zusätzlich `name_min`, `name_max` und `name_step` (Schrittweite). Werte
+  `floating_text`, `collision`, `gamespeed`, `autosave_seconds`), haben zusätzlich `name_min`, `name_max` und `name_step` (Schrittweite). Werte
   **außerhalb** des Bereichs bleiben aus der Datei erhalten, bis sie in der Ansicht geändert werden. Mit `debug = 1` zeigt die Ansicht
   zusätzlich Sichtweite, Spielgeschwindigkeit und Autospeichern.
 * `hero_unlock_levels` ist eine Liste (Komma getrennt, höchstens 15 Werte).
@@ -68,6 +68,7 @@ Die Abschnitte entsprechen der Datei. Die Standardwerte stammen aus `data/panopt
 
 | Schlüssel | Standard | Bereich im Spiel | Bedeutung |
 |---|---|---|---|
+| `collision` | `1` | 0 … 1 (Schritt 1) | Kollision mit Wänden (0 = aus: Helden, Monster und Geschosse laufen durch alles, 1 = an) |
 | `gamespeed` | `1` | 0.1 … 4 (Schritt 0.1) | Spielgeschwindigkeit (1 = normal, kleiner als 1 = Zeitlupe) |
 | `autosave_seconds` | `30` | 5 … 600 (Schritt 5) | Automatisches Speichern alle x Sekunden |
 | `start_gold` | `150` | – | Gold bei einem neuen Spiel |

@@ -1497,7 +1497,43 @@ static void InstanceUpdate(int in) {
     }
 }
 
+/* sucht von (x,y) aus in wachsenden Ringen die nächste Stelle, an der ein Körper mit Radius r nirgends anstößt */
+static int FindFreeSpot(double *x, double *y, int r) {
+    if (!getMapCollisionBoxCenter(*x, *y, r)) return 1;
+    for (int ring = 1; ring <= 120; ring++) {
+        double d = ring * 24.0;
+        int n = 8 + ring * 4;
+        for (int k = 0; k < n; k++) {
+            double a = 6.283185307179586 * k / n;
+            double px = *x + cos(a) * d, py = *y + sin(a) * d;
+            if (!getMapCollisionBoxCenter(px, py, r)) { *x = px; *y = py; return 1; }
+        }
+    }
+    return 0;
+}
+
+/* Die Kollision wurde (wieder) eingeschaltet: Helden und aktive Monster, die durch Wände gelaufen sind und
+ * jetzt darin stecken, kämen nie wieder heraus. Sie werden an die nächste freie Stelle gesetzt. */
+static void CollisionResync(void) {
+    for (int h = 0; h < MAX_HEROES; h++) {
+        Hero *H = &heroes[h];
+        if (!H->isHero || H->inst < 0 || H->hp <= 0) continue;
+        if (FindFreeSpot(&H->x, &H->y, HERO_RADIUS)) { H->xTarget = H->x; H->yTarget = H->y; }
+    }
+    for (int in = 0; in < MAX_HEROES; in++) {
+        Instance *I = &instances[in];
+        if (!I->used) continue;
+        for (int a = 0; a < I->nAct; a++) {
+            Monster *m = &I->mon[I->act[a]];
+            if (m->alive) FindFreeSpot(&m->x, &m->y, 12);
+        }
+    }
+}
+
 static void SimStep(void) {
+    static int lastCollision = 1;
+    if (CollisionOn() && !lastCollision) CollisionResync();
+    lastCollision = CollisionOn() != 0;
     for (int i = 0; i < MAX_HEROES; i++) HeroUpdate(i);
     for (int i = 0; i < MAX_HEROES; i++) InstanceUpdate(i);
     for (int i = 0; i < MAX_PROJECTILES; i++) ProjectileUpdate(i);

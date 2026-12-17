@@ -55,35 +55,47 @@ static void DrawImageScaled(int ImageID, double x, double y, double w, double h)
     DrawImage(ImageID, (int)(x * scale), (int)(y * scale), (int)(w * scale + 0.999), (int)(h * scale + 0.999));
 }
 
-/* Zeichnet die Kartenstücke um (xPos, yPos); der Held liegt in der Bildmitte (960, 540) der 1920x1080-Ansicht.
+/* Abbildung Welt -> Bild für alle Zeichenfunktionen der Welt (Karte, Monster, Geschosse, Effekte ...):
+ * Der Weltpunkt, den sie als Mittelpunkt (xPos, yPos) bekommen, liegt bei (gVX, gVY) in logischen Koordinaten, und
+ * (gVW, gVH) ist die sichtbare Größe in logischen Einheiten. Normal ist das die Mitte der 1920x1080-Ansicht.
+ * Die God-View ändert die Werte zusammen mit "scale" (Zoom). gMapReqMax begrenzt, wie viele Kartenstücke eine
+ * Ansicht auf einmal anfordern darf (weit herausgezoomt würden sonst Tausende erzeugt). */
+static double gVX = 960, gVY = 540, gVW = 1920, gVH = 1080;
+static long   gMapReqMax = 1L << 30;
+static int    gMapKeepBG = 0;            /* 1 = DrawMapLayer füllt den Hintergrund nicht (die God-View malt ihn selbst) */
+
+/* Zeichnet die Kartenstücke um (xPos, yPos); der Held liegt normalerweise in der Bildmitte (960, 540) der 1920x1080-Ansicht.
  * overlay = 1: nur die obere Ebene (Torbögen, Baumkronen ...). Die Kanten werden auf ganze Pixel gerundet (keine Nähte). */
 static void DrawMapLayer(double xPos, double yPos, int overlay) {
     int S = MapgenChunkSize();
-    double x0 = xPos - 960, y0 = yPos - 540, x1 = xPos + 960, y1 = yPos + 540;
+    double x0 = xPos - gVX, y0 = yPos - gVY, x1 = x0 + gVW, y1 = y0 + gVH;
     if (!overlay) {
-        FillRect(0, 0, renderWidth, renderHeight, 0x0E0C10);
+        if (!gMapKeepBG) FillRect(0, 0, renderWidth, renderHeight, 0x0E0C10);
         MapgenInterestAdd(xPos, yPos);
         double m = MapRenderDistance * 0.5;                              /* Vorladen */
         int px0 = (int)floor((x0 - m) / S), px1 = (int)floor((x1 + m) / S), py0 = (int)floor((y0 - m) / S), py1 = (int)floor((y1 + m) / S);
-        for (int cy = py0; cy <= py1; cy++) for (int cx = px0; cx <= px1; cx++) MapgenGetChunk(cx, cy, 1);
+        if ((long)(px1 - px0 + 1) * (py1 - py0 + 1) <= gMapReqMax)
+            for (int cy = py0; cy <= py1; cy++) for (int cx = px0; cx <= px1; cx++) MapgenGetChunk(cx, cy, 1);
     }
     int cx0 = (int)floor(x0 / S), cx1 = (int)floor(x1 / S), cy0 = (int)floor(y0 / S), cy1 = (int)floor(y1 / S);
+    if ((long)(cx1 - cx0 + 1) * (cy1 - cy0 + 1) > 40000) return;         /* weit herausgezoomt: Kartenstücke wären kleiner als ein Pixel */
     for (int cy = cy0; cy <= cy1; cy++) for (int cx = cx0; cx <= cx1; cx++) {
         MapChunk *c = MapgenGetChunk(cx, cy, 0);
         if (!c || !c->uploaded) continue;
         int img = overlay ? c->texOverlay : c->texGround;
         if (img <= 0) continue;
         double wx = (double)cx * S, wy = (double)cy * S;
-        int dx0 = (int)floor((wx - xPos + 960) * scale + 0.5), dy0 = (int)floor((wy - yPos + 540) * scale + 0.5);
-        int dx1 = (int)floor((wx + S - xPos + 960) * scale + 0.5), dy1 = (int)floor((wy + S - yPos + 540) * scale + 0.5);
+        int dx0 = (int)floor((wx - xPos + gVX) * scale + 0.5), dy0 = (int)floor((wy - yPos + gVY) * scale + 0.5);
+        int dx1 = (int)floor((wx + S - xPos + gVX) * scale + 0.5), dy1 = (int)floor((wy + S - yPos + gVY) * scale + 0.5);
         DrawImage(img, dx0, dy0, dx1 - dx0, dy1 - dy0);
     }
 }
 static void DrawMap(double xPos, double yPos)     { DrawMapLayer(xPos, yPos, 0); }
 static void DrawOverlay(double xPos, double yPos) { DrawMapLayer(xPos, yPos, 1); }
 
-/* 1 = Wand / blockiert (auch außerhalb aller Karten und solange das Kartenstück noch nicht fertig ist), 0 = frei */
-static int getMapCollision(int xPos, int yPos) { return MapgenCollision(xPos, yPos); }
+/* 1 = Wand / blockiert (auch außerhalb aller Karten und solange das Kartenstück noch nicht fertig ist), 0 = frei.
+ * Einstellung "collision" = 0: es gibt keine Wände (alles ist frei). */
+static int getMapCollision(int xPos, int yPos) { return CollisionOn() ? MapgenCollision(xPos, yPos) : 0; }
 
 /* prüft die Ecken und die Mitte statt jedes Pixels (viel schneller als die Vollprüfung) */
 static int getMapCollisionBoxCenter(double x, double y, int r) {

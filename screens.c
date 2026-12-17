@@ -1,7 +1,7 @@
 /* Bildschirme: Vollbild-Held, 2x2-Raster, Menü (Helden, Inventar, Herstellen, Shop, Karten).
  * (wird von game.c eingebunden) */
 
-enum { SCR_HERO = 0, SCR_GRID, SCR_MENU };
+enum { SCR_HERO = 0, SCR_GRID, SCR_MENU, SCR_GOD };
 enum { TAB_HEROES = 0, TAB_INV, TAB_CRAFT, TAB_SHOP, TAB_MAPS, TAB_SETTINGS, TAB_COUNT };
 
 /* Scroll-Zustände der Listen */
@@ -23,6 +23,9 @@ static int  confirmDismiss = 0;
 static int  craftCat = 0, craftClass = 0, craftSel = -1;
 static int  mapGroup = 0, mapSel = -1, mapHeroA = -1, mapHeroB = -1;
 static char toast[120]; static int toastTimer = 0;
+
+static void GodViewScreen(void);          /* godview.c */
+static void GodKey(int key);
 
 static const char *NAV_NAMES[TAB_COUNT] = { "Helden", "Inventar", "Herstellen", "Shop", "Karten", "Einstellungen" };
 
@@ -61,13 +64,18 @@ static int CollectAllChests(void) {
 static void DrawNavBar(int showTabs) {
     UiFill(0, 0, 1920, 78, 0x2B2118);
     double x = 16;
-    if (UiButtonEx(x, 10, 150, 56, "Raster", 1, screen == SCR_GRID ? 0xFFE9CC : COL_PARCH_D)) screen = SCR_GRID;
-    x += 166;
-    if (UiButtonEx(x, 10, 150, 56, "Vollbild", FirstHero() >= 0, screen == SCR_HERO ? 0xFFE9CC : COL_PARCH_D)) { if (!heroes[activeHero].isHero) activeHero = FirstHero(); screen = SCR_HERO; }
-    x += 182;
+    int dbg = DebugMode();   /* God-View-Reiter und engeres Layout nur mit --debug */
+    if (UiButtonEx(x, 10, dbg ? 130 : 150, 56, "Raster", 1, screen == SCR_GRID ? 0xFFE9CC : COL_PARCH_D)) screen = SCR_GRID;
+    x += dbg ? 140 : 166;
+    if (UiButtonEx(x, 10, dbg ? 130 : 150, 56, "Vollbild", FirstHero() >= 0, screen == SCR_HERO ? 0xFFE9CC : COL_PARCH_D)) { if (!heroes[activeHero].isHero) activeHero = FirstHero(); screen = SCR_HERO; }
+    x += dbg ? 140 : 182;
+    if (dbg) {
+        if (UiButtonEx(x, 10, 130, 56, "God-View", 1, screen == SCR_GOD ? 0xFFE9CC : COL_PARCH_D)) screen = SCR_GOD;
+        x += 156;
+    }
     for (int t = 0; t < TAB_COUNT; t++) {
-        if (UiButtonEx(x, 10, t == TAB_SETTINGS ? 190 : 160, 56, NAV_NAMES[t], 1, (screen == SCR_MENU && menuTab == t) ? 0xFFE9CC : COL_PARCH_D)) { screen = SCR_MENU; menuTab = t; }
-        x += 172;
+        if (UiButtonEx(x, 10, t == TAB_SETTINGS ? (dbg ? 180 : 190) : (dbg ? 150 : 160), 56, NAV_NAMES[t], 1, (screen == SCR_MENU && menuTab == t) ? 0xFFE9CC : COL_PARCH_D)) { screen = SCR_MENU; menuTab = t; }
+        x += dbg ? 160 : 172;
     }
     (void)showTabs;
     char a[32]; FormatNumber(player.gold, a, sizeof a);
@@ -156,7 +164,90 @@ static const double CELL_Y[4] = { 130, 130, 550, 550 };
 
 static int swapCell = -1;     /* Feld, für das gerade ein Held gewählt wird */
 
+/* ---- 4x4-Anordnung: alle 16 Plätze fest (Platz n = Held n) ---- */
+#define CELL4_X0 192.0
+#define CELL4_Y0 92.0
+#define CELL4_W  376.0
+#define CELL4_H  211.5
+#define CELL4_GAP 8.0
+static int gMini[MAX_HEROES];            /* kleine Zeichenflächen der 4x4-Kacheln (in game.c erzeugt) */
+static int gMiniW, gMiniH;
+
+/* Held h in die kleine Zeichenfläche idx zeichnen: "scale" und Größe werden dafür kurz auf die kleine Fläche umgestellt */
+static void DrawHeroMini(int idx, int h) {
+    int sw = renderWidth, sh = renderHeight; double ss = scale;
+    if (!gMini[idx]) {   /* Zeichenfläche erst bei Bedarf anlegen (nur --debug) */
+        gMiniW = (int)(CELL4_W * scale + 0.5); gMiniH = (int)(CELL4_H * scale + 0.5);
+        if (gMiniW < 16) gMiniW = 16;
+        if (gMiniH < 9) gMiniH = 9;
+        gMini[idx] = CreateImage(gMiniW, gMiniH);
+        if (!gMini[idx]) return;
+    }
+    renderWidth = gMiniW; renderHeight = gMiniH; scale = gMiniW / 1920.0;
+    DrawHeroView(gMini[idx], h, 0);
+    renderWidth = sw; renderHeight = sh; scale = ss;
+}
+
+static void Grid4Screen(int canvas) {
+    for (int i = 0; i < MAX_HEROES; i++) {
+        double x = CELL4_X0 + (i % 4) * (CELL4_W + CELL4_GAP), y = CELL4_Y0 + (i / 4) * (CELL4_H + CELL4_GAP);
+        int on = heroes[i].isHero;
+        if (on) DrawHeroMini(i, i);
+        DrawOutput(canvas);
+        if (on) DrawImageScaled(gMini[i], x, y, CELL4_W, CELL4_H);
+        else DrawImageScaled(HeroBG, x, y, CELL4_W, CELL4_H);
+        UiFrame(x - 2, y - 2, CELL4_W + 4, CELL4_H + 4, 2, COL_INK);
+    }
+    for (int i = 0; i < MAX_HEROES; i++) {
+        double x = CELL4_X0 + (i % 4) * (CELL4_W + CELL4_GAP), y = CELL4_Y0 + (i / 4) * (CELL4_H + CELL4_GAP);
+        Hero *H = &heroes[i];
+        char t[96];
+        if (!H->isHero) {
+            UiTextC(x + CELL4_W / 2, y + CELL4_H / 2 - 22, 26, 0xFFE9CC, "Leer");
+            snprintf(t, sizeof t, "Platz %d", i + 1);
+            UiTextC(x + CELL4_W / 2, y + CELL4_H / 2 + 8, 20, 0xFFC89A, t);
+            continue;
+        }
+        /* Kopfzeile: Platz, Name, Level, Karte */
+        UiFillA(x, y, CELL4_W, 28, 0x2B2118, 175);
+        UiFill(x, y, 6, 28, CLASS_COLORS[H->class % CLASS_COUNT]);
+        snprintf(t, sizeof t, "%d  %s  Lv %d", i + 1, H->name, H->level);
+        UiText(x + 12, y + 4, 18, 0xFFE9CC, t);
+        if (H->inst >= 0) { const char *sn = Stages[instances[H->inst].stage].name; UiTextR(x + CELL4_W - 6, y + 7, 14, 0xFFC89A, sn); }
+        else UiTextR(x + CELL4_W - 6, y + 7, 14, 0xFFC89A, "im Lager");
+        /* Leben / Mana / Kisten unten */
+        UiFillA(x, y + CELL4_H - 26, CELL4_W, 26, 0x2B2118, 175);
+        UiBar(x + 8, y + CELL4_H - 21, 150, 10, H->hpMax > 0 ? H->hp / H->hpMax : 0, 0xD04040);
+        UiBar(x + 8, y + CELL4_H - 9, 150, 5, H->manaMax > 0 ? H->mana / H->manaMax : 0, 0x3A6FE0);
+        int tot = HeroChestTotal(i);
+        snprintf(t, sizeof t, "Kisten %d/%d", tot, H->capacity);
+        UiTextR(x + CELL4_W - 8, y + CELL4_H - 22, 16, tot >= H->capacity ? 0xFF7070 : 0xFFE9CC, t);
+        if (UiButtonEx(x + CELL4_W - 112, y + 34, 106, 26, "Einsammeln", tot > 0, tot > 0 ? 0xFFD34D : COL_PARCH_D)) { int n; CollectChests(i, &n); Toast("%s: Kisten eingesammelt", H->name); }
+        int w = HeroDeathWait(i);
+        if (w >= 0) {
+            snprintf(t, sizeof t, "Gefallen - Neustart in %d:%02d", w / 60, w % 60);
+            UiTextC(x + CELL4_W / 2, y + CELL4_H / 2 - 24, 20, 0xFFE9CC, t);
+            if (UiButtonEx(x + CELL4_W / 2 - 80, y + CELL4_H / 2 + 6, 160, 30, "Überspringen", 1, 0xE8B0A8)) HeroSkipDeath(i);
+        }
+        if (UiHover(x, y, CELL4_W, CELL4_H) && uiClick && !uiClickUsed) { activeHero = i; screen = SCR_HERO; uiClickUsed = 1; }
+    }
+}
+
+/* Reiter unter dem Raster: vier 2x2-Anordnungen und die 4x4-Anordnung */
+static void DrawLayoutTabs(int enabled) {
+    int tabs = DebugMode() ? LAYOUT_TABS : LAYOUT_COUNT;   /* 4x4 nur mit --debug */
+    for (int l = 0; l < tabs; l++) {
+        char b[32];
+        if (l == LAYOUT_4X4) snprintf(b, sizeof b, "4x4 Anordnung"); else snprintf(b, sizeof b, "Anordnung %d", l + 1);
+        if (UiButtonEx(238 + l * 190, 975, 176, 46, b, enabled, l == player.activeLayout ? 0xFFE9CC : COL_PARCH_D)) player.activeLayout = l;
+    }
+    UiText(DebugMode() ? 1210 : 1010, 984, 22, COL_INK, "Klick auf ein Fenster = Vollbild");
+    DrawScrollIcons(1900, 1022, 46, 0, 1);
+}
+
 static void GridScreen(int *heroCanvas, int canvas) {
+    if (player.activeLayout >= LAYOUT_COUNT && !DebugMode()) player.activeLayout = 0;
+    if (player.activeLayout == LAYOUT_4X4) { Grid4Screen(canvas); DrawLayoutTabs(1); return; }
     int *lay = player.layouts[player.activeLayout];
     for (int c = 0; c < 4; c++) {
         int h = lay[c];
@@ -185,12 +276,7 @@ static void GridScreen(int *heroCanvas, int canvas) {
         }
     }
     /* Layout-Reiter unter dem Raster */
-    for (int l = 0; l < LAYOUT_COUNT; l++) {
-        char b[32]; snprintf(b, sizeof b, "Anordnung %d", l + 1);
-        if (UiButtonEx(238 + l * 190, 975, 176, 46, b, swapCell < 0, l == player.activeLayout ? 0xFFE9CC : COL_PARCH_D)) player.activeLayout = l;
-    }
-    UiText(1010, 984, 22, COL_INK, "Klick auf ein Fenster = Vollbild");
-    DrawScrollIcons(1900, 1022, 46, 0, 1);
+    DrawLayoutTabs(swapCell < 0);
     /* Heldenwahl für ein Feld */
     if (swapCell >= 0) {
         int cur = lay[swapCell];
@@ -1016,12 +1102,13 @@ static void SettingsTab(void) {
     UiPanelTitle(20, 96, 1880, "Einstellungen");
     UiText(44, 146, 20, COL_MUTED, "Änderungen gelten sofort und werden in panoptycus.conf gespeichert. Weitere Werte (Balancing, Karten ...) stehen im Ordner data/.");
     int n = 0;
-    for (int i = 0; i < cfgCount; i++) if (cfgDefs[i].ranged) n++;
+    for (int i = 0; i < cfgCount; i++) if (cfgDefs[i].ranged && (DebugMode() || strcmp(cfgDefs[i].name, "collision"))) n++;
     double off = UiScrollBegin(&scSettings, 24, 180, 1872, 860, n * 56 + 80);
     double y = 190 - off;
     for (int i = 0; i < cfgCount; i++) {
         CfgDef *d = &cfgDefs[i];
         if (!d->ranged) continue;
+        if (!DebugMode() && !strcmp(d->name, "collision")) continue;
         if (!DebugMode() && (!strcmp(d->name, "render_distance") || !strcmp(d->name, "gamespeed") || !strcmp(d->name, "autosave_seconds"))) continue;
         char label[96]; snprintf(label, sizeof label, "%s", d->desc);
         char *p = strstr(label, " ("); if (p) *p = 0;
@@ -1073,12 +1160,14 @@ static void MenuScreen(void) {
 
 /* Reihenfolge für Tab / Shift+Tab: Vollbild, Raster, dann die Menü-Reiter */
 static void CycleScreens(int dir) {
-    int n = 2 + TAB_COUNT;
-    int cur = (screen == SCR_HERO) ? 0 : (screen == SCR_GRID) ? 1 : 2 + menuTab;
+    int dbg = DebugMode() ? 1 : 0;   /* mit --debug zusätzlich der God-View-Reiter (Index 2) */
+    int n = 2 + dbg + TAB_COUNT;
+    int cur = (screen == SCR_HERO) ? 0 : (screen == SCR_GRID) ? 1 : (screen == SCR_GOD && dbg) ? 2 : 2 + dbg + menuTab;
     cur = ((cur + dir) % n + n) % n;
     if (cur == 0) { if (!heroes[activeHero].isHero) activeHero = FirstHero(); screen = SCR_HERO; }
     else if (cur == 1) screen = SCR_GRID;
-    else { screen = SCR_MENU; menuTab = cur - 2; }
+    else if (dbg && cur == 2) screen = SCR_GOD;
+    else { screen = SCR_MENU; menuTab = cur - 2 - dbg; }
     pickClass = 0;
 }
 
@@ -1136,6 +1225,7 @@ static void ScreenKeys(int key) {
     if (upOpen) { if (key == 27) upOpen = 0; return; }
     if (key == KEY_TAB) { CycleScreens(1); return; }
     if (key == KEY_BACKTAB) { CycleScreens(-1); return; }
+    if (screen == SCR_GOD && DebugMode()) { GodKey(key); return; }
     if (screen != SCR_MENU) return;
     switch (menuTab) {
     case TAB_HEROES: KeysHeroesTab(key); break;

@@ -24,7 +24,7 @@ main()                         main.c          Parameter lesen, Pfade, Konfigura
 
 ## 2. „Unity-Build“: was wird zusammen übersetzt?
 
-`game.c` bindet per `#include` ein: **`gfx.c`, `ui.c`, `maps.c`, `data.c`, `fx.c`, `sim.c`, `render.c`, `screens.c`, `editor.c`, `livemap.c`**.
+`game.c` bindet per `#include` ein: **`gfx.c`, `ui.c`, `maps.c`, `data.c`, `fx.c`, `sim.c`, `render.c`, `screens.c`, `godview.c`, `editor.c`, `livemap.c`**.
 Sie sind also *Abschnitte von game.c*, teilen sich `static`-Variablen und haben keine eigenen Header. Eigenständig übersetzt
 werden: `main.c`, `sdl_wrapper.c`, `sdl_wrapper_sw.c`, `config.c`, `items.c`, `raster.c`, `mapgen.c`, `pngout.c`, `export.c`
 (Liste `SRCS` im `Makefile`).
@@ -39,6 +39,7 @@ werden: `main.c`, `sdl_wrapper.c`, `sdl_wrapper_sw.c`, `config.c`, `items.c`, `r
 | `data.c` | Spieldaten: **Skill-Tabelle** `SkillDefs`, Monstertypen, Kartenvorlagen (`maps.dat` lesen), Kapitel, Tempel, Ruinen |
 | `render.c` | Darstellung: Texturen, Monster-Sprites, Heldenansicht, HUD, Projektile, Effekte |
 | `screens.c` | Bildschirme: Vollbild-Held, 2×2-Raster, Menü-Reiter (Helden, Inventar, Herstellen, Shop, Karten, Einstellungen) |
+| `godview.c` | (nur mit --debug) God-View: freie, per Mausrad zoombare Kamera über den gesamten Adressraum aller Maps; Raster hat zusätzlich die 4×4-Anordnung (Layout 4) |
 | `ui.c` | UI-Bausteine: Text/Schrift (`font_data.inc`, `font_atlas.inc`), Panels, Buttons, Zahlenfelder, Item-Slots, Piktogramme; logisches Koordinatensystem 1920 × 1080 |
 | `gfx.c` | prozedural erzeugte Grafiken (Helden, Monster, Symbole) mit dem Rasterizer `raster.c` |
 | `fx.c` | Effekt-Texturen (Screen-Blending) und Skill-Icons |
