@@ -16,7 +16,9 @@
 #define MAX_STAGES      256
 #define MAX_TEMPLATES   32
 #define MAX_FLOATTEXT   160
-#define LAYOUT_COUNT    4
+#define LAYOUT_COUNT    4                 /* frei belegbare 2x2-Anordnungen (im Spielstand) */
+#define LAYOUT_4X4      LAYOUT_COUNT      /* 5. Anordnung "4x4": alle 16 Plätze fest (Platz n = Held n); nicht im Spielstand belegt */
+#define LAYOUT_TABS     (LAYOUT_COUNT + 1)/* Anzahl der Reiter unter dem Raster; gültig für player.activeLayout: 0 .. LAYOUT_TABS-1 */
 #define FPS             60
 #define HERO_MAX_LEVEL  100
 #define PLAYER_MAX_LEVEL 100

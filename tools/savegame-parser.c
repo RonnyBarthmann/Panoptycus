@@ -170,7 +170,7 @@ static void ParsePlayer(size_t base, const Player *P, int all, int stageCount) {
     fprintf(gOut, "\n#%04zX - Anordnungen (Held-Nr. je Feld, -1 = leer)\n\n", base + offsetof(Player, layouts));
     for (int l = 0; l < LAYOUT_COUNT; l++)
         Emit(base + offsetof(Player, layouts) + (size_t)l * 16, 16, "Anordnung %d: %d %d %d %d", l + 1, P->layouts[l][0], P->layouts[l][1], P->layouts[l][2], P->layouts[l][3]);
-    FInt(base + offsetof(Player, activeLayout), "Aktive Anordnung", P->activeLayout, P->activeLayout >= 0 && P->activeLayout < LAYOUT_COUNT ? "0 = Anordnung 1" : "ungültig?");
+    FInt(base + offsetof(Player, activeLayout), "Aktive Anordnung", P->activeLayout, P->activeLayout >= 0 && P->activeLayout < LAYOUT_TABS ? "0 = Anordnung 1, 4 = 4x4-Anordnung" : "ungültig?");
     FLL(base + offsetof(Player, totalKills), "Besiegte Gegner gesamt", P->totalKills, NULL);
     Gaps(base, base + sizeof(Player), "(Füllbytes)");
 }

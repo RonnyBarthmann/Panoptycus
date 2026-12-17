@@ -235,7 +235,7 @@ static void EdSanitize(void) {
     if (player.gold < 0) player.gold = 0;
     if (player.diamonds < 0) player.diamonds = 0;
     for (int k = 0; k < SCR_COUNT; k++) if (player.scrollUntil[k] < 0) player.scrollUntil[k] = 0;
-    if (player.activeLayout < 0 || player.activeLayout >= LAYOUT_COUNT) player.activeLayout = 0;
+    if (player.activeLayout < 0 || player.activeLayout >= (DebugMode() ? LAYOUT_TABS : LAYOUT_COUNT)) player.activeLayout = 0;
     for (int l = 0; l < LAYOUT_COUNT; l++) for (int c = 0; c < 4; c++) {
         int h = player.layouts[l][c];
         if (h < 0 || h >= MAX_HEROES || !heroes[h].isHero) player.layouts[l][c] = -1;
@@ -444,8 +444,8 @@ static void EdPlayerMetaView(void) {
     EdNum(2003, x, y, 190, 200, "Erfahrung (EP)", T_DBL, &player.xp, 0, 1e18); y += 52;
     UiTextf(x + 190 + 38, y - 17, 13, COL_MUTED, "Level-Up bei %.0f", PlayerXpNeeded(player.level));
     EdNum(2004, x, y, 190, 200, "Besiegte Gegner", T_LONG, &player.totalKills, 0, 9e15); y += 52;
-    EdNum(2005, x, y, 190, 120, "Aktive Anordnung", T_INT, &player.activeLayout, 0, LAYOUT_COUNT - 1);
-    UiText(x + 190 + 38 + 120 + 50, y + 6, 16, COL_MUTED, "0-3"); y += 52;
+    EdNum(2005, x, y, 190, 120, "Aktive Anordnung", T_INT, &player.activeLayout, 0, (DebugMode() ? LAYOUT_TABS : LAYOUT_COUNT) - 1);
+    UiText(x + 190 + 38 + 120 + 50, y + 6, 16, COL_MUTED, "0-3, 4 = 4x4"); y += 52;
     {   /* Schriftrollen: Zielzeit (Unix); aktiv, solange sie in der Zukunft liegt */
         static const int ids[SCR_COUNT] = { 2011, 2012, 2013, 2014 };
         for (int k = 0; k < SCR_COUNT; k++) {

@@ -138,8 +138,8 @@ static void DrawGlow(double x, double y, double radius, unsigned int rgb, int al
 static void DrawMonster(int in, int mi, double cx, double cy) {
     Monster *m = &instances[in].mon[mi];
     if (!m->alive) return;
-    double sx = 960 + m->x - cx, sy = 540 + m->y - cy;
-    if (sx < -200 || sx > 2120 || sy < -200 || sy > 1280) return;
+    double sx = gVX + m->x - cx, sy = gVY + m->y - cy;
+    if (sx < -200 || sx > gVW + 200 || sy < -200 || sy > gVH + 200) return;
     double r = m->radius;
     if (m->tier >= TIER_MAGIC) {              /* Schimmer in der Tier-Farbe (Boss rot, legendär rosa) */
         double pulse = 0.88 + 0.12 * sin(engineStep * 0.12 + mi);
@@ -167,8 +167,8 @@ static void DrawProjectiles(int in, double cx, double cy) {
     for (int i = 0; i < MAX_PROJECTILES; i++) {
         Projectile *p = &projectiles[i];
         if (!p->valid || p->inst != in) continue;
-        double sx = 960 + p->x - cx, sy = 540 + p->y - cy;
-        if (sx < -50 || sx > 1970 || sy < -50 || sy > 1130) continue;
+        double sx = gVX + p->x - cx, sy = gVY + p->y - cy;
+        if (sx < -50 || sx > gVW + 50 || sy < -50 || sy > gVH + 50) continue;
         switch (p->visual) {
         case PROJ_ARROW:  DrawSprite(Tex_arrow, sx, sy, p->angle, 0.5); break;
         case PROJ_ARCANE: DrawGlow(sx, sy, 30, 0xA060FF, 200); DrawSprite(Tex_arcArrow, sx, sy, p->angle, 0.5); break;
@@ -194,11 +194,11 @@ static void DrawEffects(int in, double cx, double cy) {
         Effect *e = &fxs[i];
         if (!e->used || e->inst != in) continue;
         double f = (double)e->life / e->maxLife, t = 1.0 - f;
-        double sx = 960 + e->x - cx, sy = 540 + e->y - cy;
+        double sx = gVX + e->x - cx, sy = gVY + e->y - cy;
         double fadeIn = fmin(1.0, t * 6.0);
         switch (e->kind) {
         case FX_BOLT: {
-            double x2 = 960 + e->x2 - cx, y2 = 540 + e->y2 - cy;
+            double x2 = gVX + e->x2 - cx, y2 = gVY + e->y2 - cy;
             double dx = x2 - sx, dy = y2 - sy, len = hypot(dx, dy);
             if (len < 1) break;
             double nx = -dy / len, ny = dx / len, px = sx, py = sy;
@@ -269,7 +269,7 @@ static void DrawEffects(int in, double cx, double cy) {
             for (int k = 0; k < 6; k++) { double a = k * 1.047 + t * 3, rr = e->r * (0.5 + 0.7 * t); DrawScreenFx(Fx_ember, sx + cos(a) * rr, sy + sin(a) * rr - t * 30, 22, 22, 0, e->color, f); }
             break; }
         case FX_STREAK: {                                        /* Sturmspur */
-            double x2 = 960 + e->x2 - cx, y2 = 540 + e->y2 - cy, len = hypot(x2 - sx, y2 - sy);
+            double x2 = gVX + e->x2 - cx, y2 = gVY + e->y2 - cy, len = hypot(x2 - sx, y2 - sy);
             if (len < 1) break;
             double ang = atan2(y2 - sy, x2 - sx) * 180.0 / M_PIMALDAUMEN;
             DrawScreenFx(Fx_streak, (sx + x2) / 2, (sy + y2) / 2, len + 70, 90 * (0.4 + 0.6 * f), ang, e->color, f);
@@ -285,7 +285,7 @@ static void DrawFloatTexts(int in, double cx, double cy) {
         FloatText *f = &floatTexts[i];
         if (f->life <= 0 || f->inst != in) continue;
         char b[24]; FormatNumber(f->value, b, sizeof b);
-        double sx = 960 + f->x - cx, sy = 540 + f->y - cy;
+        double sx = gVX + f->x - cx, sy = gVY + f->y - cy;
         double size = f->kind == 2 ? 36 : 26;
         UiTextC(sx + 1, sy + 1, size, 0x000000, b);
         UiTextC(sx, sy, size, (unsigned)f->color, b);
@@ -294,11 +294,12 @@ static void DrawFloatTexts(int in, double cx, double cy) {
 
 static const char *HeroWingsTier(const Hero *H) { return ICAT(&H->equip[EQ_WINGS]) == CAT_WINGS ? TierName(ITIER(&H->equip[EQ_WINGS])) : NULL; }
 
-static void DrawHeroFigure(int h) {
+/* Figur des Helden mit der Mitte bei (x0, y0) in logischen Koordinaten */
+static void DrawHeroFigureAt(int h, double x0, double y0) {
     Hero *H = &heroes[h];
     int dead = H->hp <= 0;
     int alpha = dead ? 110 : 255;
-    double x0 = 960, y0 = 540, ang = H->angle;
+    double ang = H->angle;
     /* Ring in Klassenfarbe */
     DrawGlow(x0, y0, 70, CLASS_COLORS[H->class % CLASS_COUNT], dead ? 60 : 140);
     /* Flügel nur mit ausgerüsteten Flügeln, getönt in der Tier-Farbe */
@@ -343,6 +344,8 @@ static void DrawHeroFigure(int h) {
         }
     }
 }
+
+static void DrawHeroFigure(int h) { DrawHeroFigureAt(h, gVX, gVY); }
 
 /* ================================================================== */
 /* HUD                                                                */
@@ -491,6 +494,7 @@ static void DrawHud(int h, double u) {
 /* Heldenansicht                                                      */
 /* ================================================================== */
 
+/* u = HUD-Vergrößerung (1 = Vollbild, 2 = 2x2-Kachel); u <= 0: Mini-Ansicht (4x4-Kachel) ohne HUD und Schadenszahlen */
 static void DrawHeroView(int canvas, int h, double u) {
     Hero *H = &heroes[h];
     DrawOutput(canvas);
@@ -521,11 +525,11 @@ static void DrawHeroView(int canvas, int h, double u) {
     DrawProjectiles(in, H->x, H->y);
     DrawEffects(in, H->x, H->y);
     DrawOverlay(H->x, H->y);
-    DrawFloatTexts(in, H->x, H->y);
+    if (u > 0) DrawFloatTexts(in, H->x, H->y);
     /* kleine Balken über dem Helden */
     UiBar(900, 446, 120, 10, H->hp / H->hpMax, 0xD04040);
     UiBar(900, 460, 120, 6, H->mana / H->manaMax, 0x3A6FE0);
-    DrawHud(h, u);
+    if (u > 0) DrawHud(h, u);
     if (instances[in].state == RUN_CLEARED) { DrawImageScaled(Tex_won, 0, 0, 1920, 1080);  UiTextC(960, 480, 96, 0x000000, "CLEAR!!!"); }
     if (instances[in].state == RUN_LOST)    { DrawImageScaled(Tex_lost, 0, 0, 1920, 1080); UiTextC(960, 480, 96, 0x000000, "LOST !!!"); }
 }
