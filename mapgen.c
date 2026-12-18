@@ -1404,7 +1404,7 @@ void MapgenOverview(int layoutIdx, int step, unsigned char *out, int w, int h) {
 /* Chunk-Tabelle (nur Hauptthread)                                    */
 /* ------------------------------------------------------------------ */
 
-#define HBUCKETS 4096
+#define HBUCKETS 65536          /* viele Chunks (God-View): kurze Ketten */
 static MapChunk *gTab[HBUCKETS];
 static MapgenSettings gSet;
 static MapgenHooks gHooks;
@@ -1412,7 +1412,7 @@ static int gS, gShift, gRunning, gSync;
 static unsigned char *gDummyColl;
 static atomic_long gMem;
 static atomic_int gPending;
-static double gNow, gLastSweep;
+static double gNow, gLastSweep, gLastPurge;
 static MapChunk *gCache;
 
 static SDL_mutex *gMu;
@@ -1420,6 +1420,12 @@ static SDL_cond *gCond;
 static SDL_Thread *gThreads[64], *gPreGen;
 static int gNThreads, gQuit;
 static MapChunk *gReqHead, *gReqTail, *gCollHead, *gCollTail, *gGfxHead, *gGfxTail;
+/* Fertige, noch nicht hochgeladene Grafiken: Worker (und der Hauptthread bei erneutem Bedarf) hängen unter gMu an gDoneHead an;
+ * der Hauptthread übernimmt die Liste je Bild in das Feld gUpl und wählt nur daraus (statt die ganze Chunk-Tabelle zu durchsuchen).
+ * Ein Chunk darin hat inUpl = 1 und wird nicht freigegeben. */
+static MapChunk *gDoneHead;
+static MapChunk **gUpl; static int gUplN, gUplCap;
+#define STALE_MS 1500        /* so lange nicht mehr gebraucht = Grafik-Auftrag überspringen/streichen */
 
 static unsigned HashKey(int cx, int cy) { return (GfxHash((unsigned)cx, (unsigned)cy) & (HBUCKETS - 1)); }
 
@@ -1429,16 +1435,18 @@ static MapChunk *Lookup(int cx, int cy) {
     return NULL;
 }
 
-static void Push(MapChunk **head, MapChunk **tail, MapChunk *c, int useReq) {
-    MapChunk **nx = useReq ? &c->rnext : &c->qnext;
-    *nx = NULL;
-    if (*tail) { if (useReq) (*tail)->rnext = c; else (*tail)->qnext = c; } else *head = c;
+/* Warteschlangen: jede hat ihr eigenes Verkettungsfeld (ein Chunk kann in mehreren zugleich stehen):
+ * mode 0 = Kollision (qnext), 1 = Anfragen (rnext), 2 = Grafik (gnext) */
+static MapChunk **QNext(MapChunk *c, int mode) { return mode == 1 ? &c->rnext : mode == 2 ? &c->gnext : &c->qnext; }
+static void Push(MapChunk **head, MapChunk **tail, MapChunk *c, int mode) {
+    *QNext(c, mode) = NULL;
+    if (*tail) *QNext(*tail, mode) = c; else *head = c;
     *tail = c;
 }
-static MapChunk *Pop(MapChunk **head, MapChunk **tail, int useReq) {
+static MapChunk *Pop(MapChunk **head, MapChunk **tail, int mode) {
     MapChunk *c = *head;
     if (!c) return NULL;
-    *head = useReq ? c->rnext : c->qnext;
+    *head = *QNext(c, mode);
     if (!*head) *tail = NULL;
     return c;
 }
@@ -1458,19 +1466,19 @@ static double ChunkScore(const MapChunk *c) {
     return best;
 }
 /* wie Pop, aber nimmt den Auftrag mit dem kleinsten Abstand (Aufruf unter gMu; durchsucht höchstens 512 Einträge) */
-static MapChunk *PopBest(MapChunk **head, MapChunk **tail) {
+static MapChunk *PopBest(MapChunk **head, MapChunk **tail, int mode) {
     if (!*head) return NULL;
-    if (gIntN == 0) return Pop(head, tail, 0);
+    if (gIntN == 0) return Pop(head, tail, mode);
     MapChunk *best = *head, *bestPrev = NULL, *prev = *head;
     double bs = ChunkScore(best);
     int n = 1;
-    for (MapChunk *c = (*head)->qnext; c && n < 512; prev = c, c = c->qnext, n++) {
+    for (MapChunk *c = *QNext(*head, mode); c && n < 512; prev = c, c = *QNext(c, mode), n++) {
         double s = ChunkScore(c);
         if (s < bs) { bs = s; best = c; bestPrev = prev; }
     }
-    if (bestPrev) bestPrev->qnext = best->qnext; else *head = best->qnext;
+    if (bestPrev) *QNext(bestPrev, mode) = *QNext(best, mode); else *head = *QNext(best, mode);
     if (*tail == best) *tail = bestPrev;
-    best->qnext = NULL;
+    *QNext(best, mode) = NULL;
     return best;
 }
 
@@ -1514,13 +1522,21 @@ static void GenGraphics(MapChunk *c) {
     atomic_store(&c->state, 2);
 }
 
+/* fertige Grafik zum Hochladen vormerken (von Workern und vom Hauptthread aufrufbar; nicht unter gMu aufrufen) */
+static void MarkReady(MapChunk *c) {
+    SDL_LockMutex(gMu);
+    if (!atomic_load(&c->inUpl)) { atomic_store(&c->inUpl, 1); c->dnext = gDoneHead; gDoneHead = c; }
+    SDL_UnlockMutex(gMu);
+}
+
 static void DoJob(MapChunk *c, int gfx) {
     if (!gfx) { GenCollision(c, 0); return; }
-    if ((unsigned)(StampNow() - atomic_load(&c->useStamp)) > 4000u) {       /* nicht mehr im Blickfeld: später neu anfordern */
+    if ((unsigned)(StampNow() - atomic_load(&c->useStamp)) > STALE_MS) {       /* nicht mehr im Blickfeld: später neu anfordern */
         SDL_LockMutex(gMu); c->wantGfx = 0; SDL_UnlockMutex(gMu);
         return;
     }
     GenGraphics(c);
+    if (atomic_load(&c->state) >= 2) MarkReady(c);
 }
 
 static int WorkerMain(void *arg) {
@@ -1529,8 +1545,8 @@ static int WorkerMain(void *arg) {
         MapChunk *c = NULL; int gfx = 0;
         SDL_LockMutex(gMu);
         while (!gQuit) {
-            if ((c = PopBest(&gCollHead, &gCollTail))) { gfx = 0; break; }
-            if ((c = PopBest(&gGfxHead, &gGfxTail))) { gfx = 1; break; }
+            if ((c = PopBest(&gCollHead, &gCollTail, 0))) { gfx = 0; break; }
+            if ((c = PopBest(&gGfxHead, &gGfxTail, 2))) { gfx = 1; break; }
             SDL_CondWait(gCond, gMu);
         }
         SDL_UnlockMutex(gMu);
@@ -1552,10 +1568,11 @@ static int PreGenMain(void *arg) {
         if (gQuit) { SDL_UnlockMutex(gMu); break; }
         c->inReq = 0;
         int needColl = atomic_load(&c->state) < 1 && c->valid && c->wantColl, needGfx = c->wantGfx && atomic_load(&c->state) < 2 && c->valid;
+        if (needGfx && (unsigned)(StampNow() - atomic_load(&c->useStamp)) > STALE_MS) { c->wantGfx = 0; needGfx = 0; }   /* schon wieder aus dem Bild */
         SDL_UnlockMutex(gMu);
         SDL_LockMutex(gMu);
         if (needColl && atomic_load(&c->claim) == 0) { atomic_fetch_add(&c->jobs, 1); atomic_fetch_add(&gPending, 1); Push(&gCollHead, &gCollTail, c, 0); SDL_CondBroadcast(gCond); }
-        if (needGfx) { atomic_fetch_add(&c->jobs, 1); atomic_fetch_add(&gPending, 1); Push(&gGfxHead, &gGfxTail, c, 0); SDL_CondBroadcast(gCond); }
+        if (needGfx) { atomic_fetch_add(&c->jobs, 1); atomic_fetch_add(&gPending, 1); Push(&gGfxHead, &gGfxTail, c, 2); SDL_CondBroadcast(gCond); }
         SDL_UnlockMutex(gMu);
         atomic_fetch_sub(&c->jobs, 1);                         /* Anfrage erledigt */
         atomic_fetch_sub(&gPending, 1);
@@ -1606,6 +1623,7 @@ MapChunk *MapgenGetChunk(int cx, int cy, int create) {
     if (!c) { if (!create) return NULL; c = NewChunk(cx, cy); }
     c->lastUse = gNow; atomic_store(&c->useStamp, StampNow());
     if (create) Enqueue(c, create == 1);
+    if (create == 1 && atomic_load(&c->state) >= 2 && !c->uploaded && c->ground && !atomic_load(&c->inUpl)) MarkReady(c);   /* wieder gebraucht, war aus der Liste gefallen */
     return c;
 }
 
@@ -1660,22 +1678,49 @@ void MapgenFrame(void) {
     /* Interessenspunkte an die Worker übergeben */
     SDL_LockMutex(gMu);
     memcpy(gInt, gIntBuild, sizeof gInt); gIntN = gIntBuildN;
+    MapChunk *done = gDoneHead; gDoneHead = NULL;                 /* fertige Grafiken der Worker übernehmen */
     SDL_UnlockMutex(gMu);
     gIntBuildN = 0;
+    for (MapChunk *c = done, *nx; c; c = nx) {
+        nx = c->dnext;
+        if (gUplN == gUplCap) { gUplCap = gUplCap ? gUplCap * 2 : 256; gUpl = (MapChunk **)realloc(gUpl, (size_t)gUplCap * sizeof *gUpl); }
+        gUpl[gUplN++] = c;
+    }
+    /* Liste aufräumen: nicht mehr gebrauchte fertige Grafiken fallen heraus (kommen bei erneutem Bedarf über MapgenGetChunk zurück) */
+    for (int i = 0; i < gUplN; ) {
+        MapChunk *c = gUpl[i];
+        if (c->uploaded || atomic_load(&c->state) < 2 || !c->ground || gNow - c->lastUse > 3.0) { atomic_store(&c->inUpl, 0); gUpl[i] = gUpl[--gUplN]; }
+        else i++;
+    }
     /* die (höchstens 3) am dringendsten gebrauchten fertigen Grafiken laden: nächste zur Ansicht zuerst */
-    for (int budget = 3; budget > 0; budget--) {
-        MapChunk *best = NULL; double bs = 1e300;
-        for (int i = 0; i < HBUCKETS; i++) for (MapChunk *c = gTab[i]; c; c = c->hnext) {
-            if (c->uploaded || atomic_load(&c->state) < 2 || !c->ground) continue;
-            if (gNow - c->lastUse > 3.0) continue;                      /* nicht mehr gebraucht: nicht mehr hochladen */
-            double s = ChunkScore(c);
-            if (!best || s < bs) { best = c; bs = s; }
-        }
-        if (!best) break;
+    for (int budget = 3; budget > 0 && gUplN > 0; budget--) {
+        int bi = 0; double bs = 1e300;
+        for (int i = 0; i < gUplN; i++) { double sc = ChunkScore(gUpl[i]); if (sc < bs) { bs = sc; bi = i; } }
+        MapChunk *best = gUpl[bi];
+        gUpl[bi] = gUpl[--gUplN];
         gHooks.upload(best);
         best->uploaded = 1;
+        atomic_store(&best->inUpl, 0);
         /* Pixelpuffer sind jetzt frei, Texturspeicher gleich groß */
         free(best->ground); best->ground = NULL; free(best->overlay); best->overlay = NULL;
+    }
+    /* veraltete Grafik-Aufträge aus der Warteschlange streichen (Ansicht gewechselt / weit herausgezoomt und wieder hinein) */
+    if (gNow - gLastPurge > 0.5) {
+        gLastPurge = gNow;
+        unsigned nowMs = (unsigned)StampNow();
+        SDL_LockMutex(gMu);
+        MapChunk *prev = NULL, *c = gGfxHead;
+        while (c) {
+            MapChunk *nx = c->gnext;
+            if (nowMs - (unsigned)atomic_load(&c->useStamp) > STALE_MS) {
+                if (prev) prev->gnext = nx; else gGfxHead = nx;
+                if (gGfxTail == c) gGfxTail = prev;
+                c->gnext = NULL; c->wantGfx = 0;
+                atomic_fetch_sub(&c->jobs, 1); atomic_fetch_sub(&gPending, 1);
+            } else prev = c;
+            c = nx;
+        }
+        SDL_UnlockMutex(gMu);
     }
     if (gS && gSet.workers <= 0) {                                     /* ohne Threads: je Bild ein Auftrag im Hauptthread */
         MapChunk *c;
@@ -1683,15 +1728,15 @@ void MapgenFrame(void) {
         while ((c = Pop(&gReqHead, &gReqTail, 1))) {
             c->inReq = 0;
             if (c->valid && c->wantColl && atomic_load(&c->state) < 1) { atomic_fetch_add(&c->jobs, 1); Push(&gCollHead, &gCollTail, c, 0); }
-            if (c->valid && c->wantGfx && atomic_load(&c->state) < 2) { atomic_fetch_add(&c->jobs, 1); Push(&gGfxHead, &gGfxTail, c, 0); }
+            if (c->valid && c->wantGfx && atomic_load(&c->state) < 2) { atomic_fetch_add(&c->jobs, 1); Push(&gGfxHead, &gGfxTail, c, 2); }
             atomic_fetch_sub(&c->jobs, 1); atomic_fetch_sub(&gPending, 1);
         }
         c = Pop(&gCollHead, &gCollTail, 0);
         int gfx = 0;
-        if (!c) { c = Pop(&gGfxHead, &gGfxTail, 0); gfx = 1; }
+        if (!c) { c = Pop(&gGfxHead, &gGfxTail, 2); gfx = 1; }
         SDL_UnlockMutex(gMu);
         if (c) {
-            if (!gfx) { GenCollision(c, 0); } else GenGraphics(c);
+            if (!gfx) { GenCollision(c, 0); } else { GenGraphics(c); if (atomic_load(&c->state) >= 2) MarkReady(c); }
             atomic_fetch_sub(&c->jobs, 1);
         }
     }
@@ -1700,18 +1745,26 @@ void MapgenFrame(void) {
     int over = (double)atomic_load(&gMem) > limit;
     if (over || gNow - gLastSweep > 2.0) {
         gLastSweep = gNow;
-        for (int guard = 0; guard < 64; guard++) {
-            MapChunk *best = NULL;
-            for (int i = 0; i < HBUCKETS; i++) for (MapChunk *c = gTab[i]; c; c = c->hnext) {
-                if (atomic_load(&c->jobs) > 0 || gNow - c->lastUse < 1.0) continue;
-                int timedOut = gSet.timeoutSec > 0 && gNow - c->lastUse > gSet.timeoutSec;
-                if (!timedOut && !over) continue;
-                if (!best || c->lastUse < best->lastUse) best = c;
-            }
-            if (!best) break;
-            FreeChunk(best);
+        /* ein Durchgang über die Tabelle: die (höchstens 64) am längsten ungenutzten freigebbaren Chunks sammeln */
+        enum { NCAND = 64 };
+        MapChunk *cand[NCAND]; int nc = 0;
+        for (int i = 0; i < HBUCKETS; i++) for (MapChunk *c = gTab[i]; c; c = c->hnext) {
+            if (atomic_load(&c->jobs) > 0 || atomic_load(&c->inUpl) || gNow - c->lastUse < 1.0) continue;
+            int timedOut = gSet.timeoutSec > 0 && gNow - c->lastUse > gSet.timeoutSec;
+            int idle0 = atomic_load(&c->state) == 0 && gNow - c->lastUse > 10.0;          /* nie erzeugter Platzhalter */
+            if (!timedOut && !over && !idle0) continue;
+            int k = nc < NCAND ? nc++ : (c->lastUse < cand[NCAND - 1]->lastUse ? NCAND - 1 : -1);
+            if (k < 0) continue;
+            while (k > 0 && cand[k - 1]->lastUse > c->lastUse) { cand[k] = cand[k - 1]; k--; }
+            cand[k] = c;
+        }
+        for (int i = 0; i < nc; i++) {
+            MapChunk *c = cand[i];
+            int timedOut = gSet.timeoutSec > 0 && gNow - c->lastUse > gSet.timeoutSec;
+            int idle0 = atomic_load(&c->state) == 0 && gNow - c->lastUse > 10.0;
+            if (!timedOut && !over && !idle0) continue;
+            FreeChunk(c);
             over = (double)atomic_load(&gMem) > limit * 0.92;
-            if (!over && gNow - gLastSweep < 0) break;
         }
     }
 }
@@ -1744,6 +1797,7 @@ void MapgenStop(void) {
     gRunning = 0;
     for (int i = 0; i < HBUCKETS; i++) while (gTab[i]) { MapChunk *c = gTab[i]; atomic_store(&c->jobs, 0); FreeChunk(c); }
     gReqHead = gReqTail = gCollHead = gCollTail = gGfxHead = gGfxTail = NULL;
+    gDoneHead = NULL; gUplN = 0; free(gUpl); gUpl = NULL; gUplCap = 0;
     free(gDummyColl); gDummyColl = NULL;
     SDL_DestroyCond(gCond); SDL_DestroyMutex(gMu);
     gCache = NULL;

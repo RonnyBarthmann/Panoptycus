@@ -69,7 +69,8 @@ typedef struct MapChunk {
     int    wantGfx, wantColl, inReq;
     unsigned char *collBuf;
     long   bytes;
-    struct MapChunk *hnext, *qnext, *rnext;
+    atomic_int inUpl;               /* 1 = steht in der Liste "fertig, wartet auf Hochladen" (dann nicht freigeben) */
+    struct MapChunk *hnext, *qnext, *rnext, *gnext, *dnext;   /* Hash / Kollisions-Warteschlange / Anfrageliste / Grafik-Warteschlange / Fertigliste */
 } MapChunk;
 
 typedef struct {

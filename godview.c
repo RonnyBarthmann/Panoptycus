@@ -16,8 +16,8 @@
 #define GOD_ZLO      1e-6     /* nur Schutz vor Rechenfehlern: praktisch unbegrenzt heraus-/hineinzoomen */
 #define GOD_ZHI      1e6
 #define GOD_DETAIL   0.2      /* ab hier echte Figuren, darunter Markierungen */
-#define GOD_CHUNKS   0.0      /* Kartenstücke werden bei jedem Zoom versucht; DrawMapLayer lässt sie weg, sobald es mehr als 40000 sichtbare wären (bei 512er-Stücken unter Zoom ~0.014) */
-#define GOD_REQUEST  40000    /* so viele Kartenstücke darf die Ansicht höchstens auf einmal anfordern (gleiche Grenze wie beim Zeichnen) */
+#define GOD_CHUNKS   0.0      /* Kartenstücke bei jedem Zoom; DrawMapLayer lässt sie weg, sobald mehr als 40000 sichtbar wären (bei 512er-Stücken unter Zoom ~0.014) */
+#define GOD_REQUEST  1500     /* so viele Kartenstücke darf die Ansicht höchstens je Bild anfordern (die der Bildmitte nächsten); gezeichnet werden alle schon vorhandenen */
 #define GOD_CX       960.0    /* Bildmitte des freien Bereichs unter der Kopfzeile */
 #define GOD_CY       579.0
 

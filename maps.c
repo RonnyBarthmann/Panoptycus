@@ -64,6 +64,24 @@ static double gVX = 960, gVY = 540, gVW = 1920, gVH = 1080;
 static long   gMapReqMax = 1L << 30;
 static int    gMapKeepBG = 0;            /* 1 = DrawMapLayer füllt den Hintergrund nicht (die God-View malt ihn selbst) */
 
+/* Weit herausgezoomt: nur die gMapReqMax Chunks anfordern, die der Bildmitte (cx, cy) am nächsten liegen (Ring für Ring nach außen),
+ * Ränder des Rechtecks [px0..px1] x [py0..py1] werden dabei beschnitten. */
+static void MapRequestNearest(int px0, int px1, int py0, int py1, int cx, int cy, long maxN) {
+    cx = cx < px0 ? px0 : cx > px1 ? px1 : cx;
+    cy = cy < py0 ? py0 : cy > py1 ? py1 : cy;
+    int maxR = cx - px0; if (px1 - cx > maxR) maxR = px1 - cx; if (cy - py0 > maxR) maxR = cy - py0; if (py1 - cy > maxR) maxR = py1 - cy;
+    long n = 0;
+    for (int r = 0; r <= maxR && n < maxN; r++) {
+        if (r == 0) { MapgenGetChunk(cx, cy, 1); n++; continue; }
+        int xa = cx - r > px0 ? cx - r : px0, xb = cx + r < px1 ? cx + r : px1;
+        int ya = cy - r + 1 > py0 ? cy - r + 1 : py0, yb = cy + r - 1 < py1 ? cy + r - 1 : py1;
+        if (cy - r >= py0) for (int x = xa; x <= xb && n < maxN; x++, n++) MapgenGetChunk(x, cy - r, 1);
+        if (cy + r <= py1) for (int x = xa; x <= xb && n < maxN; x++, n++) MapgenGetChunk(x, cy + r, 1);
+        if (cx - r >= px0) for (int y = ya; y <= yb && n < maxN; y++, n++) MapgenGetChunk(cx - r, y, 1);
+        if (cx + r <= px1) for (int y = ya; y <= yb && n < maxN; y++, n++) MapgenGetChunk(cx + r, y, 1);
+    }
+}
+
 /* Zeichnet die Kartenstücke um (xPos, yPos); der Held liegt normalerweise in der Bildmitte (960, 540) der 1920x1080-Ansicht.
  * overlay = 1: nur die obere Ebene (Torbögen, Baumkronen ...). Die Kanten werden auf ganze Pixel gerundet (keine Nähte). */
 static void DrawMapLayer(double xPos, double yPos, int overlay) {
@@ -76,6 +94,7 @@ static void DrawMapLayer(double xPos, double yPos, int overlay) {
         int px0 = (int)floor((x0 - m) / S), px1 = (int)floor((x1 + m) / S), py0 = (int)floor((y0 - m) / S), py1 = (int)floor((y1 + m) / S);
         if ((long)(px1 - px0 + 1) * (py1 - py0 + 1) <= gMapReqMax)
             for (int cy = py0; cy <= py1; cy++) for (int cx = px0; cx <= px1; cx++) MapgenGetChunk(cx, cy, 1);
+        else MapRequestNearest(px0, px1, py0, py1, (int)floor(xPos / S), (int)floor(yPos / S), gMapReqMax);
     }
     int cx0 = (int)floor(x0 / S), cx1 = (int)floor(x1 / S), cy0 = (int)floor(y0 / S), cy1 = (int)floor(y1 / S);
     if ((long)(cx1 - cx0 + 1) * (cy1 - cy0 + 1) > 40000) return;         /* weit herausgezoomt: Kartenstücke wären kleiner als ein Pixel */
