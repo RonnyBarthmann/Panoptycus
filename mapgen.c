@@ -1412,7 +1412,7 @@ static int gS, gShift, gRunning, gSync;
 static unsigned char *gDummyColl;
 static atomic_long gMem;
 static atomic_int gPending;
-static double gNow, gLastSweep, gLastPurge;
+static double gNow, gLastSweep;
 static MapChunk *gCache;
 
 static SDL_mutex *gMu;
@@ -1425,7 +1425,11 @@ static MapChunk *gReqHead, *gReqTail, *gCollHead, *gCollTail, *gGfxHead, *gGfxTa
  * Ein Chunk darin hat inUpl = 1 und wird nicht freigegeben. */
 static MapChunk *gDoneHead;
 static MapChunk **gUpl; static int gUplN, gUplCap;
-#define STALE_MS 1500        /* so lange nicht mehr gebraucht = Grafik-Auftrag überspringen/streichen */
+/* Veraltet = im letzten vollständigen Bild nicht angefordert/gezeichnet (useStamp < gStaleBefore, das ist der Zeitpunkt des vorletzten
+ * MapgenFrame-Aufrufs). So fallen die Aufträge einer verlassenen Ansicht (z. B. God-View -> Vollbild) schon im nächsten Bild heraus. */
+static atomic_int gStaleBefore;
+static int gPrevCallMs;
+static int IsStale(const MapChunk *c) { return atomic_load(&c->useStamp) - atomic_load(&gStaleBefore) < 0; }
 
 static unsigned HashKey(int cx, int cy) { return (GfxHash((unsigned)cx, (unsigned)cy) & (HBUCKETS - 1)); }
 
@@ -1531,7 +1535,7 @@ static void MarkReady(MapChunk *c) {
 
 static void DoJob(MapChunk *c, int gfx) {
     if (!gfx) { GenCollision(c, 0); return; }
-    if ((unsigned)(StampNow() - atomic_load(&c->useStamp)) > STALE_MS) {       /* nicht mehr im Blickfeld: später neu anfordern */
+    if (IsStale(c)) {       /* nicht mehr im Blickfeld: später neu anfordern */
         SDL_LockMutex(gMu); c->wantGfx = 0; SDL_UnlockMutex(gMu);
         return;
     }
@@ -1568,7 +1572,7 @@ static int PreGenMain(void *arg) {
         if (gQuit) { SDL_UnlockMutex(gMu); break; }
         c->inReq = 0;
         int needColl = atomic_load(&c->state) < 1 && c->valid && c->wantColl, needGfx = c->wantGfx && atomic_load(&c->state) < 2 && c->valid;
-        if (needGfx && (unsigned)(StampNow() - atomic_load(&c->useStamp)) > STALE_MS) { c->wantGfx = 0; needGfx = 0; }   /* schon wieder aus dem Bild */
+        if (needGfx && IsStale(c)) { c->wantGfx = 0; needGfx = 0; }   /* schon wieder aus dem Bild */
         SDL_UnlockMutex(gMu);
         SDL_LockMutex(gMu);
         if (needColl && atomic_load(&c->claim) == 0) { atomic_fetch_add(&c->jobs, 1); atomic_fetch_add(&gPending, 1); Push(&gCollHead, &gCollTail, c, 0); SDL_CondBroadcast(gCond); }
@@ -1674,6 +1678,7 @@ static void FreeChunk(MapChunk *c) {
 void MapgenFrame(void) {
     if (!gRunning) return;
     gNow = gHooks.now();
+    atomic_store(&gStaleBefore, gPrevCallMs); gPrevCallMs = StampNow();
     /* fertige Grafiken in Texturen laden (begrenzt je Bild) */
     /* Interessenspunkte an die Worker übergeben */
     SDL_LockMutex(gMu);
@@ -1705,14 +1710,12 @@ void MapgenFrame(void) {
         free(best->ground); best->ground = NULL; free(best->overlay); best->overlay = NULL;
     }
     /* veraltete Grafik-Aufträge aus der Warteschlange streichen (Ansicht gewechselt / weit herausgezoomt und wieder hinein) */
-    if (gNow - gLastPurge > 0.5) {
-        gLastPurge = gNow;
-        unsigned nowMs = (unsigned)StampNow();
+    {
         SDL_LockMutex(gMu);
         MapChunk *prev = NULL, *c = gGfxHead;
         while (c) {
             MapChunk *nx = c->gnext;
-            if (nowMs - (unsigned)atomic_load(&c->useStamp) > STALE_MS) {
+            if (IsStale(c)) {
                 if (prev) prev->gnext = nx; else gGfxHead = nx;
                 if (gGfxTail == c) gGfxTail = prev;
                 c->gnext = NULL; c->wantGfx = 0;
