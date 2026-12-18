@@ -9,7 +9,6 @@
 #include "core.h"
 #include "view.h"
 
-#define DEBUG 1
 #define SAVE_MAGIC     0x50414E37u   /* "PAN7": Item-Strings, Diamanten, Schriftrollen, Shop-Zähler, neues Material */
 
 #define MOUSEBUTTON_Left 1
@@ -198,16 +197,16 @@ static void HandleKey(int key, int *quit) {
         if (key == 'f') { int n; CollectChests(activeHero, &n); Toast("Kisten von %s eingesammelt", A->name); }
         if (key == 'n') A->autoNext = !A->autoNext;
     }
-#if DEBUG
-    if (key == '0') for (int i = 0; i < MAX_HEROES; i++) if (instances[i].used) RestartInstance(i);
-    if (key == 'u') { for (int s = 0; s < StageCount; s++) player.cleared[s] = 1; Toast("DEBUG: alle Karten freigeschaltet"); }
-    if (key == 'k') {
-        player.gold += 1e6; player.level += 5; if (player.level > 100) player.level = 100;
-        for (int k = 0; k < MAT_COUNT; k++) { Item m = ItemMakeMaterial(k, 2000); InvAdd(&m); }
-        Toast("DEBUG: Gold, Material, Spieler-Level");
+    if (DebugMode()) {   /* Debug-Tasten nur mit --debug, debug = 1 oder PANOPTYCUS_DEBUGKEYS */
+        if (key == '0') for (int i = 0; i < MAX_HEROES; i++) if (instances[i].used) RestartInstance(i);
+        if (key == 'u') { for (int s = 0; s < StageCount; s++) player.cleared[s] = 1; Toast("DEBUG: alle Karten freigeschaltet"); }
+        if (key == 'k') {
+            player.gold += 1e6; player.level += 5; if (player.level > 100) player.level = 100;
+            for (int k = 0; k < MAT_COUNT; k++) { Item m = ItemMakeMaterial(k, 2000); InvAdd(&m); }
+            Toast("DEBUG: Gold, Material, Spieler-Level");
+        }
+        if (key == 'l' && A) { HeroGainXp(activeHero, XpNeeded(A->level)); Toast("DEBUG: Level-Up"); }
     }
-    if (key == 'l' && A) { HeroGainXp(activeHero, XpNeeded(A->level)); Toast("DEBUG: Level-Up"); }
-#endif
 }
 
 void GameWindowSize(int *w, int *h) { *w = (int)cfg.window_width; *h = (int)cfg.window_height; }
@@ -447,6 +446,7 @@ void GameMain(void) {
         }
         return;
     }
+    if (getenv("PANOPTYCUS_DEBUGKEYS")) gDebugFlag = 1;      /* Debug-Tasten gelten nur im Debug-Modus */
     if (getenv("PANOPTYCUS_SCREEN")) {
         const char *sc = getenv("PANOPTYCUS_SCREEN");
         if (!strcmp(sc, "hero")) screen = SCR_HERO;
