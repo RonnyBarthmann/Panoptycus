@@ -1,7 +1,6 @@
 /* God-View: freie Kamera über den gesamten Adressraum (alle Karten). Sie folgt keinem Helden.
  * Mausrad = Zoom (um den Mauszeiger), Ziehen = Verschieben, Klick auf einen Helden = dessen Vollbild.
- * Zoom: weit genug heraus, um den ganzen Adressraum (alle Layouts x alle Varianten) zu überblicken,
- * und bis 4x hinein (also weiter als die normale 1x-Ansicht).
+ * Zoom: unbegrenzt (nur ein Rechenschutz bei 1e-6 .. 1e6); "0" zeigt den ganzen Adressraum (alle Layouts x alle Varianten).
  * (wird von game.c nach screens.c eingebunden)
  *
  * Wie gezeichnet wird:
@@ -14,10 +13,11 @@
  *  - Ab GOD_DETAIL kommen die echten Figuren dazu (Monster, Helden, Geschosse, Effekte): dieselben Zeichenfunktionen
  *    wie in der Heldenansicht, nur mit anderer Abbildung (gVX/gVY/gVW/gVH und "scale", siehe maps.c). */
 
-#define GOD_ZMAX     4.0      /* größter Zoom (logische Einheiten pro Weltpixel) */
+#define GOD_ZLO      1e-6     /* nur Schutz vor Rechenfehlern: praktisch unbegrenzt heraus-/hineinzoomen */
+#define GOD_ZHI      1e6
 #define GOD_DETAIL   0.2      /* ab hier echte Figuren, darunter Markierungen */
-#define GOD_CHUNKS   0.03     /* ab hier Kartenstücke */
-#define GOD_REQUEST  200      /* so viele Kartenstücke darf die Ansicht höchstens auf einmal anfordern */
+#define GOD_CHUNKS   0.0      /* Kartenstücke werden bei jedem Zoom versucht; DrawMapLayer lässt sie weg, sobald es mehr als 40000 sichtbare wären (bei 512er-Stücken unter Zoom ~0.014) */
+#define GOD_REQUEST  40000    /* so viele Kartenstücke darf die Ansicht höchstens auf einmal anfordern (gleiche Grenze wie beim Zeichnen) */
 #define GOD_CX       960.0    /* Bildmitte des freien Bereichs unter der Kopfzeile */
 #define GOD_CY       579.0
 
@@ -36,9 +36,8 @@ static double GodSX(double wx) { return GOD_CX + (wx - godX) * godZ; }
 static double GodSY(double wy) { return GOD_CY + (wy - godY) * godZ; }
 
 static void GodClamp(void) {
-    double zmin = GodZMin();
-    if (godZ < zmin) godZ = zmin;
-    if (godZ > GOD_ZMAX) godZ = GOD_ZMAX;
+    if (godZ < GOD_ZLO) godZ = GOD_ZLO;
+    if (godZ > GOD_ZHI) godZ = GOD_ZHI;
     if (godX < 0) godX = 0;
     if (godX > GodWorldW()) godX = GodWorldW();
     if (godY < 0) godY = 0;
@@ -50,9 +49,8 @@ static void GodFit(void) { godX = GodWorldW() / 2; godY = GodWorldH() / 2; godZ 
 static void GodZoomAt(double mx, double my, double factor) {
     double wx = godX + (mx - GOD_CX) / godZ, wy = godY + (my - GOD_CY) / godZ;
     godZ *= factor;
-    double zmin = GodZMin();
-    if (godZ < zmin) godZ = zmin;
-    if (godZ > GOD_ZMAX) godZ = GOD_ZMAX;
+    if (godZ < GOD_ZLO) godZ = GOD_ZLO;
+    if (godZ > GOD_ZHI) godZ = GOD_ZHI;
     godX = wx - (mx - GOD_CX) / godZ; godY = wy - (my - GOD_CY) / godZ;
     GodClamp();
 }
@@ -284,7 +282,7 @@ static void GodViewScreen(void) {
     /* Zeichnen */
     UiFill(0, 0, 1920, 1080, 0x0E0C10);
     GodDrawMaps();
-    if (godZ >= GOD_CHUNKS) {
+    if (godZ >= GOD_CHUNKS) {   /* GOD_CHUNKS = 0: immer; DrawMapLayer bricht selbst ab, wenn zu viele Stücke sichtbar wären */
         GodWorldBegin();
         gMapKeepBG = 1; gMapReqMax = GOD_REQUEST;
         DrawMapLayer(godX, godY, 0);
