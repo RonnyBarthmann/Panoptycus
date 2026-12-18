@@ -241,6 +241,7 @@ Skills ([SOURCECODE.md](SOURCECODE.md), `data.c`).
 | `PANOPTYCUS_GFXDUMP=ordner` | jede erzeugte Grafik als `gNN.ppm` ablegen |
 | `PANOPTYCUS_HELP=1` | Skill-Hilfe dauerhaft anzeigen (wie gehaltenes `F1`) |
 | `PANOPTYCUS_SCREEN=hero` oder `m<Reiter>` | direkt in die Vollbild-Ansicht bzw. in den Menü-Reiter mit der Nummer starten (0 Helden … 5 Einstellungen) |
+| `PANOPTYCUS_DEBUG=1` | Entwicklermodus einschalten (wie `--debug` / `debug = 1`) |
 | `PANOPTYCUS_DEBUGKEYS=uk…` | Entwicklermodus einschalten und diese Tasten abspielen (Debug-Tasten gibt es nur im Entwicklermodus): `u` alle Karten freischalten, `k` Gold/Material, `l` Level-Up des aktiven Helden, `0` Karten neu starten |
 | `PANOPTYCUS_TEST_ZOOM="zoom,u0,v0"` | Startzoom der Ansicht |
 | `PANOPTYCUS_EDDEMO`, `_EDTEST`, `_EDVIEW`, `_EDSEL` | Test-Haken des Savegame-Editors (siehe `editor.c`) |

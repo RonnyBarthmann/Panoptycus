@@ -14,6 +14,7 @@ und gibt am Ende `SELFTEST OK` oder je Fehler eine `FAIL:`-Zeile aus (Code in `g
 | Variable | Wirkung |
 |---|---|
 | `PANOPTYCUS_SCREEN=…` | Startansicht: `hero` (Vollbild), `m<n>` (Menü-Reiter n), `grid4` (4×4-Raster, nur mit `--debug`), `god` (God-View, nur mit `--debug`) |
+| `PANOPTYCUS_DEBUG=1` | Entwicklermodus (wie `--debug`) |
 | `PANOPTYCUS_DEBUGKEYS=abc` | schaltet den Entwicklermodus ein und spielt die Zeichen wie Tastendrücke ab, sobald `PANOPTYCUS_SCREEN` gesetzt ist; in der God-View z. B. `+` (hineinzoomen), `-`, `0` (alles zeigen), `h` (nächster Held) |
 | `PANOPTYCUS_TEST_ZOOM="zoom,u0,v0"` | Startzoom und -ausschnitt der Heldenansicht |
 | `PANOPTYCUS_EDDEMO=1` | Editor: füllt das Inventar mit je einem Beispiel pro Stufe und Art (für Screenshots) |
@@ -31,7 +32,7 @@ Alle Tastenkürzel (Spielansichten, Inventar, Zerlegen mit `z`/`s`) stehen im [H
 
 * **F1** gedrückt halten (oder `PANOPTYCUS_HELP=1`): Skill-Hilfe mit allen Icons, Namen, Freischalt-Leveln und Beschreibungen.
 * **Debug-Tasten** `u` (alle Karten freischalten), `k` (+1 Mio. Gold, Material, +5 Spieler-Level), `l` (Level-Up des aktiven Helden),
-  `0` (Karten neu starten): nur im Entwicklermodus (`--debug`, `debug = 1` oder gesetztes `PANOPTYCUS_DEBUGKEYS`).
+  `0` (Karten neu starten): nur im Entwicklermodus (`--debug`, `debug = 1`, `PANOPTYCUS_DEBUG=1` oder gesetztes `PANOPTYCUS_DEBUGKEYS`).
 
 ## 4. Testprogramme in `tests/`
 

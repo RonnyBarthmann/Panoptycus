@@ -446,7 +446,7 @@ void GameMain(void) {
         }
         return;
     }
-    if (getenv("PANOPTYCUS_DEBUGKEYS")) gDebugFlag = 1;      /* Debug-Tasten gelten nur im Debug-Modus */
+    if (getenv("PANOPTYCUS_DEBUGKEYS") || (getenv("PANOPTYCUS_DEBUG") && atoi(getenv("PANOPTYCUS_DEBUG")))) gDebugFlag = 1;   /* Entwicklermodus per Umgebungsvariable */
     if (getenv("PANOPTYCUS_SCREEN")) {
         const char *sc = getenv("PANOPTYCUS_SCREEN");
         if (!strcmp(sc, "hero")) screen = SCR_HERO;
