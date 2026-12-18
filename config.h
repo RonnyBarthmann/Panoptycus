@@ -171,6 +171,5 @@ extern int gDebugFlag;                 /* --debug auf der Kommandozeile */
 /* Wandkollision: nur im Debug-Modus abschaltbar; ohne --debug immer an */
 #define CollisionOn() (!DebugMode() || cfg.collision)
 int  CfgSave(const char *path);                      /* schreibt game.conf mit Kommentaren */
-double CfgClampUser(const CfgDef *d, double v);      /* auf name_min..name_max begrenzen */
 
 #endif /* CONFIG_H */

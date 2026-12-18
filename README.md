@@ -58,7 +58,7 @@ Spielanleitung: **[doc/MANUAL.md](doc/MANUAL.md)**.
 | `--help`, `-h`, `/?` | Hilfe anzeigen und beenden (ein unbekannter Parameter zeigt „Unbekannter Parameter“ und die Hilfe) |
 | `--local`, `--portable` | Einstellungen und Spielstand im Ordner `data/` statt im Benutzerverzeichnis (auch `panoptycus-portable.sh` / `.bat`) |
 | `--software` | Software-Renderer erzwingen (kein GPU-Renderer nötig) |
-| `--debug` | Entwicklermodus: zusätzliche Einstellungen (Sichtweite, Spielgeschwindigkeit, Autospeichern) |
+| `--debug` | Entwicklermodus: zusätzliche Einstellungen (Sichtweite, Spielgeschwindigkeit, Autospeichern, Wandkollision), das 4×4-Raster (alle 16 Plätze) und die **God-View** (freie Kamera, siehe [doc/MANUAL.md](doc/MANUAL.md#entwicklermodus---debug)) |
 | `--editor` | **Savegame-Editor** ([doc/EDITOR.md](doc/EDITOR.md)); mit `--touch` Touch-Bedienung (Slots markieren + set/get) |
 | `--livemap`, `--mapview` | **Live-Vorschau** zum Entwerfen von `[layout]`-Blöcken ([doc/MAPGEN.md](doc/MAPGEN.md)) |
 | `--dumpmaps [Ordner]` | alle Karten in allen Variationen als PNG ausgeben (ohne Fenster) |

@@ -1832,18 +1832,6 @@ double MapgenFreeRamMB(void) {
 #endif
 }
 
-/* Wegstück, auf dem eine Weltposition liegt: Endpunkte in Kartenkoordinaten (Plätze: beide = Mittelpunkt). 0 = nicht auf dem Weg. */
-int MapgenSegmentAt(double wx, double wy, double *ax, double *ay, double *bx, double *by) {
-    int li = (int)floor(wx / MAP_GRID), vi = (int)floor(wy / MAP_GRID);
-    if (li < 0 || li >= gNumReg || !gReg[li].L || vi < 0 || vi >= gReg[li].variants) return 0;
-    const MapLayout *L = gReg[li].L;
-    int seg;
-    double v = PathField(L, wx - (double)li * MAP_GRID, wy - (double)vi * MAP_GRID, &seg, NULL);
-    if (seg < 0 || v > 20) return 0;
-    *ax = L->sax[seg]; *ay = L->say[seg]; *bx = L->sbx[seg]; *by = L->sby[seg];
-    return 1;
-}
-
 int MapgenSegmentNodes(double wx, double wy, int *child, int *parent) {
     int li = (int)floor(wx / MAP_GRID), vi = (int)floor(wy / MAP_GRID);
     if (li < 0 || li >= gNumReg || !gReg[li].L || vi < 0 || vi >= gReg[li].variants) return 0;
@@ -1859,20 +1847,4 @@ int MapgenSegmentNodes(double wx, double wy, int *child, int *parent) {
 
 void MapgenLayoutTree(const MapLayout *l, int *nNode, const double **x, const double **y, const int **parent, const int **kind, int *tourBranches) {
     *nNode = l->nNode; *x = l->nx; *y = l->ny; *parent = l->parent; *kind = l->kind; *tourBranches = l->conf.tourBranches;
-}
-
-/* 1, wenn die Position auf einem Wegstück liegt, dessen Endpunkt (tx, ty) (Kartenkoordinaten) ist: dann ist der Weg dorthin frei */
-int MapgenTargetOnSegment(double wx, double wy, double tx, double ty) {
-    int li = (int)floor(wx / MAP_GRID), vi = (int)floor(wy / MAP_GRID);
-    if (li < 0 || li >= gNumReg || !gReg[li].L || vi < 0 || vi >= gReg[li].variants) return 0;
-    const MapLayout *L = gReg[li].L;
-    double x = wx - (double)li * MAP_GRID, y = wy - (double)vi * MAP_GRID;
-    if (x < 0 || y < 0 || x >= L->conf.width || y >= L->conf.height) return 0;
-    int ci = ((int)y / CELL) * L->gw + (int)x / CELL;
-    for (int k = L->cellStart[ci]; k < L->cellStart[ci + 1]; k++) {
-        int s = L->cellList[k]; double tt;
-        if (SegDist(x, y, L->sax[s], L->say[s], L->sbx[s], L->sby[s], &tt) - L->sr[s] > -20) continue;
-        if ((fabs(L->sax[s] - tx) < 3 && fabs(L->say[s] - ty) < 3) || (fabs(L->sbx[s] - tx) < 3 && fabs(L->sby[s] - ty) < 3)) return 1;
-    }
-    return 0;
 }

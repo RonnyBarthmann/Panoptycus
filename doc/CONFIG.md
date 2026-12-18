@@ -78,7 +78,7 @@ Die Abschnitte entsprechen der Datei. Die Standardwerte stammen aus `data/panopt
 
 | Schlüssel | Standard | Bereich im Spiel | Bedeutung |
 |---|---|---|---|
-| `debug` | `0` | – | 1 = Entwicklermodus: zeigt Sichtweite, Spielgeschwindigkeit und Autospeichern in den Einstellungen (auch per --debug) |
+| `debug` | `0` | – | 1 = Entwicklermodus (auch per --debug): zeigt Sichtweite, Spielgeschwindigkeit, Autospeichern und Wandkollision in den Einstellungen, dazu 4×4-Raster und God-View |
 
 ### Progression
 
@@ -152,7 +152,7 @@ Die Abschnitte entsprechen der Datei. Die Standardwerte stammen aus `data/panopt
 | `chest_item_percent` | `10` | – | Wahrscheinlichkeit (%), dass eine Kiste ein Item statt Material enthält |
 | `chest_wings_den` | `400` | – | Flügel: 1 von x Kisten (extrem selten) |
 | `level_skip_chance` | `20` | – | Chance (%) beim erfolgreichen Verstärken von Level 19 direkt auf 21 zu springen |
-| `upgrade_chances` | `100,100,100,100,80,75,70,65,60,50,40,30,25,20,10,9,8,7,5,3` | – | Erfolgschance (%) eines Verstärkungsversuchs, je aktuellem Item-Level 0–19 (20 Zahlen, Komma getrennt). Ein Fehlschlag verbraucht nur den Stein. Die alten Schlüssel `upgrade_gold_factor`/`upgrade_gold_growth` entfallen (werden beim Laden ignoriert). |
+| `upgrade_chances` | `100,100,100,100,80,75,70,65,60,50,40,30,25,20,10,9,8,7,5,3` | – | Erfolgschance (%) eines Verstärkungsversuchs, je aktuellem Item-Level 0–19 (20 Zahlen, Komma getrennt). Ein Fehlschlag verbraucht nur den Stein. |
 | `scroll_hours` | `3` | – | Wirkdauer einer Schriftrolle in Stunden (Echtzeit); weitere Benutzung verlängert |
 | `loot_w_weapon` | `8` | – | Gewicht Waffen bei Item-Drops |
 | `loot_w_offhand` | `8` | – | Gewicht Sekundärwaffen |
@@ -206,7 +206,7 @@ Skills ([SOURCECODE.md](SOURCECODE.md), `data.c`).
 | `--help`, `-h`, `/?` | Hilfe anzeigen und beenden (ein unbekannter Parameter zeigt „Unbekannter Parameter“ und die Hilfe) |
 | `--local`, `--portable` | Einstellungen und Spielstand im Ordner `data/` statt im Benutzerverzeichnis |
 | `--software` | Software-Renderer erzwingen ([RENDERING.md](RENDERING.md)) |
-| `--debug` | Entwicklermodus (wie `debug = 1`): zusätzliche Einstellungen in der Ansicht „Einstellungen“ |
+| `--debug` | Entwicklermodus: zusätzliche Einstellungen (Sichtweite, Spielgeschwindigkeit, Autospeichern, Wandkollision), das 4×4-Raster (alle 16 Plätze) und die **God-View** (freie Kamera, siehe [MANUAL.md](MANUAL.md#entwicklermodus---debug)) |
 | `--editor` | Savegame-Editor starten ([EDITOR.md](EDITOR.md)) |
 | `--touch` | Touch-Bedienung des Editors (Slots markieren + set/get) |
 | `--livemap`, `--mapview` | Live-Vorschau für `[layout]`-Blöcke ([MAPGEN.md](MAPGEN.md)) |

@@ -244,11 +244,6 @@ void CfgInit(void) {
     }
 }
 
-double CfgClampUser(const CfgDef *d, double v) {
-    if (d->ranged) { if (v < d->userMin) v = d->userMin; if (v > d->userMax) v = d->userMax; }
-    return v;
-}
-
 static CfgDef *FindCfg(const char *name, int *suffix) {   /* suffix: 0 = Wert, 1 = _min, 2 = _max, 3 = _step */
     size_t l = strlen(name);
     for (int i = 0; i < cfgCount; i++) {

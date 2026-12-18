@@ -46,9 +46,7 @@ fehlen sie, stürzt die App beim Start sofort mit `ClassNotFoundException` ab. B
 ### Anzeige
 * Immer **Vollbild** (`SetFullscreen` hat keine Wirkung), nur Querformat; Zurück-Taste = `Esc` (SDL fängt sie ab).
 * Auf Touchscreens werden Maus-Touch-Ereignisse abgeschaltet; Touch wird eigens ausgewertet (siehe unten).
-* **Overlay-Ebenen** (`*Top.png`, Baumkronen usw.) werden nicht geladen/gezeichnet (`-DPANOPTYCUS_NO_OVERLAY`).
-* Karten werden **nur als Textur** gehalten (keine 256-MB-CPU-Kopie), die Kollisionskarte nur als Grün-Kanal. Unterstützt die GPU keine
-  8192 × 8192-Textur, wird die Karte automatisch verkleinert.
+* Karten werden zur Laufzeit in **Chunks** erzeugt (siehe [MAPGEN.md](MAPGEN.md)); die Grafik liegt nur als Textur vor. Den Speicher begrenzt `map_memory_mb`.
 * Der direkte X11-Weg des Software-Renderers ist nicht vorhanden; der Software-Renderer (`--software`) nutzt die SDL-Fensteroberfläche.
 
 ### Speicher und Datentypen

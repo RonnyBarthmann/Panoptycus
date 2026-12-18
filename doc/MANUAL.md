@@ -244,3 +244,17 @@ neben dem Programm im Ordner `data/`.
 * **Editor-Slot** (rechts): Kategorie, Stufe, Art, Nummer, Item-Level bzw. Anzahl einstellen; linke Maustaste halten und über Slots
   fahren setzt das Item in jeden passenden Slot; Rechtsklick auf einen Slot kopiert ihn in den Editor-Slot.
 * Mit `--touch`: Slots werden nur markiert; Buttons „Überschreiben (set)“ und „Übernehmen (get)“ übertragen.
+
+## 10. Entwicklermodus (`--debug`)
+
+Mit `--debug` (oder `debug = 1` in `panoptycus.conf`) kommen hinzu:
+
+* **Einstellungen:** Sichtweite, Spielgeschwindigkeit, Autospeichern und die Wandkollision (`collision`, 0 = Helden laufen durch Wände).
+* **4×4-Raster:** eine fünfte Anordnung unter dem Raster mit allen 16 Heldenplätzen (Platz n = Held n).
+* **God-View** (eigener Reiter): freie Kamera über den gesamten Adressraum aller Karten. Mausrad = Zoom um den Mauszeiger (unbegrenzt),
+  Ziehen = Verschieben, Klick auf einen Helden = dessen Vollbild. Tasten `+` / `-` zoomen, `0` zeigt alles, `h` springt zum nächsten Helden;
+  die Knöpfe „Alles zeigen“, „Zoom 1x“ und „Nächster Held“ tun dasselbe. Weit herausgezoomt gibt es eine Übersicht (Kartenrahmen, Wegenetz,
+  Helden und Bosse als Markierungen), weiter innen kommen Kartenstücke und schließlich die echten Figuren dazu. Je Bild werden höchstens
+  1500 Kartenstücke angefordert (die der Bildmitte nächsten); schon erzeugte werden bis zu 40 000 sichtbaren gezeichnet. Ein Infofeld unten links zeigt
+  Weltposition, Layout und Variante unter dem Mauszeiger.
+

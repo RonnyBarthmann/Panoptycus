@@ -103,8 +103,14 @@ Hauptthread ── MapgenGetChunk(cx,cy,create) ──► Hash-Tabelle (4096 Buc
   Hauptthread; Worker sehen nur Chunks mit `jobs > 0`, die nicht freigegeben werden.
 * **Speicher:** `map_memory_mb` (0 = automatisch: ¼ des freien RAM, 128–2048 MB). Über dem Limit oder nach
   `map_timeout_seconds` ohne Benutzung wird der am längsten unbenutzte Chunk ohne laufende Jobs verworfen (LRU).
-  Fertige Grafik wird als Textur gehalten; der Pixelpuffer wird nach dem Upload freigegeben.
-* **Veraltete Anfragen:** Ein Worker verwirft Grafikaufträge, deren Chunk seit mehr als 4 s niemand mehr angefordert hat.
+  Fertige Grafik wird als Textur gehalten; der Pixelpuffer wird nach dem Upload freigegeben. Nie erzeugte Platzhalter-Chunks
+  verschwinden nach 10 s. Das Aufräumen durchsucht die Tabelle einmal je Durchgang (höchstens 64 Chunks pro Durchgang).
+* **Veraltete Anfragen:** Ein Grafikauftrag ist veraltet, wenn sein Chunk im letzten vollständigen Bild nicht angefordert wurde
+  (`useStamp` älter als der vorletzte `MapgenFrame`-Aufruf). Der Hauptthread streicht sie jedes Bild aus der Warteschlange, Worker und
+  Vorbereitungs-Thread überspringen sie; so ist nach einem Ansichtswechsel (z. B. God-View → Vollbild) sofort Platz für die neuen Chunks.
+* **Fertigliste:** Fertige Grafiken trägt der Worker unter dem Mutex in eine Liste ein (`inUpl = 1`, solange sie darin stehen wird der
+  Chunk nicht freigegeben); der Hauptthread wählt den Upload nur daraus. Chunks, die 3 s nicht benutzt wurden, fallen heraus und kommen
+  bei erneutem Bedarf über `MapgenGetChunk` zurück.
 * **Priorität:** Jede Ansicht meldet je Bild ihre Mitte als *Interessenspunkt* (`MapgenInterestAdd`); Aufträge und der
   Upload (3 Chunks/Frame) werden nach Abstand zum nächsten Interessenspunkt sortiert. Die Kollisions-Queue hat Vorrang
   vor der Grafik-Queue (Helden dürfen nicht durch Wände laufen).

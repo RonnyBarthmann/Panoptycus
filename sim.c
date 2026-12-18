@@ -18,7 +18,6 @@ typedef struct { int used, inst, kind, life, maxLife; double x, y, x2, y2, r; un
 static Effect fxs[MAX_FX];
 
 #define HERO_RADIUS      26
-#define ELITE_RESPAWN_OK 1
 
 /* ================================================================== */
 /* Mathe                                                              */
