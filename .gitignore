@@ -16,3 +16,6 @@ android/build/
 /savegame-parser.exe
 /pkg/
 /efi/build/
+/launcher
+/launcher.exe
+data/launcher.conf

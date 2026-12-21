@@ -6,7 +6,10 @@ TARGET  = panoptycus
 SRCS    = main.c sdl_wrapper.c sdl_wrapper_sw.c config.c items.c raster.c mapgen.c pngout.c export.c game.c
 OBJS    = $(SRCS:.c=.o)
 
-all: $(TARGET)
+LAUNCHER = launcher
+LSRCS   = config.c items.c raster.c sdl_wrapper.c sdl_wrapper_sw.c pngout.c
+
+all: $(TARGET) $(LAUNCHER)
 
 $(TARGET): $(OBJS)
 	$(CC) -o $@ $^ $(LDFLAGS)
@@ -14,8 +17,12 @@ $(TARGET): $(OBJS)
 %.o: %.c FORCE
 	$(CC) $(CFLAGS) -c $< -o $@
 
+# Launcher: kleines Hauptmenü, das das Spiel startet (eigenes Programm, siehe doc/LAUNCHER.md)
+$(LAUNCHER): launcher.c ui.c gfx.c $(LSRCS)
+	$(CC) $(CFLAGS) -o $@ launcher.c $(LSRCS) $(LDFLAGS)
+
 clean:
-	rm -f $(OBJS) $(TARGET) savegame-parser
+	rm -f $(OBJS) $(TARGET) $(LAUNCHER) savegame-parser
 
 # Entwicklungswerkzeug (nicht Teil der fertigen Builds): Spielstand-Disassembler ohne SDL: ./savegame-parser [--local] [--all] [Datei]
 savegame-parser: tools/savegame-parser.c tools/savegame-parser.h items.c config.c
@@ -55,4 +62,4 @@ mapgen-preview:
 	$(CC) $(CFLAGS) -O2 -o tests/bin/mapgen_preview tests/mapgen_preview.c mapgen.c raster.c $(LDFLAGS)
 	@echo "Aufruf: tests/bin/mapgen_preview STIL VARIANTE SEED PRAEFIX   (STIL 0 Feld, 1 Tempel, 2 Ruinen)"
 
-.PHONY: all clean savegame-parser FORCE test-items test-view test-mapgen mapgen-preview android android-init
+.PHONY: all clean launcher savegame-parser FORCE test-items test-view test-mapgen mapgen-preview android android-init

@@ -98,6 +98,7 @@ Unter Windows liegen beide Dateien in `%APPDATA%\panoptycus`. Fehlt `panoptycus.
 | [doc/SOURCECODE.md](doc/SOURCECODE.md) | Quellcode-Überblick: Dateien, feste Werte, Orientierung |
 | [doc/MAPGEN.md](doc/MAPGEN.md) | Kartengenerator: Seed, `[layout]`, Chunks, Threads, `--mapview` |
 | [doc/MISC.md](doc/MISC.md) | Test-Haken, Debug-Tasten, Testprogramme, Entwicklerwerkzeuge |
+| [doc/LAUNCHER.md](doc/LAUNCHER.md) | Launcher: Hauptmenü, das das Spiel startet (Knöpfe, launcher.conf) |
 | [doc/AUTOPILOT.md](doc/AUTOPILOT.md) | Helden-KI und Monster-KI |
 | [doc/RENDERING.md](doc/RENDERING.md) | Software-Renderer |
 | [doc/UEFI.md](doc/UEFI.md) | UEFI-Port |

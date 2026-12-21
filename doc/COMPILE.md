@@ -8,7 +8,8 @@ Die Befehle für die Abhängigkeiten gelten für **Debian/Ubuntu**; Fedora/Arch 
 
 | Ziel | Befehl | Ergebnis |
 |---|---|---|
-| Spiel (Linux/Unix) | `make` | `./panoptycus` |
+| Spiel (Linux/Unix) | `make` | `./panoptycus` und `./launcher` |
+| Nur der Launcher | `make launcher` | `./launcher` (Hauptmenü, siehe [LAUNCHER.md](LAUNCHER.md)) |
 | Aufräumen | `make clean` | entfernt `*.o`, `panoptycus`, `savegame-parser` |
 | Spielstand-Listing (Entwicklungswerkzeug) | `make savegame-parser` | `./savegame-parser` |
 | Test Item-Logik | `make test-items` | baut und startet `tests/bin/test_items` (Item-Strings, Verstärkung, Tabellen) |
