@@ -244,7 +244,7 @@ static void DrawLayoutTabs(int enabled) {
         if (UiButtonEx(238 + l * 190, 975, 176, 46, b, enabled, l == player.activeLayout ? 0xFFE9CC : COL_PARCH_D)) player.activeLayout = l;
     }
     UiText(DebugMode() ? 1210 : 1010, 984, 22, COL_INK, "Klick auf ein Fenster = Vollbild");
-    DrawScrollIcons(1900, 1022, 46, 0, 1);
+    DrawScrollIcons(1900, 1008, 46, 0, 1);
 }
 
 static void GridScreen(int *heroCanvas, int canvas) {
@@ -1239,10 +1239,23 @@ static void OfflineTab(void) {
                 Toast("%s: 1 Stunde aktiviert", ScrollName(k));
             }
         } else {
-            if (OfflineBigButton(x, y, w, h, IC_CLOCK, "Offline-Zeit nachholen", "1 Stunde Fortschritt", "ohne Schriftrollen", cfg.offline_points_per_hour, pts >= cfg.offline_points_per_hour && cfg.offline_points_per_hour > 0)) {
-                player.offPoints -= cfg.offline_points_per_hour;
-                gOffPending = 3600;
+            static int hoursSel = 0;                       /* 0 = 1 Stunde, 1 = 4 Stunden, 2 = 16 Stunden */
+            static const int HOURS[3] = { 1, 4, 16 };
+            static const char *HLAB[3] = { "1 Stunde", "4 Stunden", "16 Stunden" };
+            for (int r = 0; r < 3; r++) {                  /* Klicks zuerst, damit der große Knopf sie nicht mitnimmt */
+                double ry = y + h - 166 + r * 34;
+                if (UiHover(x + 70, ry, w - 140, 32) && uiClick && !uiClickUsed) { uiClickUsed = 1; hoursSel = r; }
             }
+            double cost = cfg.offline_points_per_hour * HOURS[hoursSel];
+            char l1[48]; snprintf(l1, sizeof l1, "%d Stunden Fortschritt", HOURS[hoursSel]); if (HOURS[hoursSel] == 1) snprintf(l1, sizeof l1, "1 Stunde Fortschritt");
+            int go = OfflineBigButton(x, y, w, h, IC_CLOCK, "Offline-Zeit nachholen", l1, "ohne Schriftrollen", cost, pts >= cost && cost > 0);
+            for (int r = 0; r < 3; r++) {
+                double ry = y + h - 166 + r * 34, rx = x + 70;
+                UiFill(rx - 2, ry + 2, 30, 30, COL_INK); UiFill(rx, ry + 4, 26, 26, UiHover(x + 70, ry, w - 140, 32) ? COL_PARCH_L : COL_PARCH);
+                if (r == hoursSel) UiFill(rx + 6, ry + 10, 14, 14, COL_INK);
+                UiText(rx + 40, ry + 5, 22, COL_INK, HLAB[r]);
+            }
+            if (go) { player.offPoints -= cost; gOffPending = 3600.0 * HOURS[hoursSel]; }
         }
     }
 }

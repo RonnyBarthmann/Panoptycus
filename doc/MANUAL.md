@@ -146,8 +146,7 @@ Waffe, Zweitwaffe, Helm, Brust, Handschuhe, Stiefel, Beutel, 2 Ringe, Halskette,
 * **Offline-Punkte (Reiter „Offline“):** Beim Start schreibt das Spiel für die Zeit seit dem letzten Speichern Punkte gut:
   `offline_points_per_hour` (60) je Stunde, für höchstens `offline_max_hours` (36) Stunden je Abwesenheit, insgesamt aber nie mehr als
   `offline_points_max` (3000). Ausgegeben werden sie mit fünf großen Knöpfen: **eine Stunde Schriftrollen-Wirkung** (je Rolle
-  `offline_scroll_cost` = 30 Punkte; addiert sich wie das Benutzen einer Rolle, nur um 1 statt 3 Stunden) oder **1 Stunde Offline-Zeit
-  nachholen** (60 Punkte). Beim Nachholen wird eine Stunde Fortschritt auf einmal gutgeschrieben (Kills, Gold, EXP, Kisten), als schnelle
+  `offline_scroll_cost` = 30 Punkte; addiert sich wie das Benutzen einer Rolle, nur um 1 statt 3 Stunden) oder **Offline-Zeit nachholen** (60 Punkte je Stunde; drei Auswahlknöpfe über dem Preis: 1, 4 oder 16 Stunden). Beim Nachholen wird eine Stunde Fortschritt auf einmal gutgeschrieben (Kills, Gold, EXP, Kisten), als schnelle
   Näherung aus Heldenstärke und Karte (zu schwache Helden bringen wenig oder nichts; mit etwas Zufall; ohne Level-Aufstieg währenddessen
   und bewusst etwas unter dem Online-Ertrag), mit `offline_mode = 0` genau Schritt für Schritt. Dabei wirken keine Schriftrollen, und
   Kisten gibt es **ohne Rucksack-Limit** (auch wenn der Held danach online keine Kisten mehr aufnehmen kann). Eine Zusammenfassung bleibt

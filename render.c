@@ -410,7 +410,7 @@ static void DrawScrollIcons(double x, double y, double size, int onlyActive, int
         DrawImageScaled(UiIcon[IC_SCROLL + k], (int)(sx + size * 0.06), (int)(y + size * 0.06), (int)(size * 0.88), (int)(size * 0.88));
         if (!act) UiFillA(sx, y, size, size, 0x303030, 150);
         char rest[24] = "";
-        if (act) { long long r = player.scrollUntil[k] - now; snprintf(rest, sizeof rest, "%lld:%02lld h", r / 3600, (r / 60) % 60); UiTextC(sx + size / 2, y + size + 2, size * 0.30, COL_INK, rest); }
+        if (act) { long long r = player.scrollUntil[k] - now; snprintf(rest, sizeof rest, "%lld:%02lld h", r / 3600, (r / 60) % 60); { double tw = UiTextWidth(rest, size * 0.30), cx = sx + size / 2; if (cx + tw / 2 > renderWidth - 4) cx = renderWidth - 4 - tw / 2; if (cx - tw / 2 < 4) cx = 4 + tw / 2; UiTextC(cx, y + size + 2, size * 0.30, COL_INK, rest); } }
         if (UiHover(sx, y, size, size)) {
             static const char *EFF[SCR_COUNT] = { "Kistenchance x2", "doppelte Erfahrung", "bessere Seltenheit von Kisten", "doppeltes Gold" };
             if (act) snprintf(uiTipStr, sizeof uiTipStr, "%s: %s, noch %s", ScrollName(k), EFF[k], rest);
