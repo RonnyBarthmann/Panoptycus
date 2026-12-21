@@ -1,9 +1,10 @@
 /* ==================================================================
  * Savegame-Editor  (Start:  ./game --editor)
  *
- * Vier Ansichten:
+ * Fünf Ansichten:
  *   EV_HEROES       alle Heldenplätze mit Ausrüstung + Editor-Slot
  *   EV_PLAYER       das komplette Spieler-Inventar (168 Slots) + Editor-Slot
+ *   EV_TIME         die fünf gespeicherten Zeiten (Spielstand, vier Schriftrollen)
  *   EV_HERO_META    alle übrigen Daten eines Helden
  *   EV_PLAYER_META  alle übrigen Daten des Spielers
  *
@@ -19,7 +20,7 @@
  * Zahlenfelder: anklicken, tippen, Enter. Die Knöpfe - / + ändern um 1.
  * ================================================================== */
 
-enum { EV_HEROES = 0, EV_PLAYER, EV_HERO_META, EV_PLAYER_META };
+enum { EV_HEROES = 0, EV_PLAYER, EV_HERO_META, EV_PLAYER_META, EV_TIME };
 
 static int  edView = EV_HEROES, edMetaHero = 0;
 static Item edItem;
@@ -271,9 +272,10 @@ static int edQuit = 0;
 
 static void EdTopBar(void) {
     UiFill(0, 0, 1920, 72, 0x2B2118);
-    if (UiButtonEx(20, 12, 170, 48, "Spieler", edView != EV_PLAYER, COL_PARCH_D)) { EdCommit(); edView = EV_PLAYER; }
-    if (UiButtonEx(206, 12, 170, 48, "Helden", edView != EV_HEROES, COL_PARCH_D)) { EdCommit(); edView = EV_HEROES; }
-    UiText(420, 20, 28, COL_PARCH_L, "Savegame-Editor");
+    if (UiButtonEx(20, 12, 170, 48, "Helden", edView != EV_HEROES, COL_PARCH_D)) { EdCommit(); edView = EV_HEROES; }
+    if (UiButtonEx(206, 12, 170, 48, "Spieler", edView != EV_PLAYER, COL_PARCH_D)) { EdCommit(); edView = EV_PLAYER; }
+    if (UiButtonEx(392, 12, 170, 48, "Zeit", edView != EV_TIME, COL_PARCH_D)) { EdCommit(); edView = EV_TIME; }
+    UiText(600, 20, 28, COL_PARCH_L, "Savegame-Editor");
     if (UiButtonEx(1160, 12, 220, 48, "Speichern", 1, 0xBFE3A8)) EdSave();
     if (UiButtonEx(1396, 12, 270, 48, "Speichern & Beenden", 1, 0xBFE3A8)) { EdSave(); edQuit = 1; }
     if (UiButtonEx(1682, 12, 220, 48, "Beenden", 1, 0xE8B0A8)) edQuit = 1;
@@ -446,24 +448,8 @@ static void EdPlayerMetaView(void) {
     EdNum(2004, x, y, 190, 200, "Besiegte Gegner", T_LONG, &player.totalKills, 0, 9e15); y += 52;
     EdNum(2005, x, y, 190, 120, "Aktive Anordnung", T_INT, &player.activeLayout, 0, (DebugMode() ? LAYOUT_TABS : LAYOUT_COUNT) - 1);
     UiText(x + 190 + 38 + 120 + 50, y + 6, 16, COL_MUTED, "0-3, 4 = 4x4"); y += 52;
-    {   /* Schriftrollen: Zielzeit (Unix); aktiv, solange sie in der Zukunft liegt */
-        static const int ids[SCR_COUNT] = { 2011, 2012, 2013, 2014 };
-        for (int k = 0; k < SCR_COUNT; k++) {
-            char lb[48]; snprintf(lb, sizeof lb, "Rolle %s bis", ScrollName(k));
-            EdNum(ids[k], x, y, 190, 240, lb, T_LONG, &player.scrollUntil[k], 0, 4e12); y += 46;
-        }
-        if (UiButton(x, y, 300, 36, "Shop-Zähler zurücksetzen")) { memset(player.shopCounts, 0, sizeof player.shopCounts); Toast("Kauf-Limits zurückgesetzt"); }
-        y += 52;
-    }
-    /* Zeitpunkt des Spielstands (Header); bestimmt den Offline-Fortschritt beim nächsten Start */
-    EdNum(2007, x, y, 190, 240, "Spielstand-Zeit (Unix)", T_LONG, &gLoadedSaveTime, 0, 4e12); y += 46;
-    if (gLoadedSaveTime > 0) { time_t tt = (time_t)gLoadedSaveTime; char tb[64]; strftime(tb, sizeof tb, "%d.%m.%Y %H:%M:%S", localtime(&tt)); UiText(x, y, 18, COL_MUTED, tb); }
-    else UiText(x, y, 18, COL_MUTED, "unbekannt (kein Offline-Fortschritt)");
-    y += 30;
-    if (UiButton(x, y, 130, 38, "Jetzt")) gLoadedSaveTime = (long long)time(NULL);
-    if (UiButton(x + 140, y, 130, 38, "-1 Stunde")) { if (gLoadedSaveTime <= 0) gLoadedSaveTime = (long long)time(NULL); gLoadedSaveTime -= 3600; }
-    if (UiButton(x + 280, y, 130, 38, "-8 Stunden")) { if (gLoadedSaveTime <= 0) gLoadedSaveTime = (long long)time(NULL); gLoadedSaveTime -= 8 * 3600; }
-    y += 62;
+    if (UiButton(x, y, 300, 36, "Shop-Zähler zurücksetzen")) { memset(player.shopCounts, 0, sizeof player.shopCounts); Toast("Kauf-Limits zurückgesetzt"); }
+    y += 52;
 
     /* Anordnungen */
     double ax = 660; y = 148;
@@ -502,6 +488,70 @@ static void EdPlayerMetaView(void) {
             if (UiButtonEx(bx, by, bw, bh, b, 1, player.cleared[s] ? 0xBFE3A8 : 0xE8B0A8)) player.cleared[s] = !player.cleared[s];
             if (UiHover(bx, by, bw, bh)) UiText(ax, 1006, 20, COL_MUTED, S->name);
         }
+    }
+}
+
+/* ---- Ansicht: Zeit ---- */
+
+/* Zeit relativ zur echten Uhr: Tageszeit bleibt erhalten, das Datum wird verschoben (mode 0 = letzter Tag des Vormonats,
+ * 1 = letzter Tag der Vorwoche, Wochenanfang Montag) */
+static long long EdShiftedDate(int mode) {
+    time_t now = time(NULL); struct tm tmv = *localtime(&now);
+    if (mode == 0) tmv.tm_mday = 0;                              /* Tag 0 = letzter Tag des Vormonats */
+    else tmv.tm_mday -= ((tmv.tm_wday + 6) % 7) + 1;             /* Sonntag vor der laufenden Woche */
+    tmv.tm_isdst = -1;
+    return (long long)mktime(&tmv);
+}
+
+static void EdTimeColumn(int col, const char *title, long long *p, int idBase) {
+    const double cw = 360, x0 = 10 + col * (cw + 25), x = x0 + 17;
+    UiPanel(x0, 90, cw, 950);
+    UiPanelTitle(x0, 90, cw, title);
+    long long now = (long long)time(NULL);
+    double y = 148;
+    UiText(x, y, 16, COL_MUTED, "Rohwert (Unix-Sekunden)"); y += 24;
+    UiNumField(idBase, x, y, 0, 250, "", T_LONG, p, 0, 4e12, 0); y += 54;
+    UiText(x, y, 16, COL_MUTED, "Datum"); y += 22;
+    if (*p > 0) { time_t tt = (time_t)*p; char tb[64]; strftime(tb, sizeof tb, "%d.%m.%Y %H:%M:%S", localtime(&tt)); UiText(x, y, 22, COL_INK, tb); }
+    else UiText(x, y, 22, COL_MUTED, "nicht gesetzt");
+    y += 42;
+    UiText(x, y, 16, COL_MUTED, "Abstand zur echten Zeit"); y += 22;
+    if (*p > 0) {
+        long long d = *p - now, a = d < 0 ? -d : d;
+        char ob[96]; snprintf(ob, sizeof ob, "%s %lld d %02lld:%02lld:%02lld h", d < 0 ? "vor" : "in", a / 86400, (a / 3600) % 24, (a / 60) % 60, a % 60);
+        UiText(x, y, 22, d < 0 ? COL_INK : COL_GOOD, ob);
+    } else UiText(x, y, 22, COL_MUTED, "-");
+    y += 52;
+    UiFill(x, y, cw - 34, 3, COL_INK); y += 18;
+    const double bw = (cw - 34 - 10) / 2, bh = 46;
+    long long base = *p > 0 ? *p : now;
+    if (UiButtonEx(x, y, cw - 34, bh, "Jetzt", 1, 0xBFE3A8)) *p = now;
+    y += bh + 16;
+    static const int hrs[3] = { 1, 8, 24 };
+    for (int i = 0; i < 3; i++) {
+        char b[32];
+        snprintf(b, sizeof b, "- %d h", hrs[i]); if (UiButtonEx(x, y, bw, bh, b, 1, 0xE8B0A8)) { *p = base - hrs[i] * 3600LL; if (*p < 0) *p = 0; }
+        snprintf(b, sizeof b, "+ %d h", hrs[i]); if (UiButtonEx(x + bw + 10, y, bw, bh, b, 1, 0xBFE3A8)) *p = base + hrs[i] * 3600LL;
+        y += bh + 12;
+    }
+    y += 6;
+    if (UiButtonEx(x, y, cw - 34, bh, "Letzter Monatstag (Vormonat)", 1, COL_PARCH_D)) *p = EdShiftedDate(0);
+    y += bh + 12;
+    if (UiButtonEx(x, y, cw - 34, bh, "Letzter Wochentag (Vorwoche)", 1, COL_PARCH_D)) *p = EdShiftedDate(1);
+    y += bh + 22;
+    if (UiButtonEx(x, y, cw - 34, bh, "Löschen (0)", 1, 0xE8B0A8)) *p = 0;
+    y += bh + 18;
+    UiText(x, y, 15, COL_MUTED, col == 0 ? "Bestimmt die Offline-Zeit beim nächsten Start." : "Aktiv, solange die Zeit in der Zukunft liegt.");
+}
+
+static void EdTimeView(void) {
+    EdTopBar();
+    EdTimeColumn(0, "Spielstand", &gLoadedSaveTime, 2007);
+    for (int k = 0; k < SCR_COUNT; k++) {
+        const char *n = ScrollName(k); char t[64];
+        if (!strncmp(n, "Schriftrolle ", 13)) n += 13;
+        snprintf(t, sizeof t, "Rolle %s", n);
+        EdTimeColumn(k + 1, t, &player.scrollUntil[k], 2011 + k);
     }
 }
 
@@ -583,6 +633,7 @@ static void EditorMain(int Canvas) {
         case EV_PLAYER:      EdPlayerView(); break;
         case EV_HERO_META:   EdHeroMetaView(); break;
         case EV_PLAYER_META: EdPlayerMetaView(); break;
+        case EV_TIME:        EdTimeView(); break;
         }
         DrawToast();
         UiDrawTooltip();

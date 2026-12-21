@@ -25,7 +25,7 @@ Es gibt **vier Ansichten**. Die beiden Hauptansichten wechseln Sie in der Kopfle
 ein Symbol und verlassen sie mit **Zurück**.
 
 ```
-┌ Kopfleiste: [Spieler] [Helden]   Savegame-Editor        [Speichern] [Speichern & Beenden] [Beenden] ┐
+┌ Kopfleiste: [Helden] [Spieler] [Zeit]   Savegame-Editor        [Speichern] [Speichern & Beenden] [Beenden] ┐
 │                                                                                                     │
 │  linke Seite: Slots der Ansicht                                  │  rechts: Editor-Slot (immer da)  │
 └─────────────────────────────────────────────────────────────────────────────────────────────────────┘
@@ -58,13 +58,19 @@ Drei Spalten:
 * **Skills:** die vier belegten Skill-Plätze (Taste Q/W/E/R; Zahl 1–6 = Skill der Klasse, 0 = leer; daneben der Name) und die Liste
   der sechs Skills der Klasse mit Freischalt-Level.
 
+### Reiter „Zeit“
+
+Oben stehen die Reiter *Helden*, *Spieler* und *Zeit*. Der Reiter *Zeit* zeigt fünf schmale Spalten nebeneinander: die Zeit des
+Spielstands (bestimmt die Offline-Zeit beim nächsten Start) und die Endzeiten der vier Schriftrollen (aktiv, solange sie in der
+Zukunft liegen). Jede Spalte zeigt die Zeit dreifach: als **Rohwert** (Unix-Sekunden, direkt editierbar), als **Datum** und als
+**Abstand zur echten Zeit**. Knöpfe: *Jetzt*, ±1 h, ±8 h, ±24 h, *Letzter Monatstag (Vormonat)* und *Letzter Wochentag (Vorwoche)*
+(Tageszeit bleibt, Wochenanfang = Montag; zum Testen der Shop-Limits) sowie *Löschen (0)*.
+
 ### Ansicht „Spieler-Daten“ (über das Truhen-Symbol)
 
 * **Allgemein / Shop:** *Gold*, *Diamanten*, *Spieler-Level* (daneben Anzahl freigeschalteter Heldenplätze), *Erfahrung*, *Besiegte Gegner*,
   *Aktive Anordnung* (0–3).
-  **Schriftrollen:** je Rolle (Erkundung, Erfahrung, Glück, Überfluss) die Endzeit als Unix-Zeit (0 = inaktiv; aktiv, solange sie in der Zukunft liegt). Der Knopf *Shop-Zähler zurücksetzen* löscht alle Kauf-Zähler (Limits).
-  **Zeit des letzten Speicherns** (bestimmt den Offline-Fortschritt beim nächsten Spielstart): Buttons *Jetzt*, *−1 Stunde*,
-  *−8 Stunden* – so testen Sie den Offline-Fortschritt.
+  Der Knopf *Shop-Zähler zurücksetzen* löscht alle Kauf-Zähler (Limits).
 * **Anordnungen und Karten:** die vier Raster-Anordnungen mit je vier Feldern (Heldenplatz-Nummer wie in der Helden-Ansicht,
   0 = erste Zeile, −1 = leer). Darunter **Karten geschafft**: ein Knopf je Karte (grün = geschafft, rot = nicht; Klick schaltet um;
   Mauszeiger über dem Knopf zeigt den Kartennamen) sowie *Alle freischalten* und *Alle zurücksetzen*.
