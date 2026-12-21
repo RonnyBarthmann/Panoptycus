@@ -57,7 +57,7 @@ Starten Sie `./panoptycus` (Windows: `panoptycus.exe`). Sie beginnen mit **einem
   „Nur Hauptweg / Alle Abzweige“, „Karte wählen“. Rechtsklick/Button „Ablegen“ nimmt Ausrüstung ab; „Alles ablegen“ entlässt den Helden.
 * **Reiter Inventar:** 168 Plätze. Anlegen, zerlegen, sortieren, verstärken; markierte Schriftrollen mit „Benutzen“ einlösen. Unten steht, welche Schriftrollen noch wie lange wirken.
 * **Reiter Herstellen:** Unterreiter Hauptwaffen, Nebenwaffen, Rüstung, Schmuck/Tränke (kommt später) und Verbrauchsmaterial; links Heldenklasse bzw. Rüstungsteil, in der Mitte die scrollbare Rezeptliste, rechts Details und „Herstellen“. Siehe Abschnitt 6.
-* **Reiter Shop:** Angebote in verschachtelten Reiterzeilen (Kostenlos, Premium, Zufallsbox, Allgemeine Waren und deren Unterreiter), bezahlt mit **Diamanten**; Gold gibt es nur durch Kämpfe und Zerlegen. Siehe Abschnitt 6.
+* **Reiter Shop:** Angebote in verschachtelten Reiterzeilen (Kostenlos, Premium, Zufallsbox, Allgemeine Waren und deren Unterreiter), bezahlt mit **Diamanten**; ein Klick auf „Kaufen“ öffnet zuerst eine Zusammenfassung (großes Symbol, Preis-Knopf), erst dieser Knopf kauft; Gold gibt es nur durch Kämpfe und Zerlegen. Siehe Abschnitt 6.
 * **Reiter Karten:** Kapitel, Karten, Tempel und Ruinen auswählen; zeigt, welcher Held wohin geht.
 * **Reiter Einstellungen:** Vollbild, Auflösung, Sichtweite, VSync, Bildrate, Schadenszahlen, Spielgeschwindigkeit, Autospeichern
   (siehe [CONFIG.md](CONFIG.md)). Änderung von `render_height` wirkt nach Neustart.

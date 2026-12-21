@@ -942,7 +942,49 @@ static const char *LimitLabel(const ShopOffer *o, char *b, int n) {
     return b;
 }
 
+static int shopConfirm = -1;     /* Angebot (Index), dessen Kauf-Zusammenfassung offen ist; -1 = zu */
+
+/* Vorschau-Item eines Angebots (leer bei Diamanten) */
+static Item ShopShowItem(const ShopOffer *o) {
+    Item show; memset(&show, 0, sizeof show);
+    if (!strncmp(o->give, "random_stone", 12)) show = ItemMakeStack(CAT_STONE, 0, !strcmp(o->give, "random_stone_armor") ? STONE_ARMOR : !strcmp(o->give, "random_stone_jewelry") ? STONE_JEWELRY : STONE_WEAPON, 1);
+    else if (!strcmp(o->give, "random_ring")) show = ItemMake(CAT_RING, 0, 0, 0);
+    else if (!strcmp(o->give, "random_necklace")) show = ItemMake(CAT_NECKLACE, 0, 0, 0);
+    else if (strcmp(o->give, "diamonds")) show = ShopMakeFromId(o->give, 1);
+    return show;
+}
+
+/* Kauf-Zusammenfassung: großes Symbol, Beschreibung und ein Knopf mit dem Preis, der den Kauf abschließt */
+static void ShopConfirmDialog(void) {
+    if (shopConfirm < 0 || shopConfirm >= ShopOfferCount) { shopConfirm = -1; return; }
+    const ShopOffer *o = &ShopOffers[shopConfirm];
+    UiFillA(0, 78, 1920, 1002, 0x000000, 150);
+    double w = 720, h = 640, x = (1920 - w) / 2, y = 200;
+    UiPanel(x, y, w, h);
+    UiPanelTitle(x, y, w, "Kauf");
+    Item show = ShopShowItem(o);
+    double is = 220, ix = x + (w - is) / 2, iy = y + 70;
+    if (!ItemIsEmpty(&show)) UiItemIcon(ix, iy, is, &show);
+    else if (!strcmp(o->give, "diamonds")) DrawImageScaled(UiIcon[IC_DIAMOND], (int)ix, (int)iy, (int)is, (int)is);
+    char t[160]; snprintf(t, sizeof t, "%dx %s", o->amount, o->name);
+    UiTextC(x + w / 2, iy + is + 24, 32, COL_INK, t);
+    if (o->info[0]) UiTextC(x + w / 2, iy + is + 70, 20, COL_MUTED, o->info);
+    char lb[40]; LimitLabel(o, lb, sizeof lb);
+    int left = ShopOfferLeft(o);
+    if (o->limKind != SHOPLIM_NONE) { UiTextf(x + 40, iy + is + 108, 20, left > 0 ? COL_INK : COL_BAD, "{%s}  noch %d", lb, left); }
+    char cb[32]; FormatNumber((double)o->cost, cb, sizeof cb);
+    char lab[64]; if (o->cost > 0) snprintf(lab, sizeof lab, "Kaufen für %s Diamanten", cb); else snprintf(lab, sizeof lab, "Abholen");
+    if (UiButtonEx(x + 40, y + h - 160, w - 80, 70, lab, left != 0 && player.diamonds >= o->cost, 0xBFE3A8)) {
+        char err[64];
+        if (ShopBuyOffer(shopConfirm, err, sizeof err)) Toast("%dx %s", o->amount, o->name); else Toast("%s", err);
+        shopConfirm = -1;
+    }
+    if (UiButtonEx(x + w / 2 - 110, y + h - 74, 220, 50, "Abbrechen", 1, 0xE8B0A8)) shopConfirm = -1;
+}
+
 static void ShopTab(void) {
+    { static int hook = 0; if (!hook && getenv("PANOPTYCUS_SHOPCONFIRM")) { hook = 1; shopConfirm = atoi(getenv("PANOPTYCUS_SHOPCONFIRM")); } }   /* Test-Hook */
+    uiBlock = shopConfirm >= 0;
     ShopCheckPeriods();
     /* Reiterzeilen */
     char names[3][12][40], sel[3][40] = {{0}};
@@ -986,11 +1028,7 @@ static void ShopTab(void) {
         double y = top + 56 + k * 78 - off;
         UiFill(34, y, 1840, 70, COL_PARCH_D);
         int left = ShopOfferLeft(o);
-        Item show; memset(&show, 0, sizeof show);
-        if (!strncmp(o->give, "random_stone", 12)) show = ItemMakeStack(CAT_STONE, 0, !strcmp(o->give, "random_stone_armor") ? STONE_ARMOR : !strcmp(o->give, "random_stone_jewelry") ? STONE_JEWELRY : STONE_WEAPON, 1);
-        else if (!strcmp(o->give, "random_ring")) show = ItemMake(CAT_RING, 0, 0, 0);
-        else if (!strcmp(o->give, "random_necklace")) show = ItemMake(CAT_NECKLACE, 0, 0, 0);
-        else if (strcmp(o->give, "diamonds")) show = ShopMakeFromId(o->give, 1);
+        Item show = ShopShowItem(o);
         if (!ItemIsEmpty(&show)) UiItemIcon(44, y + 6, 58, &show);
         else if (!strcmp(o->give, "diamonds")) DrawImageScaled(UiIcon[IC_DIAMOND], 44, y + 6, 58, 58);
         UiTextf(120, y + 6, 24, COL_INK, "%dx %s", o->amount, o->name);
@@ -1001,8 +1039,7 @@ static void ShopTab(void) {
         char cb[32]; FormatNumber((double)o->cost, cb, sizeof cb);
         char lab[64]; if (o->cost > 0) snprintf(lab, sizeof lab, "Kaufen (%s Dia)", cb); else snprintf(lab, sizeof lab, "Abholen");
         if (UiButtonEx(1560, y + 12, 290, 46, lab, left != 0 && player.diamonds >= o->cost, 0xBFE3A8)) {
-            char err[64];
-            if (ShopBuyOffer(list[k], err, sizeof err)) Toast("%dx %s", o->amount, o->name); else Toast("%s", err);
+            shopConfirm = list[k];
         }
     }
     UiScrollEnd();
@@ -1152,6 +1189,8 @@ static void MenuScreen(void) {
     case TAB_SETTINGS: SettingsTab(); break;
     }
     if (upOpen) { uiBlock = 0; if (upOpen == 3) MassDialog(); else UpgradeDialog(); }
+    if (menuTab != TAB_SHOP) shopConfirm = -1;
+    else if (shopConfirm >= 0) { uiBlock = 0; ShopConfirmDialog(); }
 }
 
 /* ================================================================== */
@@ -1222,6 +1261,7 @@ static void KeysInventoryTab(int key) {
 static void ScreenKeys(int key) {
     if (pickClass) { if (key == 27) pickClass = 0; return; }
     if (!key) return;
+    if (shopConfirm >= 0) { if (key == 27) shopConfirm = -1; return; }
     if (upOpen) { if (key == 27) upOpen = 0; return; }
     if (key == KEY_TAB) { CycleScreens(1); return; }
     if (key == KEY_BACKTAB) { CycleScreens(-1); return; }

@@ -50,6 +50,7 @@ Alle Tastenkürzel (Spielansichten, Inventar, Zerlegen mit `z`/`s`) stehen im [H
 * `savegame-parser` (`tools/savegame-parser.c`, `make savegame-parser`): liest einen Spielstand und schreibt Adresse, Bytes und Deutung je
   Feld; die Adressen stammen per `offsetof` aus `core.h` und passen sich Formatänderungen automatisch an ([COMPILE.md](COMPILE.md)).
 * `--dumpmaps [Ordner]` und `--mapview`: Kartenwerkzeuge, siehe [MAPGEN.md](MAPGEN.md) (nicht auf Android).
+* `PANOPTYCUS_SHOPCONFIRM=n`: öffnet im Shop-Reiter (`PANOPTYCUS_SCREEN=m3`) sofort die Kauf-Zusammenfassung des Angebots Nr. n (für Screenshots).
 * `PANOPTYCUS_GFXDUMP=ordner`: legt jede erzeugte Grafik als `gNN.ppm` ab.
 * `PANOPTYCUS_OFFTEST=Heldenlevel,Karte,Sekunden`: spielt einen Helden voll durch und vergleicht das Ergebnis mit `OfflineEstimate` (Kills, Gold, EXP, Kisten); dient zum Eichen der `OFF_*`-Konstanten am Ende von `sim.c`.
 
