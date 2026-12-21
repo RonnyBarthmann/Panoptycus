@@ -498,11 +498,12 @@ void GameMain(void) {
         { int h = FirstHero(); memset(player.inv, 0, sizeof player.inv);
           if (h < 0) h = CreateHero(CLASS_Knight);
           memset(heroes[h].chests, 0, sizeof heroes[h].chests); heroes[h].chests[TIER_NORMAL] = 5; heroes[h].chestLevel[TIER_NORMAL] = 3; player.autoDisMask = 1u << TIER_NORMAL; gAutoDisCount = 0;
+          double ip = cfg.chest_item_percent; cfg.chest_item_percent = 100;     /* jede Kiste enthält ein Item */
           int n = 0, got = CollectChests(h, &n);
           T(got == 5 && gAutoDisCount > 0 && heroes[h].chests[TIER_NORMAL] == 0);
           int gear = 0; for (int i = 0; i < MAX_INV; i++) { int c = ICAT(&player.inv[i]); if (!ItemIsEmpty(&player.inv[i]) && c != CAT_MATERIAL && c != CAT_STONE) gear++; }
           T(gear == 0);
-          player.autoDisMask = 0; }
+          cfg.chest_item_percent = ip; player.autoDisMask = 0; }
         printf(bad ? "SELFTEST: %d FEHLER\n" : "SELFTEST OK\n", bad);
         return;
     }
