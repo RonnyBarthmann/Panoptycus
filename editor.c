@@ -446,6 +446,7 @@ static void EdPlayerMetaView(void) {
     EdNum(2003, x, y, 190, 200, "Erfahrung (EP)", T_DBL, &player.xp, 0, 1e18); y += 52;
     UiTextf(x + 190 + 38, y - 17, 13, COL_MUTED, "Level-Up bei %.0f", PlayerXpNeeded(player.level));
     EdNum(2004, x, y, 190, 200, "Besiegte Gegner", T_LONG, &player.totalKills, 0, 9e15); y += 52;
+    EdNum(2015, x, y, 190, 200, "Offline-Punkte", T_DBL, &player.offPoints, 0, 1e9); y += 52;
     EdNum(2005, x, y, 190, 120, "Aktive Anordnung", T_INT, &player.activeLayout, 0, (DebugMode() ? LAYOUT_TABS : LAYOUT_COUNT) - 1);
     UiText(x + 190 + 38 + 120 + 50, y + 6, 16, COL_MUTED, "0-3, 4 = 4x4"); y += 52;
     if (UiButton(x, y, 300, 36, "Shop-Zähler zurücksetzen")) { memset(player.shopCounts, 0, sizeof player.shopCounts); Toast("Kauf-Limits zurückgesetzt"); }

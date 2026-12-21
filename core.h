@@ -4,6 +4,7 @@
 /* Gemeinsame Konstanten und Datenstrukturen des Spiels.
  * (game.c bindet die übrigen .c-Dateien direkt ein, wie schon maps.c.) */
 
+#include <stddef.h>
 #include "items.h"
 #include "config.h"
 #include "mapgen.h"
@@ -160,8 +161,11 @@ typedef struct {
     int    layouts[LAYOUT_COUNT][4];
     int    activeLayout;
     long long totalKills;
+    /* ab hier neu (ältere Spielstände enden vor autoDisMask und bekommen offPoints = Maximum) */
     unsigned int autoDisMask;          /* Bit je Stufe: Ausrüstung dieser Stufe wird beim Kistenöffnen sofort zerlegt */
+    double offPoints;                  /* Offline-Punkte (aus der Abwesenheit; ausgegeben in der Ansicht "Offline") */
 } Player;
+#define PLAYER_LEGACY_SIZE ((int)offsetof(Player, autoDisMask))
 
 typedef struct {
     int inst; double x, y; int life; double value; int color, kind;

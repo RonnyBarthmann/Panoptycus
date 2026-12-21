@@ -6,7 +6,7 @@ Kurzbeschreibungen von Dingen, die sonst nirgends stehen. Die Umgebungsvariablen
 ## 1. Eingebauter Selbsttest
 
 `PANOPTYCUS_SELFTEST=1 ./panoptycus` (mit `SDL_VIDEODRIVER=dummy PANOPTYCUS_SOFTWARE=1` ohne Display) prüft ohne Oberfläche
-Shop (Kauflimits, kein freier Platz), Schriftrollen (auch die Endzeit im Offline-Fortschritt), Verstärkung sowie Herstellen und Zerlegen
+Shop (Kauflimits, kein freier Platz), Schriftrollen (Endzeiten, Wirkung), Verstärkung sowie Herstellen und Zerlegen
 und gibt am Ende `SELFTEST OK` oder je Fehler eine `FAIL:`-Zeile aus (Code in `game.c`, Makro `T(...)`). Er schreibt keinen Spielstand.
 
 ## 2. Weitere Test-Haken (Umgebungsvariablen)
@@ -52,6 +52,7 @@ Alle Tastenkürzel (Spielansichten, Inventar, Zerlegen mit `z`/`s`) stehen im [H
 * `--dumpmaps [Ordner]` und `--mapview`: Kartenwerkzeuge, siehe [MAPGEN.md](MAPGEN.md) (nicht auf Android).
 * `PANOPTYCUS_SHOPCONFIRM=n`: öffnet im Shop-Reiter (`PANOPTYCUS_SCREEN=m3`) sofort die Kauf-Zusammenfassung des Angebots Nr. n (für Screenshots).
 * `PANOPTYCUS_GFXDUMP=ordner`: legt jede erzeugte Grafik als `gNN.ppm` ab.
+* `PANOPTYCUS_OFFCATCH=s`: holt beim Start sofort `s` Sekunden Offline-Zeit nach (Zusammenfassung wie beim Klick auf die Uhr).
 * `PANOPTYCUS_OFFTEST=Heldenlevel,Karte,Sekunden`: spielt einen Helden voll durch und vergleicht das Ergebnis mit `OfflineEstimate` (Kills, Gold, EXP, Kisten); dient zum Eichen der `OFF_*`-Konstanten am Ende von `sim.c`.
 
 ## 6. Bekannte Eigenheiten

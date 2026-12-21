@@ -181,8 +181,11 @@ Die Abschnitte entsprechen der Datei. Die Standardwerte stammen aus `data/panopt
 
 | Schlüssel | Standard | Bereich im Spiel | Bedeutung |
 |---|---|---|---|
-| `offline_max_hours` | `8` | – | Offline-Fortschritt: höchstens so viele Stunden werden beim Start gutgeschrieben (0 = aus) |
-| `offline_mode` | `1` | 0–1 | Offline-Fortschritt: 1 = Näherung (sofort berechnet, Ertrag etwas unter dem Online-Wert), 0 = Schritt für Schritt nachspielen (genau, aber langsam) |
+| `offline_max_hours` | `36` | – | Offline-Punkte: Abwesenheit, die höchstens in Punkte umgerechnet wird (Stunden; 0 = keine Punkte) |
+| `offline_points_per_hour` | `60` | – | Offline-Punkte je Stunde Abwesenheit; zugleich der Preis für 1 Stunde Offline-Zeit nachholen |
+| `offline_points_max` | `3000` | – | Absolutes Maximum an Offline-Punkten (ältere Spielstände starten damit) |
+| `offline_scroll_cost` | `30` | – | Preis in Offline-Punkten für 1 Stunde Wirkung einer Schriftrolle |
+| `offline_mode` | `1` | 0–1 | Nachholen von Offline-Zeit: 1 = Näherung (sofort berechnet, Ertrag etwas unter dem Online-Wert), 0 = Schritt für Schritt nachspielen (genau, aber langsam) |
 
 ## 4. Weitere Datendateien (`data/`)
 
@@ -234,7 +237,8 @@ Skills ([SOURCECODE.md](SOURCECODE.md), `data.c`).
 | `PANOPTYCUS_SIM_HEROES=n` | bei `SIM`: Anzahl Helden |
 | `PANOPTYCUS_SIM_STAGE=n` | bei `SIM`: Karte, auf der simuliert wird |
 | `PANOPTYCUS_SIM_VERBOSE=1` | bei `SIM`: Zustand je Held ausgeben |
-| `PANOPTYCUS_OFFLINE=s` | tut so, als sei der letzte Spielstand `s` Sekunden alt (Offline-Fortschritt testen) |
+| `PANOPTYCUS_OFFLINE=s` | tut so, als sei der letzte Spielstand `s` Sekunden alt (Offline-Punkte testen) |
+| `PANOPTYCUS_OFFCATCH=s` | holt beim Start sofort `s` Sekunden Offline-Zeit nach (wie ein Klick auf die Uhr, aber beliebig lang) |
 | `PANOPTYCUS_OFFTEST=Level,Karte,Sekunden` | vergleicht Vollsimulation und Offline-Näherung für einen Helden (Eichung der `OFF_*`-Konstanten in `sim.c`) |
 | `PANOPTYCUS_OFFLINE_ABORT=s` | Offline-Fortschritt nach `s` Sekunden abbrechen |
 | `PANOPTYCUS_OFFLINE_SHOT=datei` | Screenshot während des Offline-Fortschritts |

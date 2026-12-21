@@ -68,7 +68,7 @@ Zukunft liegen). Jede Spalte zeigt die Zeit dreifach: als **Rohwert** (Unix-Seku
 
 ### Ansicht „Spieler-Daten“ (über das Truhen-Symbol)
 
-* **Allgemein / Shop:** *Gold*, *Diamanten*, *Spieler-Level* (daneben Anzahl freigeschalteter Heldenplätze), *Erfahrung*, *Besiegte Gegner*,
+* **Allgemein / Shop:** *Gold*, *Diamanten*, *Offline-Punkte*, *Spieler-Level* (daneben Anzahl freigeschalteter Heldenplätze), *Erfahrung*, *Besiegte Gegner*,
   *Aktive Anordnung* (0–3).
   Der Knopf *Shop-Zähler zurücksetzen* löscht alle Kauf-Zähler (Limits).
 * **Anordnungen und Karten:** die vier Raster-Anordnungen mit je vier Feldern (Heldenplatz-Nummer wie in der Helden-Ansicht,

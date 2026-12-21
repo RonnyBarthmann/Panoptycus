@@ -80,9 +80,12 @@ static int LoadSaveRaw(void) {
     if (!f) return 0;
     SaveHeader h; SaveHeaderExt e;
     int ok = fread(&h, sizeof h, 1, f) == 1 && h.magic == SAVE_MAGIC &&
-             h.heroSize == (int)sizeof heroes && h.playerSize == (int)sizeof player;
+             h.heroSize == (int)sizeof heroes && (h.playerSize == (int)sizeof player || h.playerSize == PLAYER_LEGACY_SIZE);
+    int legacy = ok && h.playerSize == PLAYER_LEGACY_SIZE;      /* älterer Spielstand ohne Offline-Punkte */
     if (ok) ok = fread(&e, sizeof e, 1, f) == 1;
-    ok = ok && fread(&player, sizeof player, 1, f) == 1 && fread(heroes, sizeof heroes, 1, f) == 1;
+    if (ok) memset(&player, 0, sizeof player);
+    ok = ok && fread(&player, (size_t)h.playerSize, 1, f) == 1 && fread(heroes, sizeof heroes, 1, f) == 1;
+    if (ok && legacy) player.offPoints = cfg.offline_points_max;
     fclose(f);
     if (!ok) return 0;
     gLoadedSaveTime = e.saveTime;
@@ -269,23 +272,37 @@ static void OfflineDialog(int *key) {
     UiTextC(960, y + 20, 40, COL_INK, "Offline-Fortschritt");
     int sec = (int)gOff.simSec;
     char buf[200];
-    snprintf(buf, sizeof buf, "Du warst %dh %02dmin weg%s", sec / 3600, (sec / 60) % 60, gOff.simSec >= cfg.offline_max_hours * 3600.0 - 1 ? " (Höchstdauer erreicht)" : "");
+    snprintf(buf, sizeof buf, "%dh %02dmin Offline-Zeit nachgeholt", sec / 3600, (sec / 60) % 60);
     UiTextC(960, y + 96, 28, COL_INK, buf);
     UiTextC(960, y + 136, 20, COL_MUTED, gOff.mode ? "Berechnet als Näherung (ohne Level-Aufstieg währenddessen; Aufstiege erst jetzt)" : "Schritt für Schritt nachgespielt");
     OfflineSummaryBody(x, y, w, gOff.kills, player.level - gOff.playerLevels, 1);
     if (UiButtonEx(x + w / 2 - 130, y + h - 90, 260, 60, "Bestätigen", 1, 0xA8E8B0) || *key == 10 || *key == 13 || *key == 27 || *key == ' ') { gOffDialog = 0; *key = 0; }
 }
 
-static void OfflineProgress(int Canvas, View *view) {
+/* Beim Start: die Abwesenheit seit dem letzten Speichern (höchstens offline_max_hours) wird in Offline-Punkte umgerechnet.
+ * Sie werden in der Ansicht "Offline" ausgegeben (Schriftrollen-Stunden oder Offline-Zeit nachholen). */
+static void OfflineGrantPoints(void) {
     if (gLoadedSaveTime <= 0 || cfg.offline_max_hours <= 0) return;
     double away = difftime(time(NULL), (time_t)gLoadedSaveTime);
-    if (away < 30) return;
-    double maxSec = cfg.offline_max_hours * 3600.0;
-    double simSec = away > maxSec ? maxSec : away;
+    if (away < 60) return;
+    double hours = away / 3600.0; if (hours > cfg.offline_max_hours) hours = cfg.offline_max_hours;
+    double pts = hours * cfg.offline_points_per_hour, before = player.offPoints;
+    player.offPoints += pts;
+    if (player.offPoints > cfg.offline_points_max) player.offPoints = cfg.offline_points_max;
+    if (player.offPoints < before) player.offPoints = before;          /* (Maximum nachträglich gesenkt: nichts wegnehmen) */
+    gLoadedSaveTime = (long long)time(NULL);                            /* nicht ein zweites Mal gutschreiben */
+    int sec = (int)away;
+    if (player.offPoints > before) Toast("Du warst %dh %02dmin weg: +%.0f Offline-Punkte", sec / 3600, (sec / 60) % 60, player.offPoints - before);
+}
+
+/* Holt "simSec" Sekunden Offline-Zeit nach (als Näherung oder Schritt für Schritt, je nach offline_mode) und zeigt die Zusammenfassung.
+ * Ohne Schriftrollen-Wirkung und ohne Rucksack-Limit für Kisten. */
+static void OfflineCatchup(int Canvas, View *view, double simSec) {
     double gs = cfg.gamespeed; if (gs < 0) gs = 0; if (gs > 1000) gs = 1000;
     double total = simSec * 60.0 * gs, done = 0;
     if (total < 60) return;
-    if (cfg.offline_mode) { OfflineEstimate(simSec, gs, gLoadedSaveTime); gOffDialog = 1; return; }
+    gChestNoLimit = 1; gOffNoScroll = 1;
+    if (cfg.offline_mode) { OfflineEstimate(simSec, gs, (long long)time(NULL)); gChestNoLimit = 0; gOffNoScroll = 0; gOffDialog = 1; return; }
     gStatHeroXp = gStatPlayerXp = 0; memset(gStatChests, 0, sizeof gStatChests);
     long long kills0 = player.totalKills; int lvl0 = player.level; double gold0 = player.gold; int hlv0 = 0;
     for (int i = 0; i < MAX_HEROES; i++) if (heroes[i].isHero) hlv0 += heroes[i].level;
@@ -295,7 +312,7 @@ static void OfflineProgress(int Canvas, View *view) {
     while (done < total && !aborted && !ShouldQuit()) {
         double t0 = GetTimeSeconds();
         while (done < total && GetTimeSeconds() - t0 < 0.08) {
-            gSimNow = gLoadedSaveTime + (long long)(done / (60.0 * (gs > 0 ? gs : 1)));   /* nachgespielte Zeit: Schriftrollen wirken bis zu ihrer Endzeit */
+            gSimNow = 4000000000000LL;                       /* Schriftrollen wirken beim Nachholen nicht */
             for (int i = 0; i < 100 && done < total; i++, done += 1.0) {
                 SimStep(); engineStep++;
             }
@@ -334,7 +351,7 @@ static void OfflineProgress(int Canvas, View *view) {
         if (getenv("PANOPTYCUS_OFFLINE_ABORT") && GetTimeSeconds() - tStart > atof(getenv("PANOPTYCUS_OFFLINE_ABORT"))) aborted = 1;   /* Test-Hook */
     }
     MapgenSetSync(0);
-    gSimNow = 0;
+    gSimNow = 0; gChestNoLimit = 0; gOffNoScroll = 0;
     { int hlv1 = 0; for (int i = 0; i < MAX_HEROES; i++) if (heroes[i].isHero) hlv1 += heroes[i].level;
       memset(&gOff, 0, sizeof gOff); gOff.kills = player.totalKills - kills0; gOff.gold = player.gold - gold0; gOff.heroLevels = hlv1 - hlv0;
       gOff.playerLevels = player.level - lvl0; gOff.simSec = done / (60.0 * (gs > 0 ? gs : 1)); gOffDialog = !aborted || done > 0; }
@@ -378,7 +395,8 @@ void GameMain(void) {
     View view; ViewReset(&view);
     double lastTime0 = GetTimeSeconds();
     if (getenv("PANOPTYCUS_OFFLINE") && !getenv("PANOPTYCUS_SIM")) gLoadedSaveTime = (long long)time(NULL) - atoll(getenv("PANOPTYCUS_OFFLINE"));   /* Test-Hook */
-    if (!getenv("PANOPTYCUS_SIM")) OfflineProgress(Canvas, &view);
+    if (!getenv("PANOPTYCUS_SIM")) OfflineGrantPoints();
+    if (getenv("PANOPTYCUS_OFFCATCH") && !getenv("PANOPTYCUS_SIM")) OfflineCatchup(Canvas, &view, atof(getenv("PANOPTYCUS_OFFCATCH")));   /* Test-Hook */
     if (getenv("PANOPTYCUS_TEST_ZOOM")) sscanf(getenv("PANOPTYCUS_TEST_ZOOM"), "%lf,%lf,%lf", &view.zoom, &view.u0, &view.v0);   /* Test-Hook: Startansicht */
     SetPauseCallback(SaveGame);                               /* App im Hintergrund (Android): sofort speichern */
 
@@ -479,7 +497,7 @@ void GameMain(void) {
         /* Auto-Zerlegen beim Kistenöffnen */
         { int h = FirstHero(); memset(player.inv, 0, sizeof player.inv);
           if (h < 0) h = CreateHero(CLASS_Knight);
-          heroes[h].chests[TIER_NORMAL] = 5; heroes[h].chestLevel[TIER_NORMAL] = 3; player.autoDisMask = 1u << TIER_NORMAL; gAutoDisCount = 0;
+          memset(heroes[h].chests, 0, sizeof heroes[h].chests); heroes[h].chests[TIER_NORMAL] = 5; heroes[h].chestLevel[TIER_NORMAL] = 3; player.autoDisMask = 1u << TIER_NORMAL; gAutoDisCount = 0;
           int n = 0, got = CollectChests(h, &n);
           T(got == 5 && gAutoDisCount > 0 && heroes[h].chests[TIER_NORMAL] == 0);
           int gear = 0; for (int i = 0; i < MAX_INV; i++) { int c = ICAT(&player.inv[i]); if (!ItemIsEmpty(&player.inv[i]) && c != CAT_MATERIAL && c != CAT_STONE) gear++; }
@@ -524,6 +542,7 @@ void GameMain(void) {
     }
 
     while (!ShouldQuit() && !quit) {
+        if (gOffPending > 0 && !gOffDialog) { double os = gOffPending; gOffPending = 0; OfflineCatchup(Canvas, &view, os); }   /* Klick auf "Offline-Zeit nachholen" */
         /* ---- Eingabe (logische Koordinaten 1920x1080) ---- */
         int ww = WindowWidth(), wh = WindowHeight();
         double sx = (double)ww / ((double)wh * renderWidth / renderHeight);

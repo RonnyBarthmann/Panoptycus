@@ -2,7 +2,7 @@
  * (wird von game.c eingebunden) */
 
 enum { SCR_HERO = 0, SCR_GRID, SCR_MENU, SCR_GOD };
-enum { TAB_HEROES = 0, TAB_INV, TAB_CRAFT, TAB_SHOP, TAB_MAPS, TAB_SETTINGS, TAB_COUNT };
+enum { TAB_HEROES = 0, TAB_INV, TAB_CRAFT, TAB_SHOP, TAB_MAPS, TAB_OFFLINE, TAB_SETTINGS, TAB_COUNT };
 
 /* Scroll-Zustände der Listen */
 static UiScroll scEquipPick, scHeroes, scChests, scCraft, scChapters, scStages, scMapHeroes, scSettings;
@@ -27,7 +27,7 @@ static char toast[120]; static int toastTimer = 0;
 static void GodViewScreen(void);          /* godview.c */
 static void GodKey(int key);
 
-static const char *NAV_NAMES[TAB_COUNT] = { "Helden", "Inventar", "Herstellen", "Shop", "Karten", "Einstellungen" };
+static const char *NAV_NAMES[TAB_COUNT] = { "Helden", "Inventar", "Herstellen", "Shop", "Karten", "Offline", "Einstellungen" };
 
 #define Toast(...) do { snprintf(toast, sizeof toast, __VA_ARGS__); toastTimer = 200; } while (0)
 
@@ -75,8 +75,9 @@ static void DrawNavBar(int showTabs) {
         x += 156;
     }
     for (int t = 0; t < TAB_COUNT; t++) {
-        if (UiButtonEx(x, 10, t == TAB_SETTINGS ? (dbg ? 180 : 190) : (dbg ? 150 : 160), 56, NAV_NAMES[t], 1, (screen == SCR_MENU && menuTab == t) ? 0xFFE9CC : COL_PARCH_D)) { screen = SCR_MENU; menuTab = t; }
-        x += dbg ? 160 : 172;
+        double tw = t == TAB_SETTINGS ? (dbg ? 160 : 176) : (dbg ? 124 : 140);
+        if (UiButtonEx(x, 10, tw, 56, NAV_NAMES[t], 1, (screen == SCR_MENU && menuTab == t) ? 0xFFE9CC : COL_PARCH_D)) { screen = SCR_MENU; menuTab = t; }
+        x += tw + 8;
     }
     (void)showTabs;
     char a[32]; FormatNumber(player.gold, a, sizeof a);
@@ -1194,6 +1195,59 @@ static void SettingsTab(void) {
 }
 
 /* ================================================================== */
+/* Offline-Tab: Offline-Punkte ausgeben                               */
+/* ================================================================== */
+
+/* großer Knopf mit Symbol, Titel, Zeilen und Preis; Rückgabe 1 bei Klick (nur wenn aktiv) */
+static int OfflineBigButton(double x, double y, double w, double h, int icon, const char *title, const char *l1, const char *l2, double cost, int enabled) {
+    int hov = UiHover(x, y, w, h);
+    UiFill(x - 3, y - 3, w + 6, h + 6, COL_INK);
+    UiFill(x, y, w, h, enabled ? (hov ? 0xD6F2C6 : 0xBFE3A8) : 0xB0A898);
+    double is = 270;
+    DrawImageScaled(UiIcon[icon], (int)(x + (w - is) / 2), (int)(y + 24), (int)is, (int)is);
+    UiTextC(x + w / 2, y + 330, 25, COL_INK, title);
+    UiTextC(x + w / 2, y + 380, 22, COL_INK, l1);
+    UiTextC(x + w / 2, y + 416, 20, COL_MUTED, l2);
+    char c[48]; snprintf(c, sizeof c, "%.0f Punkte", cost);
+    UiTextC(x + w / 2, y + h - 66, 34, enabled ? COL_INK : COL_BAD, c);
+    if (hov && uiClick && !uiClickUsed) { uiClickUsed = 1; return enabled; }
+    return 0;
+}
+
+static void OfflineTab(void) {
+    UiPanel(20, 96, 1880, 960);
+    UiPanelTitle(20, 96, 1880, "Offline");
+    double pts = floor(player.offPoints), mx = cfg.offline_points_max > 0 ? cfg.offline_points_max : 1;
+    UiTextf(60, 152, 40, COL_INK, "Offline-Punkte: %.0f / %.0f", pts, cfg.offline_points_max);
+    UiBar(60, 206, 1800, 26, pts >= mx ? 1 : pts / mx, 0x57C257);
+    UiTextf(60, 246, 20, COL_MUTED, "Für jede Stunde, die das Spiel aus war, gibt es %.0f Punkte (höchstens für %.0f Stunden = %.0f Punkte je Abwesenheit, insgesamt höchstens %.0f).",
+            cfg.offline_points_per_hour, cfg.offline_max_hours, cfg.offline_max_hours * cfg.offline_points_per_hour, cfg.offline_points_max);
+    UiText(60, 274, 20, COL_MUTED, "Gib sie aus: eine Stunde Schriftrollen-Wirkung oder eine Stunde Fortschritt nachholen - wann und wofür du willst.");
+    long long now = (long long)time(NULL);
+    const double w = 350, h = 620, y = 330;
+    for (int k = 0; k < 5; k++) {
+        double x = 40 + k * 368;
+        if (k < SCR_COUNT) {
+            long long left = player.scrollUntil[k] > now ? player.scrollUntil[k] - now : 0;
+            char l1[64], l2[64];
+            snprintf(l1, sizeof l1, "1 Stunde aktivieren");
+            if (left > 0) snprintf(l2, sizeof l2, "wirkt noch %lld:%02lld h", left / 3600, (left / 60) % 60); else snprintf(l2, sizeof l2, "derzeit nicht aktiv");
+            if (OfflineBigButton(x, y, w, h, IC_SCROLL + k, ScrollName(k), l1, l2, cfg.offline_scroll_cost, pts >= cfg.offline_scroll_cost)) {
+                long long base = player.scrollUntil[k] > now ? player.scrollUntil[k] : now;
+                player.scrollUntil[k] = base + 3600;
+                player.offPoints -= cfg.offline_scroll_cost;
+                Toast("%s: 1 Stunde aktiviert", ScrollName(k));
+            }
+        } else {
+            if (OfflineBigButton(x, y, w, h, IC_CLOCK, "Offline-Zeit nachholen", "1 Stunde Fortschritt", "ohne Schriftrollen", cfg.offline_points_per_hour, pts >= cfg.offline_points_per_hour && cfg.offline_points_per_hour > 0)) {
+                player.offPoints -= cfg.offline_points_per_hour;
+                gOffPending = 3600;
+            }
+        }
+    }
+}
+
+/* ================================================================== */
 /* Menü                                                               */
 /* ================================================================== */
 
@@ -1206,6 +1260,7 @@ static void MenuScreen(void) {
     case TAB_CRAFT:  CraftingTab(); break;
     case TAB_SHOP:   ShopTab(); break;
     case TAB_MAPS:   MapsTab(); break;
+    case TAB_OFFLINE: OfflineTab(); break;
     case TAB_SETTINGS: SettingsTab(); break;
     }
     if (upOpen) { uiBlock = 0; if (upOpen == 3) MassDialog(); else if (upOpen == 4) AutoDisDialog(); else UpgradeDialog(); }

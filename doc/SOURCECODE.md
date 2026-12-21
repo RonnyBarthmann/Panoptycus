@@ -11,7 +11,7 @@ main()                         main.c          Parameter lesen, Pfade, Konfigura
  ├─ GameLoadConfigs()          game.c          panoptycus.conf + data/*.dat laden (Fehler -> Abbruch)
  ├─ SDL_Wrapper_Init()         sdl_wrapper.c   Fenster (Hardware- oder Software-Renderer)
  └─ GameMain()                 game.c          Hauptschleife (oder EditorMain / GameLivemap / GameDumpMaps)
-      ├─ InitMaps(), Grafiken erzeugen (gfx.c, fx.c, ui.c), Spielstand laden, OfflineProgress()
+      ├─ InitMaps(), Grafiken erzeugen (gfx.c, fx.c, ui.c), Spielstand laden, OfflineGrantPoints()
       └─ Schleife je Bild:   Eingaben -> SimStep() (60 Ticks/s, feste Schrittweite) -> MapgenFrame() ->
                               Zeichnen (screens.c / render.c) -> FlipBuffers() ; alle autosave_seconds: SaveGame()
 ```

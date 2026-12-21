@@ -185,7 +185,7 @@ enum {
     IC_HELM, IC_ARMOR, IC_GLOVES, IC_BOOTS, IC_BAG, IC_RING, IC_RING1, IC_RING2, IC_RING3, IC_NECK, IC_NECK1, IC_NECK2, IC_NECK3,
     IC_POT_RED, IC_POT_BLUE, IC_POT_GREEN, IC_POT_GRAY, IC_POT_YELLOW,
     IC_WINGS, IC_ORE, IC_WOOD, IC_LEATHER, IC_ESSENCE, IC_CHESTBOX,
-    IC_STONE, IC_STONE1, IC_STONE2, IC_SCROLL, IC_SCROLL1, IC_SCROLL2, IC_SCROLL3, IC_DIAMOND, IC_COUNT
+    IC_STONE, IC_STONE1, IC_STONE2, IC_SCROLL, IC_SCROLL1, IC_SCROLL2, IC_SCROLL3, IC_DIAMOND, IC_CLOCK, IC_COUNT
 };
 
 /* Edelsteinfarben je Schmuckart: Krieger hellblau, Assassine lila, Elementar hellgrün, Leben rubinrot */
@@ -281,6 +281,9 @@ static void IcDraw(int id) {
         IcRect(14, 16, 36, 32, 0xF5E6C8); IcRect(10, 12, 8, 40, 0xD8BE8C); IcRect(46, 12, 8, 40, 0xD8BE8C);
         IcCircle(32, 32, 7, col[id - IC_SCROLL]); IcLine(22, 22, 42, 22, 1, 0x806040); IcLine(22, 42, 42, 42, 1, 0x806040); break; }
     case IC_DIAMOND: IcRect(18, 20, 28, 10, 0x70D8F8); IcRect(24, 30, 16, 8, 0x50B8E8); IcRect(28, 38, 8, 8, 0x40A0D8); IcLine(18, 22, 32, 46, 1, 0xFFFFFF); break;
+    case IC_CLOCK:  IcCircle(32, 32, 28, 0x3A3A44); IcCircle(32, 32, 25, 0xFAF6EA);
+                    for (int i = 0; i < 12; i++) { double a = i * 3.14159265 / 6.0; IcCircle(32 + (int)(20 * sin(a)), 32 - (int)(20 * cos(a)), i % 3 ? 1 : 2, 0x3A3A44); }
+                    IcLine(32, 32, 32, 14, 1, 0x202028); IcLine(32, 32, 43, 38, 2, 0x202028); IcCircle(32, 32, 3, 0xD04040); break;
     case IC_CHESTBOX:IcRect(8, 28, 48, 26, 0x8A5A2B); IcRect(8, 14, 48, 16, 0xA9743C); IcRect(28, 14, 8, 40, GOLDC); IcCircle(32, 32, 4, 0x3A2A1A); break;
     }
 }

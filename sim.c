@@ -46,9 +46,8 @@ static void Dir(double angle, double *dx, double *dy) {
 static int Rnd(int n) { return n > 0 ? rand() % n : 0; }
 static double Rnd01(void) { return rand() / (RAND_MAX + 1.0); }
 
-/* ---- Schriftrollen: aktiv <=> Endzeit liegt nach der "Spielzeit". Im Normalbetrieb ist das die Echtzeit; im
- * Offline-Fortschritt ist es die nachgespielte Zeit (gSimNow, ab dem Speicherzeitpunkt). Eine Rolle, die beim Speichern
- * lief, wirkt so genau bis zu ihrer Endzeit mit. ---- */
+/* ---- Schriftrollen: aktiv <=> Endzeit liegt nach der "Spielzeit". Im Normalbetrieb ist das die Echtzeit; beim Nachholen
+ * von Offline-Zeit (Schritt für Schritt) wird gSimNow weit in die Zukunft gesetzt, damit keine Rolle wirkt. ---- */
 static long long gSimNow = 0;      /* 0 = Echtzeit */
 static int ScrollActive(int k) {
     if (k < 0 || k >= SCR_COUNT || player.scrollUntil[k] <= 0) return 0;
@@ -332,10 +331,11 @@ static int CreateHero(int cls) {
 
 static int HeroChestTotal(int h) { int n = 0; for (int t = 0; t < TIER_COUNT; t++) n += heroes[h].chests[t]; return n; }
 
+static int gChestNoLimit = 0;     /* 1 = Kisten ohne Rucksack-Limit (Nachholen von Offline-Zeit) */
 static void AddChest(int h, int tier, int mapLevel) {
     Hero *H = &heroes[h];
     if (!(H->chestMask & (1u << tier))) return;         /* Stufe abgewählt: Kiste wird nicht aufgehoben */
-    if (HeroChestTotal(h) >= H->capacity) return;      /* Rucksack voll: Kiste verfällt */
+    if (!gChestNoLimit && HeroChestTotal(h) >= H->capacity) return;      /* Rucksack voll: Kiste verfällt (nicht beim Nachholen von Offline-Zeit) */
     H->chests[tier]++; gStatChests[tier]++;
     if (mapLevel > H->chestLevel[tier]) H->chestLevel[tier] = mapLevel;
 }
@@ -1740,6 +1740,7 @@ static int UseScroll(int invIdx) {
 
 typedef struct { long long kills; double gold; int heroLevels, playerLevels; double simSec; int mode; } OfflineReport;
 static OfflineReport gOff;
+static double gOffPending = 0;     /* Sekunden Offline-Zeit, die die Hauptschleife als Nächstes nachholen soll (Klick in der Ansicht "Offline") */
 
 static double OffSmooth(double x, double a, double b) {
     if (x <= a) return 0;
@@ -1747,7 +1748,9 @@ static double OffSmooth(double x, double a, double b) {
     double t = (x - a) / (b - a); return t * t * (3.0 - 2.0 * t);
 }
 /* Anteil des Zeitraums [t0, t1], in dem Schriftrolle k wirkte */
+static int gOffNoScroll = 0;      /* 1 = Nachholen ohne Schriftrollen-Wirkung (Offline-Punkte-System: Rollen gelten nur für die Echtzeit) */
 static double OffScrollFrac(int k, double t0, double t1) {
+    if (gOffNoScroll) return 0;
     double e = (double)player.scrollUntil[k];
     if (e <= t0 || t1 <= t0) return 0;
     return e >= t1 ? 1.0 : (e - t0) / (t1 - t0);
@@ -1857,7 +1860,7 @@ static void OfflineEstimate(double seconds, double gamespeed, long long saveTime
                 int h = I->heroId[k];
                 double share = e * OffHeroDps(h) / dps;
                 int n = (int)share + (Rnd01() < share - (int)share ? 1 : 0);
-                for (int c = 0; c < n && HeroChestTotal(h) < heroes[h].capacity; c++) AddChest(h, t, S->level);
+                for (int c = 0; c < n; c++) AddChest(h, t, S->level);      /* Offline ohne Rucksack-Limit */
             }
         }
         for (int k = 0; k < I->nHeroes; k++) {

@@ -6,11 +6,9 @@ Panoptycus ist ein **Idle-RPG**: Sie stellen Helden zusammen, rüsten sie aus �
 **Autopilot**) durch Karten voller Monster. Sie greifen nur ein, wenn Sie wollen. Mit jedem Sieg gibt es Erfahrung, Gold und
 **Kisten** mit Ausrüstung und Material. Daraus stellen Sie bessere Waffen und Rüstung her, verbessern sie und schicken die
 Helden in schwerere Karten. Das Spiel läuft auch weiter, während Sie nicht hinsehen – und rechnet die Zeit, die Sie
-**offline** waren (bis zu `offline_max_hours`, Standard 8 Stunden), beim nächsten Start gut. Das geschieht als schnelle
-Näherung: Kills, Gold, EXP und Kisten werden aus der Heldenstärke und der Karte hochgerechnet (zu schwache Helden bringen
-wenig oder nichts) und mit etwas Zufall auf einmal gutgeschrieben. Level-Aufstiege gibt es erst danach, und der Ertrag
-liegt bewusst unter dem, was Sie online verdienen würden. Eine Zusammenfassung bleibt offen, bis Sie sie mit
-„Bestätigen“ schließen; das Spiel läuft dahinter schon. Mit `offline_mode = 0` wird stattdessen genau nachgespielt.
+**offline** waren, gibt es dafür **Offline-Punkte** (siehe Reiter *Offline*, Abschnitt 6).
+Zeit, in der das Spiel aus war, geht also nicht verloren, wird aber nicht automatisch verrechnet: Sie bestimmen selbst, wofür
+Sie die Punkte ausgeben.
 
 **Ziel:** alle 10 Kapitel (Level 1 bis 100) schaffen, den letzten Boss im „Abgrund“ besiegen, alle Tempel und Ruinen
 meistern und die seltenste Ausrüstung (Legendär) sammeln und auf Stufe 21 verbessern.
@@ -30,7 +28,7 @@ Starten Sie `./panoptycus` (Windows: `panoptycus.exe`). Sie beginnen mit **einem
 
 | Taste | Wirkung |
 |---|---|
-| `Tab` / `Shift+Tab` | durch die Ansichten blättern: Vollbild, Raster, Helden, Inventar, Herstellen, Shop, Karten, Einstellungen |
+| `Tab` / `Shift+Tab` | durch die Ansichten blättern: Vollbild, Raster, Helden, Inventar, Herstellen, Shop, Karten, Offline, Einstellungen |
 | `9` | 2×2-Raster |
 | `g` | alle Kisten einsammeln |
 | `Esc` | zurück / beenden |
@@ -145,6 +143,15 @@ Waffe, Zweitwaffe, Helm, Brust, Handschuhe, Stiefel, Beutel, 2 Ringe, Halskette,
 * **Material:** Eisen (Normal), Stahl (Magisch), Platin (Selten), Mithril (Einzigartig). Baumaterial zum Herstellen; man findet es in Kisten und gewinnt es beim Zerlegen. Stapelbar bis 9999.
 * **Beutel:** erhöht die Kistenkapazität des Helden (Stufe Normal … Legendär); kein Item-Level.
 * **Verstärkungssteine:** 18 Sorten = Waffe (inkl. Sekundärwaffe), Rüstung (Helm, Brust, Handschuhe, Stiefel) oder Schmuck (Ring, Halskette) mal 6 Stufen. Ein Stein wirkt nur bei Items derselben Art **und** Stufe. Stapelbar bis 9999.
+* **Offline-Punkte (Reiter „Offline“):** Beim Start schreibt das Spiel für die Zeit seit dem letzten Speichern Punkte gut:
+  `offline_points_per_hour` (60) je Stunde, für höchstens `offline_max_hours` (36) Stunden je Abwesenheit, insgesamt aber nie mehr als
+  `offline_points_max` (3000). Ausgegeben werden sie mit fünf großen Knöpfen: **eine Stunde Schriftrollen-Wirkung** (je Rolle
+  `offline_scroll_cost` = 30 Punkte; addiert sich wie das Benutzen einer Rolle, nur um 1 statt 3 Stunden) oder **1 Stunde Offline-Zeit
+  nachholen** (60 Punkte). Beim Nachholen wird eine Stunde Fortschritt auf einmal gutgeschrieben (Kills, Gold, EXP, Kisten), als schnelle
+  Näherung aus Heldenstärke und Karte (zu schwache Helden bringen wenig oder nichts; mit etwas Zufall; ohne Level-Aufstieg währenddessen
+  und bewusst etwas unter dem Online-Ertrag), mit `offline_mode = 0` genau Schritt für Schritt. Dabei wirken keine Schriftrollen, und
+  Kisten gibt es **ohne Rucksack-Limit** (auch wenn der Held danach online keine Kisten mehr aufnehmen kann). Eine Zusammenfassung bleibt
+  offen, bis Sie sie mit „Bestätigen“ schließen. Alte Spielstände starten mit dem Maximum an Punkten.
 * **Schriftrollen:** Erkundung, Erfahrung, Glück, Überfluss – stapelbar, siehe Abschnitt 6.
 
 ### Item-Level
