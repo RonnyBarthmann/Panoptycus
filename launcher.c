@@ -36,6 +36,9 @@
 #include "view.h"
 
 #ifdef _WIN32
+#define WIN32_LEAN_AND_MEAN
+#define NOUSER
+#define NOGDI
 #include <windows.h>
 #elif !defined(PANOPTYCUS_UEFI)
 #include <unistd.h>
