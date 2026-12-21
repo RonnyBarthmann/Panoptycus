@@ -47,12 +47,13 @@ static int NextHeroAfter(int h, int dir) {
 static int FirstHero(void) { for (int i = 0; i < MAX_HEROES; i++) if (heroes[i].isHero) return i; return -1; }
 
 static int CollectAllChests(void) {
-    int total = 0, items = 0;
+    int total = 0, items = 0; gAutoDisCount = 0;
     for (int h = 0; h < MAX_HEROES; h++) {
         if (!heroes[h].isHero) continue;
         int it = 0; total += CollectChests(h, &it); items += it;
     }
-    if (total > 0) Toast("%d Kisten geöffnet (%d Ausrüstungsteile)", total, items);
+    if (total > 0 && gAutoDisCount) Toast("%d Kisten geöffnet (%d Ausrüstungsteile, %d automatisch zerlegt)", total, items, gAutoDisCount);
+    else if (total > 0) Toast("%d Kisten geöffnet (%d Ausrüstungsteile)", total, items);
     else Toast("Keine Kisten zum Einsammeln");
     return total;
 }
@@ -663,6 +664,24 @@ static void MassDialog(void) {
     if (UiButton(x0 + w - 230, y0 + h - 90, 200, 60, "Schließen")) upOpen = 0;
 }
 
+/* Auto-Zerlegen: Ausrüstung der gewählten Stufen wird beim Öffnen von Kisten sofort zerlegt (Material und Gold gehen ins Inventar) */
+static void AutoDisDialog(void) {
+    UiFillA(0, 78, 1920, 1002, 0x000000, 150);
+    double x0 = 560, y0 = 230, w = 800, h = 560;
+    UiPanel(x0, y0, w, h);
+    UiPanelTitle(x0, y0, w, "Auto-Zerlegen");
+    UiText(x0 + 30, y0 + 64, 22, COL_INK, "Beim Öffnen von Kisten (Einsammeln, Taste G) sofort zerlegen:");
+    int on[TIER_COUNT];
+    for (int t = 0; t < TIER_COUNT; t++) on[t] = (player.autoDisMask >> t) & 1;
+    for (int t = 0; t < TIER_COUNT; t++) UiCheck(x0 + 60 + (t % 2) * 340, y0 + 120 + (t / 2) * 56, TierName(t), &on[t]);
+    unsigned int m = 0; for (int t = 0; t < TIER_COUNT; t++) if (on[t]) m |= 1u << t;
+    player.autoDisMask = m;
+    UiText(x0 + 30, y0 + 320, 18, COL_MUTED, "Gilt für Ausrüstung, Beutel, Tränke und Schmuck der gewählten Stufen.");
+    UiText(x0 + 30, y0 + 346, 18, COL_MUTED, "Materialien und Verstärkungssteine bleiben immer erhalten.");
+    UiText(x0 + 30, y0 + 372, 18, COL_MUTED, "Die Einstellung wird im Spielstand gespeichert.");
+    if (UiButton(x0 + w / 2 - 100, y0 + h - 90, 200, 60, "Schließen")) upOpen = 0;
+}
+
 static void UpgradeDialog(void) {
     Item *it = UpgradeTarget();
     if (!it || ItemIsEmpty(it) || ItemStoneKind(it) < 0) { upOpen = 0; return; }
@@ -784,7 +803,8 @@ static void InventoryTab(void) {
         row++;
     }
     UiScrollEnd();
-    if (UiButton(rx + 14, 880, rw - 28, 46, "Alle Kisten einsammeln (G)")) CollectAllChests();
+    if (UiButton(rx + 14, 880, rw - 28 - 200, 46, "Alle Kisten einsammeln (G)")) CollectAllChests();
+    if (UiButtonEx(rx + rw - 14 - 190, 880, 190, 46, "Auto-Zerlegen", 1, player.autoDisMask ? 0xFFD34D : COL_PARCH_D)) upOpen = 4;
 
     UiPanel(rx, 956, rw, 100);
     if (UiButton(rx + 14, 976, (rw - 42) / 2, 56, "Sortieren")) { InvSort(); selInv = -1; }
@@ -1179,7 +1199,7 @@ static void SettingsTab(void) {
 
 static void MenuScreen(void) {
     UiFill(0, 78, 1920, 1002, COL_BG);
-    if (upOpen && upOpen != 3 && !UpgradeTarget()) upOpen = 0;
+    if (upOpen && upOpen < 3 && !UpgradeTarget()) upOpen = 0;
     switch (menuTab) {
     case TAB_HEROES: HeroesTab(); break;
     case TAB_INV:    InventoryTab(); break;
@@ -1188,7 +1208,7 @@ static void MenuScreen(void) {
     case TAB_MAPS:   MapsTab(); break;
     case TAB_SETTINGS: SettingsTab(); break;
     }
-    if (upOpen) { uiBlock = 0; if (upOpen == 3) MassDialog(); else UpgradeDialog(); }
+    if (upOpen) { uiBlock = 0; if (upOpen == 3) MassDialog(); else if (upOpen == 4) AutoDisDialog(); else UpgradeDialog(); }
     if (menuTab != TAB_SHOP) shopConfirm = -1;
     else if (shopConfirm >= 0) { uiBlock = 0; ShopConfirmDialog(); }
 }

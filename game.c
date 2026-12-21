@@ -476,6 +476,15 @@ void GameMain(void) {
         T(!CraftRecipeDo(rc + 100000, 0));
         int wi = -1; for (int i = 0; i < MAX_INV; i++) if (ICAT(&player.inv[i]) == CAT_WEAPON) wi = i;
         T(wi >= 0 && DisassembleItem(wi) && player.gold == 1900 && InvCountItem(&(Item){ .id = "iron" }) == 4 && InvStoneCount(STONE_WEAPON, TIER_NORMAL) == 1);
+        /* Auto-Zerlegen beim Kistenöffnen */
+        { int h = FirstHero(); memset(player.inv, 0, sizeof player.inv);
+          if (h < 0) h = CreateHero(CLASS_Knight);
+          heroes[h].chests[TIER_NORMAL] = 5; heroes[h].chestLevel[TIER_NORMAL] = 3; player.autoDisMask = 1u << TIER_NORMAL; gAutoDisCount = 0;
+          int n = 0, got = CollectChests(h, &n);
+          T(got == 5 && gAutoDisCount > 0 && heroes[h].chests[TIER_NORMAL] == 0);
+          int gear = 0; for (int i = 0; i < MAX_INV; i++) { int c = ICAT(&player.inv[i]); if (!ItemIsEmpty(&player.inv[i]) && c != CAT_MATERIAL && c != CAT_STONE) gear++; }
+          T(gear == 0);
+          player.autoDisMask = 0; }
         printf(bad ? "SELFTEST: %d FEHLER\n" : "SELFTEST OK\n", bad);
         return;
     }

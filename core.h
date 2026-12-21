@@ -160,6 +160,7 @@ typedef struct {
     int    layouts[LAYOUT_COUNT][4];
     int    activeLayout;
     long long totalKills;
+    unsigned int autoDisMask;          /* Bit je Stufe: Ausrüstung dieser Stufe wird beim Kistenöffnen sofort zerlegt */
 } Player;
 
 typedef struct {

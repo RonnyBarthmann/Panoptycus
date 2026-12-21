@@ -340,6 +340,7 @@ static void AddChest(int h, int tier, int mapLevel) {
     if (mapLevel > H->chestLevel[tier]) H->chestLevel[tier] = mapLevel;
 }
 
+static int gAutoDisCount = 0;      /* beim Kistenöffnen automatisch zerlegte Gegenstände (Zähler für die Meldung) */
 /* öffnet alle Kisten eines Helden ins Spieler-Inventar. Rückgabe: Anzahl geöffnet */
 static int CollectChests(int h, int *outItems) {
     Hero *H = &heroes[h];
@@ -347,8 +348,18 @@ static int CollectChests(int h, int *outItems) {
     for (int t = TIER_COUNT - 1; t >= 0; t--) {
         while (H->chests[t] > 0) {
             Item it = ChestLoot(t, H->chestLevel[t] > 0 ? H->chestLevel[t] : 1);
+            DisassemblyResult dr;
+            int cat = ICAT(&it), isGear = cat != CAT_MATERIAL && cat != CAT_STONE && cat != CAT_SCROLL;
+            if (isGear && (player.autoDisMask >> ITIER(&it) & 1) && ItemDisassemble(&it, &dr)) {   /* automatisch zerlegen */
+                Item m = ItemMakeMaterial(dr.matKind, dr.matAmount);
+                if (!InvAdd(&m)) return opened;
+                if (dr.stones > 0) { Item st = ItemMakeStack(CAT_STONE, dr.stoneTier, dr.stoneKind, dr.stones); InvAdd(&st); }
+                player.gold += dr.gold; gAutoDisCount++;
+                H->chests[t]--; opened++;
+                continue;
+            }
             if (!InvAdd(&it)) return opened;           /* Inventar voll */
-            if (ICAT(&it) != CAT_MATERIAL) items++;
+            if (cat != CAT_MATERIAL) items++;
             H->chests[t]--; opened++;
         }
         H->chestLevel[t] = 0;
