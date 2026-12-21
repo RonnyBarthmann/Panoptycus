@@ -1709,3 +1709,154 @@ static int UseScroll(int invIdx) {
     if (--it->value == 0) memset(it, 0, sizeof *it);
     return 1;
 }
+
+/* ================================================================== */
+/* Offline-Näherung (statt die Zeit Schritt für Schritt nachzuspielen) */
+/* ================================================================== */
+/* Je Karte (Instanz) wird einmal ausgerechnet, wie lange ein Durchlauf dauert und wie oft die Helden dabei sterben:
+ *   Tötungszeit je Monster   = Monster-HP / Helden-Schaden pro Schritt (Gruppen addieren sich)
+ *   Leben je Held            = max. HP / Schaden, den Monster in dieser Zeit anrichten  ("Kills pro Leben", kpl)
+ *   Todeswahrscheinlichkeit  = 1 / (1 + (kpl / Monster je Durchlauf)^4)      (stufenlos: ~0 bei viel stärker, 0,5 bei gleichauf)
+ * Ein Tod kostet die Todes-Wartezeit (death_cooldown_seconds). Aus der erwarteten Dauer je Durchlauf folgen Durchläufe,
+ * Kills, Erfahrung, Gold und Kisten für die ganze Zeit; alles statisch (kein Level-Anstieg währenddessen) und wird zum Schluss auf
+ * einmal gutgeschrieben. Die Kisten werden gewürfelt (ganzzahliger Teil sicher, Rest als Wahrscheinlichkeit). */
+#define OFF_SAFETY      0.75   /* Gesamtabschlag: Offline ist nie besser als Online */
+#define OFF_SKILL_BONUS 1.25   /* Skills/Tränke erhöhen den Schaden etwas über den Grundangriff */
+#define OFF_GROUP       1.5    /* mehrere Monster greifen gleichzeitig an */
+#define OFF_TOUR        1.8    /* Wegfaktor, wenn der Autopilot auch alle Abzweige abläuft */
+#define OFF_KPL_EXP     2.5    /* Steilheit: wie schnell Kills pro Leben mit der Stärke wachsen */
+#define OFF_WALK        1.15   /* Wegfaktor sonst (Umwege, Stehenbleiben) */
+
+typedef struct { long long kills; double gold; int heroLevels, playerLevels; double simSec; int mode; } OfflineReport;
+static OfflineReport gOff;
+
+static double OffSmooth(double x, double a, double b) {
+    if (x <= a) return 0;
+    if (x >= b) return 1;
+    double t = (x - a) / (b - a); return t * t * (3.0 - 2.0 * t);
+}
+/* Anteil des Zeitraums [t0, t1], in dem Schriftrolle k wirkte */
+static double OffScrollFrac(int k, double t0, double t1) {
+    double e = (double)player.scrollUntil[k];
+    if (e <= t0 || t1 <= t0) return 0;
+    return e >= t1 ? 1.0 : (e - t0) / (t1 - t0);
+}
+/* Kistenwahrscheinlichkeit der Stufe t, mit den Schriftrollen anteilig zur Zeit */
+static double OffChestChance(int t, double fExplore, double fLuck) {
+    double p = 1.0 / (double)TierChestDenominator(t);
+    p *= 1.0 + fExplore;                                   /* Erkundung: x2 */
+    p *= 1.0 + fLuck * (double)((1 << (t + 1)) - 1);        /* Glück: x2 .. x64 */
+    return p > 1.0 ? 1.0 : p;
+}
+
+typedef struct { double n, hp, atk, dmgRate, xpM, goldM, rolls; } OffStage;   /* Summen über alle Monster eines Durchlaufs */
+
+/* mittlere Zusammensetzung einer Karte (drei Stichproben der echten Spawn-Regeln, ohne Karten-Kollision) */
+static void OffSampleStage(const StageDef *S, OffStage *o) {
+    memset(o, 0, sizeof *o);
+    const Template *T = &Templates[S->tmpl];
+    const int samples = 3;
+    for (int s = 0; s < samples; s++)
+        for (int i = 0; i < T->nSpawn; i++) {
+            int role = T->spawn[i].role;
+            int cnt = 1;
+            if (role == ROLE_NORMAL) {
+                double extra = cfg.monster_count_per_level * S->level;
+                cnt += (int)extra + (Rnd01() < extra - (int)extra ? 1 : 0);
+            }
+            for (int k = 0; k < cnt; k++) {
+                Monster m; InitMonster(&m, S, PickMonsterType(S->level, role), role, 0, 0);
+                o->n++; o->hp += m.hpMax; o->atk += m.atk;
+                o->dmgRate += m.atk / (m.type == MONSTER_BRUTE ? 70.0 : 40.0);     /* Schaden je Schritt */
+                o->xpM += Tiers[m.tier].monXp; o->goldM += Tiers[m.tier].monGold; o->rolls += Tiers[m.tier].monChestRolls;
+            }
+        }
+    o->n /= samples; o->hp /= samples; o->atk /= samples; o->dmgRate /= samples;
+    o->xpM /= samples; o->goldM /= samples; o->rolls /= samples;
+}
+
+/* Schaden je Schritt eines Helden gegen Monster */
+static double OffHeroDps(int h) {
+    Hero *H = &heroes[h];
+    double aoe = 1.0;
+    switch (H->class) { case CLASS_Warrior: aoe = 1.6; break; case CLASS_Shaman: aoe = 1.6; break; case CLASS_Knight: aoe = 1.25; break; default: break; }
+    int ticks = (int)(ClassAttackInterval(H->class) / H->atkSpeed); if (ticks < 4) ticks = 4;
+    double critF = 1.0 + (H->crit / 100.0) * (H->critMul - 1.0);
+    return H->atk * critF * aoe * OFF_SKILL_BONUS / ticks;
+}
+
+/* Rechnet die Offline-Zeit "seconds" (Echtzeit-Sekunden seit dem Speichern) ein und schreibt sie gut */
+static void OfflineEstimate(double seconds, double gamespeed, long long saveTime) {
+    memset(&gOff, 0, sizeof gOff);
+    gStatHeroXp = gStatPlayerXp = 0; memset(gStatChests, 0, sizeof gStatChests);
+    long long kills0 = player.totalKills; double gold0 = player.gold; int plv0 = player.level, hlv0 = 0;
+    for (int i = 0; i < MAX_HEROES; i++) if (heroes[i].isHero) hlv0 += heroes[i].level;
+    double t0 = (double)saveTime, t1 = t0 + seconds;
+    double fXp = OffScrollFrac(SCR_XP, t0, t1), fGold = OffScrollFrac(SCR_GOLD, t0, t1);
+    double fExp = OffScrollFrac(SCR_EXPLORE, t0, t1), fLuck = OffScrollFrac(SCR_LUCK, t0, t1);
+    double xpMul = 1.0 + fXp, goldMul = 1.0 + fGold;       /* Rollen verdoppeln */
+    double ticksTotal = seconds * gamespeed * 60.0;
+    for (int in = 0; in < MAX_HEROES; in++) {
+        Instance *I = &instances[in];
+        if (!I->used || I->nHeroes <= 0) continue;
+        const StageDef *S = &Stages[I->stage];
+        const Template *T = &Templates[S->tmpl];
+        OffStage o; OffSampleStage(S, &o);
+        if (o.n < 1) continue;
+        double dps = 0, hpSum = 0, def = 0, block = 0, speed = 0; int tourAny = 0;
+        for (int k = 0; k < I->nHeroes; k++) {
+            Hero *H = &heroes[I->heroId[k]];
+            dps += OffHeroDps(I->heroId[k]); hpSum += H->hpMax; def += H->def; block += H->block; speed += H->moveSpeed;
+            if (T->tour && !H->mainOnly) tourAny = 1;
+        }
+        double nH = I->nHeroes; def /= nH; block /= nH; speed /= nH;
+        if (dps <= 0 || speed <= 0) continue;
+        double kArm = MonsterArmorK(S->level), mit = kArm / (kArm + def) * (1.0 - block / 100.0);
+        double ttkRun = o.hp / dps;                                   /* Schritte, um alle Monster zu töten */
+        double dmgRun = (o.dmgRate / o.n) * ttkRun * OFF_GROUP * mit;    /* Gesamtschaden je Durchlauf (ein Monster nach dem anderen) */
+        /* Kills pro Leben: Zwischen den Kämpfen heilen Regeneration und Tränke (die mit jedem Kill nachgefüllt werden), entscheidend ist also,
+         * wie viel eines Lebens ein einzelner Kill kostet (f). Je kleiner f, desto überproportional mehr Kills bis zum Tod (kpl = (1/f)^OFF_KPL_EXP). */
+        double f = dmgRun / o.n / hpSum;
+        double kpl = f > 0 ? pow(1.0 / f, OFF_KPL_EXP) : 1e9;
+        double travel = T->pathLen / speed * (tourAny ? OFF_TOUR : OFF_WALK);
+        double tRun = travel + ttkRun;                                /* Schritte je vollständigem Durchlauf */
+        double tKill = tRun / o.n;
+        double q = kpl / o.n;
+        double pDie = 1.0 / (1.0 + q * q * q * q);
+        double killsDie = 0.5 * (kpl < o.n ? kpl : o.n) * OffSmooth(kpl, 0.4, 1.2);   /* unter ~1 Kill je Leben: nichts */
+        double killsRun = (1.0 - pDie) * o.n + pDie * killsDie;
+        double deathTicks = cfg.death_cooldown_seconds * 60.0 + 1.0;
+        double timeRun = (1.0 - pDie) * (tRun + 240.0) + pDie * (killsDie * tKill + deathTicks);
+        if (timeRun < 60.0) timeRun = 60.0;
+        double runs = ticksTotal / timeRun * OFF_SAFETY;
+        double frac = killsRun / o.n;                                 /* Anteil der Monster, der je Durchlauf fällt */
+        double xpKill = XpForKill(S->level) * S->xpMul * xpMul;
+        double xpRun = xpKill * o.xpM * frac + (1.0 - pDie) * XpForKill(S->level) * 10.0 * S->xpMul * xpMul;
+        double goldRun = GoldPerKill(S->level) * o.goldM * frac * goldMul
+                       + (1.0 - pDie) * GoldPerKill(S->level) * cfg.stage_bonus_repeat * goldMul;
+        double plXpRun = xpKill / S->xpMul * o.xpM * frac * cfg.player_xp_share + (1.0 - pDie) * XpForKill(S->level) * 10.0;
+        double kills = runs * killsRun;
+        player.totalKills += (long long)(kills + 0.5);
+        player.gold += runs * goldRun;
+        PlayerGainXp(runs * plXpRun);
+        /* Kisten: je Stufe Erwartungswert, gewürfelt; auf die Helden nach Schadensanteil verteilt */
+        for (int t = 0; t < TIER_COUNT; t++) {
+            double e = runs * frac * o.rolls * OffChestChance(t, fExp, fLuck);
+            for (int k = 0; k < I->nHeroes; k++) {
+                int h = I->heroId[k];
+                double share = e * OffHeroDps(h) / dps;
+                int n = (int)share + (Rnd01() < share - (int)share ? 1 : 0);
+                for (int c = 0; c < n && HeroChestTotal(h) < heroes[h].capacity; c++) AddChest(h, t, S->level);
+            }
+        }
+        for (int k = 0; k < I->nHeroes; k++) {
+            int h = I->heroId[k];
+            heroes[h].kills += (long long)(kills + 0.5);
+            HeroGainXp(h, runs * xpRun);
+        }
+    }
+    int hlv1 = 0;
+    for (int i = 0; i < MAX_HEROES; i++) if (heroes[i].isHero) hlv1 += heroes[i].level;
+    gOff.kills = player.totalKills - kills0; gOff.gold = player.gold - gold0;
+    gOff.heroLevels = hlv1 - hlv0; gOff.playerLevels = player.level - plv0; gOff.simSec = seconds; gOff.mode = 1;
+}

@@ -51,6 +51,7 @@ Alle Tastenkürzel (Spielansichten, Inventar, Zerlegen mit `z`/`s`) stehen im [H
   Feld; die Adressen stammen per `offsetof` aus `core.h` und passen sich Formatänderungen automatisch an ([COMPILE.md](COMPILE.md)).
 * `--dumpmaps [Ordner]` und `--mapview`: Kartenwerkzeuge, siehe [MAPGEN.md](MAPGEN.md) (nicht auf Android).
 * `PANOPTYCUS_GFXDUMP=ordner`: legt jede erzeugte Grafik als `gNN.ppm` ab.
+* `PANOPTYCUS_OFFTEST=Heldenlevel,Karte,Sekunden`: spielt einen Helden voll durch und vergleicht das Ergebnis mit `OfflineEstimate` (Kills, Gold, EXP, Kisten); dient zum Eichen der `OFF_*`-Konstanten am Ende von `sim.c`.
 
 ## 6. Bekannte Eigenheiten
 

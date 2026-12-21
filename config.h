@@ -132,7 +132,8 @@ int         ConfParseNums(const char *s, double *out, int max);
  X(loot_w_necklace,        5,   0, 1e6, 0, "Kisten und Items", "Gewicht Halsketten (halb so oft wie Ringe)") \
  X(autopilot_watchdog_minutes, 10, 0, 1e4, 0, "Autopilot", "Hat ein Held so lange keinen neuen Wegpunkt erreicht (Spielminuten), wird er zum Start versetzt und alle Wegpunkte gelten wieder als unentdeckt (0 = aus)") \
  X(view_click_cooldown_ms, 500, 0, 5000, 0, "Autopilot", "Nach dem Öffnen einer Helden-Ansicht werden Klicks auf die Karte so lange ignoriert (Millisekunden), damit der Autopilot nicht unterbrochen wird") \
- X(offline_max_hours,       8,   0, 1e4, 0, "Spielstand", "Offline-Fortschritt: höchstens so viele Stunden werden beim Start nachgespielt (0 = aus)")
+ X(offline_max_hours,       8,   0, 1e4, 0, "Spielstand", "Offline-Fortschritt: höchstens so viele Stunden werden beim Start gutgeschrieben (0 = aus)") \
+ X(offline_mode,            1,   0, 1,   0, "Spielstand", "Offline-Fortschritt: 1 = Näherung (sofort berechnet, Ertrag etwas unter dem Online-Wert), 0 = Schritt für Schritt nachspielen (genau, aber langsam)")
 
 typedef struct {
 #define X(n, d, mi, ma, r, g, desc) double n;

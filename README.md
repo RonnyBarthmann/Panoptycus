@@ -27,7 +27,7 @@ Alle Befehle und weitere Plattformen: [doc/COMPILE.md](doc/COMPILE.md).
 * **6 Seltenheitsstufen** (Normal, Magisch, Selten, Einzigartig, Boss, Legendär; Kistenchance 1 : 10 … 1 : 1 000 000),
   **14 Ausrüstungsplätze**, dauerhafte Tränke, Ringe, Halsketten, Flügel; Herstellen und Zerlegen, Verbessern mit Verstärkungssteinen (Stufe 0–21), Diamanten-Shop mit Zeit-Limits, Schriftrollen (zeitlich begrenzte Boni).
 * **10 Kapitel** (Level 1–100), je 10 Karten, dazu 10 Tempel und 10 Ruinen; Zwischenbosse und Endbosse.
-* **Offline-Fortschritt:** die Zeit seit dem letzten Speichern (bis `offline_max_hours`) wird beim Start nachgespielt.
+* **Offline-Fortschritt:** die Zeit seit dem letzten Speichern (bis `offline_max_hours`) wird beim Start als Näherung gutgeschrieben (`offline_mode = 0`: genau nachgespielt); die Zusammenfassung muss bestätigt werden.
 * Ansichten: Vollbild pro Held, 2×2-Raster mit 4 speicherbaren Anordnungen, Menü-Reiter (Helden, Inventar, Herstellen, Shop, Karten, Einstellungen).
 * Balancing vollständig in lesbaren Textdateien (`data/*.dat`, `panoptycus.conf`); Basis: [doc/Strength.ods](doc/Strength.ods).
 

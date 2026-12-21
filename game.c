@@ -232,9 +232,50 @@ static void PresentCanvas(int Canvas, const View *view) {
     FlipBuffers();
 }
 
-/* Offline-Fortschritt: die Zeit seit dem letzten Speichern (höchstens offline_max_hours) wird nachgespielt.
+/* Offline-Fortschritt: die Zeit seit dem letzten Speichern (höchstens offline_max_hours) wird gutgeschrieben, standardmäßig
+ * als Näherung (OfflineEstimate), mit offline_mode = 0 durch Nachspielen Schritt für Schritt.
  * Eigene Maske ohne Spielansicht (die Karten würden bei dem Tempo nicht nachkommen): Fortschrittsbalken, Zeit,
  * Zusammenfassung der Beute und ein Abbrechen-Knopf (ESC geht auch). */
+/* Zusammenfassung des Offline-Fortschritts (Kisten, EXP, Gegner; mit Gold und Heldenaufstiegen, wenn "final") */
+static void OfflineSummaryBody(double x, double y, double w, long long kills, int lvl0, int final) {
+        UiFill(x + 40, y + 180, w - 80, 3, COL_INK);
+        UiText(x + 40, y + 194, 30, COL_INK, "Zusammenfassung");
+        double ty = y + 244;
+        UiText(x + 40, ty, 22, COL_MUTED, "Kisten (alle Helden)");
+        for (int t = 0; t < TIER_COUNT; t++) {
+            double cx = x + 40 + (t % 3) * 310, cy = ty + 34 + (t / 3) * 44;
+            UiFill(cx, cy, 8, 34, TierColor(t));
+            UiTextf(cx + 18, cy + 4, 22, COL_INK, "%s: %lld", TierName(t), gStatChests[t]);
+        }
+        ty += 34 + 2 * 44 + 24;
+        UiTextf(x + 40, ty, 24, COL_INK, "Spieler-EXP: %.0f", gStatPlayerXp);
+        UiTextf(x + 40 + 480, ty, 22, COL_MUTED, "Spieler-Level %d%s", player.level, player.level > lvl0 ? " (aufgestiegen)" : "");
+        ty += 40;
+        UiTextf(x + 40, ty, 24, COL_INK, "Helden-EXP (alle Helden): %.0f", gStatHeroXp);
+        ty += 40;
+        UiTextf(x + 40, ty, 24, COL_INK, "Besiegte Gegner: %lld", kills);
+    if (final) {
+        ty += 40;
+        UiTextf(x + 40, ty, 24, COL_INK, "Gold: %.0f", gOff.gold);
+        UiTextf(x + 40 + 480, ty, 22, COL_MUTED, "Helden-Aufstiege: %d", gOff.heroLevels);
+    }
+}
+
+static int gOffDialog = 0;        /* 1 = Zusammenfassung wird über dem laufenden Spiel angezeigt, bis sie bestätigt wird */
+static void OfflineDialog(int *key) {
+    double w = 1000, h = 800, x = (1920 - w) / 2, y = (1080 - h) / 2;
+    UiFill(0, 0, 1920, 1080, 0x000000 | 0);        /* (abgedunkelt unten) */
+    UiPanel(x, y, w, h);
+    UiTextC(960, y + 20, 40, COL_INK, "Offline-Fortschritt");
+    int sec = (int)gOff.simSec;
+    char buf[200];
+    snprintf(buf, sizeof buf, "Du warst %dh %02dmin weg%s", sec / 3600, (sec / 60) % 60, gOff.simSec >= cfg.offline_max_hours * 3600.0 - 1 ? " (Höchstdauer erreicht)" : "");
+    UiTextC(960, y + 96, 28, COL_INK, buf);
+    UiTextC(960, y + 136, 20, COL_MUTED, gOff.mode ? "Berechnet als Näherung (ohne Level-Aufstieg währenddessen; Aufstiege erst jetzt)" : "Schritt für Schritt nachgespielt");
+    OfflineSummaryBody(x, y, w, gOff.kills, player.level - gOff.playerLevels, 1);
+    if (UiButtonEx(x + w / 2 - 130, y + h - 90, 260, 60, "Bestätigen", 1, 0xA8E8B0) || *key == 10 || *key == 13 || *key == 27 || *key == ' ') { gOffDialog = 0; *key = 0; }
+}
+
 static void OfflineProgress(int Canvas, View *view) {
     if (gLoadedSaveTime <= 0 || cfg.offline_max_hours <= 0) return;
     double away = difftime(time(NULL), (time_t)gLoadedSaveTime);
@@ -244,8 +285,10 @@ static void OfflineProgress(int Canvas, View *view) {
     double gs = cfg.gamespeed; if (gs < 0) gs = 0; if (gs > 1000) gs = 1000;
     double total = simSec * 60.0 * gs, done = 0;
     if (total < 60) return;
+    if (cfg.offline_mode) { OfflineEstimate(simSec, gs, gLoadedSaveTime); gOffDialog = 1; return; }
     gStatHeroXp = gStatPlayerXp = 0; memset(gStatChests, 0, sizeof gStatChests);
-    long long kills0 = player.totalKills; int lvl0 = player.level;
+    long long kills0 = player.totalKills; int lvl0 = player.level; double gold0 = player.gold; int hlv0 = 0;
+    for (int i = 0; i < MAX_HEROES; i++) if (heroes[i].isHero) hlv0 += heroes[i].level;
     MapgenSetSync(1);                                        /* die Simulation braucht die Kollision sofort */
     double tStart = GetTimeSeconds();
     int aborted = 0;
@@ -283,22 +326,7 @@ static void OfflineProgress(int Canvas, View *view) {
         double doneSec = done / (60.0 * (gs > 0 ? gs : 1));
         snprintf(buf, sizeof buf, "%d %%  -  %dh %02dmin %02ds von %dh %02dmin nachgespielt", (int)(frac * 100), (int)(doneSec / 3600), ((int)doneSec / 60) % 60, (int)doneSec % 60, (int)(simSec / 3600), ((int)simSec / 60) % 60);
         UiTextC(960, y + 132, 26, COL_INK, buf);
-        UiFill(x + 40, y + 180, w - 80, 3, COL_INK);
-        UiText(x + 40, y + 194, 30, COL_INK, "Zusammenfassung");
-        double ty = y + 244;
-        UiText(x + 40, ty, 22, COL_MUTED, "Kisten (alle Helden)");
-        for (int t = 0; t < TIER_COUNT; t++) {
-            double cx = x + 40 + (t % 3) * 310, cy = ty + 34 + (t / 3) * 44;
-            UiFill(cx, cy, 8, 34, TierColor(t));
-            UiTextf(cx + 18, cy + 4, 22, COL_INK, "%s: %lld", TierName(t), gStatChests[t]);
-        }
-        ty += 34 + 2 * 44 + 24;
-        UiTextf(x + 40, ty, 24, COL_INK, "Spieler-EXP: %.0f", gStatPlayerXp);
-        UiTextf(x + 40 + 480, ty, 22, COL_MUTED, "Spieler-Level %d%s", player.level, player.level > lvl0 ? " (aufgestiegen)" : "");
-        ty += 40;
-        UiTextf(x + 40, ty, 24, COL_INK, "Helden-EXP (alle Helden): %.0f", gStatHeroXp);
-        ty += 40;
-        UiTextf(x + 40, ty, 24, COL_INK, "Besiegte Gegner: %lld", player.totalKills - kills0);
+        OfflineSummaryBody(x, y, w, player.totalKills - kills0, lvl0, 0);
         if (UiButtonEx(x + w / 2 - 130, y + h - 90, 260, 60, "Abbrechen", 1, 0xE8B0A8)) aborted = 1;
         UiTextC(960, y + h - 24, 18, COL_MUTED, "ESC = abbrechen");
         PresentCanvas(Canvas, view);
@@ -307,6 +335,9 @@ static void OfflineProgress(int Canvas, View *view) {
     }
     MapgenSetSync(0);
     gSimNow = 0;
+    { int hlv1 = 0; for (int i = 0; i < MAX_HEROES; i++) if (heroes[i].isHero) hlv1 += heroes[i].level;
+      memset(&gOff, 0, sizeof gOff); gOff.kills = player.totalKills - kills0; gOff.gold = player.gold - gold0; gOff.heroLevels = hlv1 - hlv0;
+      gOff.playerLevels = player.level - lvl0; gOff.simSec = done / (60.0 * (gs > 0 ? gs : 1)); gOffDialog = !aborted || done > 0; }
     for (int i = 0; i < MAX_HEROES; i++) if (heroes[i].isHero) heroes[i].focus = -1;
 }
 
@@ -352,6 +383,33 @@ void GameMain(void) {
     SetPauseCallback(SaveGame);                               /* App im Hintergrund (Android): sofort speichern */
 
     /* Test-Hooks (Umgebungsvariablen) */
+    if (getenv("PANOPTYCUS_OFFTEST")) {          /* Eichung der Offline-Näherung: "Heldenlevel,Karte,Sekunden" -> Näherung und volle Simulation vergleichen */
+        int L = 1, st = 0; double secs = 3600;
+        sscanf(getenv("PANOPTYCUS_OFFTEST"), "%d,%d,%lf", &L, &st, &secs);
+        NewGame();
+        for (int i = 0; i < StageCount; i++) player.cleared[i] = 1;
+        heroes[0].level = L; heroes[0].xp = 0; RecalcHero(0); heroes[0].hp = heroes[0].hpMax; HeroAutoAssignSkills(0);
+        StartStage(0, st, -1);
+        MapgenSetSync(1);
+        for (int i = 0; i < 600; i++) SimStep();                       /* kurz einspielen */
+        static Player pSave; static Hero hSave[MAX_HEROES]; memcpy(&pSave, &player, sizeof pSave); memcpy(hSave, heroes, sizeof hSave);
+        const char *nm[2] = { "sim", "est" };
+        for (int mode = 0; mode < 2; mode++) {
+            for (int rep = 0; rep < (mode ? 3 : 1); rep++) {
+                memcpy(&player, &pSave, sizeof pSave); memcpy(heroes, hSave, sizeof hSave);
+                gStatHeroXp = gStatPlayerXp = 0; memset(gStatChests, 0, sizeof gStatChests);
+                long long k0 = player.totalKills; double g0 = player.gold; int l0 = heroes[0].level;
+                srand(100 + rep);
+                if (mode) OfflineEstimate(secs, 1.0, (long long)time(NULL) - (long long)secs);
+                else for (long long i = 0; i < (long long)(secs * 60); i++) SimStep();
+                long long ch = 0; for (int t = 0; t < TIER_COUNT; t++) ch += gStatChests[t];
+                printf("%s L%d st%d %.0fs: kills %lld  gold %.0f  heroXP %.0f  chests %lld  levels +%d  dead %d\n", nm[mode], L, st, secs,
+                       player.totalKills - k0, player.gold - g0, gStatHeroXp, ch, heroes[0].level - l0, heroes[0].hp <= 0);
+            }
+        }
+        MapgenSetSync(0);
+        return;
+    }
     if (getenv("PANOPTYCUS_SELFTEST")) {                  /* Shop, Verstärkung, Schriftrollen prüfen (Test-Hook) */
         int bad = 0;
 #define T(c) do { if (!(c)) { printf("FAIL: %s\n", #c); bad++; } } while (0)
@@ -480,6 +538,8 @@ void GameMain(void) {
         uiClickUsed = 0;
         uiTipItem = NULL;
         int key = GetKey();
+        int dlgKey = 0, sMX = uiMX, sMY = uiMY, sCl = uiClick, sRCl = uiRClick, sDn = uiDown, sWh = uiWheel;
+        if (gOffDialog) { dlgKey = key; key = 0; uiMX = uiMY = -1000; uiClick = uiRClick = uiDown = 0; uiWheel = 0; }   /* Dialog fängt alle Eingaben ab */
         UiFrameInput(&key);
         SetTextInput(uiFocus != 0);                               /* Bildschirmtastatur nur bei aktivem Eingabefeld */
         HandleKey(key, &quit);
@@ -510,7 +570,7 @@ void GameMain(void) {
         if (screen == SCR_HERO && heroes[activeHero].isHero) {
             DrawHeroView(Canvas, activeHero, 1.0);
             DrawOutput(Canvas);
-            HeroScreenInput(activeHero);
+            if (!gOffDialog) HeroScreenInput(activeHero);
         } else if (screen == SCR_GRID) {
             DrawImageScaled(CanvasBG, 0, 0, 1920, 1080);
             GridScreen(heroCanvas, Canvas);
@@ -522,6 +582,7 @@ void GameMain(void) {
             MenuScreen();
             DrawNavBar(1);
         }
+        if (gOffDialog) { uiMX = sMX; uiMY = sMY; uiClick = sCl; uiRClick = sRCl; uiDown = sDn; uiWheel = sWh; uiBlock = 0; uiClickUsed = 0; uiTipItem = NULL; OfflineDialog(&dlgKey); }
         if (KeyHeldF1() || getenv("PANOPTYCUS_HELP")) DrawSkillHelp(heroes[activeHero].isHero ? heroes[activeHero].class : -1);
         DrawToast();
         UiDrawTooltip();

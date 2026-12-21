@@ -6,7 +6,11 @@ Panoptycus ist ein **Idle-RPG**: Sie stellen Helden zusammen, rüsten sie aus �
 **Autopilot**) durch Karten voller Monster. Sie greifen nur ein, wenn Sie wollen. Mit jedem Sieg gibt es Erfahrung, Gold und
 **Kisten** mit Ausrüstung und Material. Daraus stellen Sie bessere Waffen und Rüstung her, verbessern sie und schicken die
 Helden in schwerere Karten. Das Spiel läuft auch weiter, während Sie nicht hinsehen – und rechnet die Zeit, die Sie
-**offline** waren (bis zu `offline_max_hours`, Standard 8 Stunden), beim nächsten Start nach.
+**offline** waren (bis zu `offline_max_hours`, Standard 8 Stunden), beim nächsten Start gut. Das geschieht als schnelle
+Näherung: Kills, Gold, EXP und Kisten werden aus der Heldenstärke und der Karte hochgerechnet (zu schwache Helden bringen
+wenig oder nichts) und mit etwas Zufall auf einmal gutgeschrieben. Level-Aufstiege gibt es erst danach, und der Ertrag
+liegt bewusst unter dem, was Sie online verdienen würden. Eine Zusammenfassung bleibt offen, bis Sie sie mit
+„Bestätigen“ schließen; das Spiel läuft dahinter schon. Mit `offline_mode = 0` wird stattdessen genau nachgespielt.
 
 **Ziel:** alle 10 Kapitel (Level 1 bis 100) schaffen, den letzten Boss im „Abgrund“ besiegen, alle Tempel und Ruinen
 meistern und die seltenste Ausrüstung (Legendär) sammeln und auf Stufe 21 verbessern.
