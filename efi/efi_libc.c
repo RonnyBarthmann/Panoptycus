@@ -218,6 +218,19 @@ struct tm *gmtime(const time_t *tp)
     return &tm;
 }
 struct tm *localtime(const time_t *t) { return gmtime(t); }
+time_t mktime(struct tm *tm)
+{
+    long long y = tm->tm_year + 1900LL, m = tm->tm_mon;
+    y += m / 12; m %= 12; if (m < 0) { m += 12; y--; }
+    long long yy = y - (m < 2), era = (yy >= 0 ? yy : yy - 399) / 400;
+    long long yoe = yy - era * 400, mp = (m + 9) % 12;
+    long long doy = (153 * mp + 2) / 5;                               /* Tag 1 des Monats */
+    long long doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
+    long long days = era * 146097 + doe - 719468 + (tm->tm_mday - 1);
+    time_t t = days * 86400LL + tm->tm_hour * 3600LL + tm->tm_min * 60LL + tm->tm_sec;
+    struct tm *n = gmtime(&t); if (n) *tm = *n;
+    return t;
+}
 unsigned long long strftime(char *s, unsigned long long max, const char *f, const struct tm *tm)
 {
     unsigned long long n = 0;

@@ -157,6 +157,9 @@ void efi_mem_init(void)
 
     uint64_t reserve = convPages / 6; if (reserve < (48ull << 20) / 4096) reserve = (48ull << 20) / 4096; if (reserve > convPages / 2) reserve = convPages / 2;
     uint64_t want = convPages - reserve, got = 0;
+#ifdef EFI_ARENA_MAX_MB            /* Launcher: nur ein kleiner Teil des RAMs, der Rest bleibt fuer das gestartete Spiel frei */
+    if (want > (uint64_t)EFI_ARENA_MAX_MB * 256) want = (uint64_t)EFI_ARENA_MAX_MB * 256;
+#endif
     for (int i = 0; i < n && got < want; i++) {
         uint64_t pg = r[i].pages; if (pg > want - got) pg = want - got;
         EFI_PHYSICAL_ADDRESS addr = r[i].base + (r[i].pages - pg) * 4096;      /* vom Ende der Region nehmen */

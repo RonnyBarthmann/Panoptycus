@@ -5,7 +5,16 @@ benutzt den Software-Renderer ([RENDERING.md](RENDERING.md)) und eine eigene kle
 Das Spiel im Hauptverzeichnis wird dafür **nicht verändert**; die wenigen Anpassungen außerhalb von `efi/` stehen hinter
 `#ifdef PANOPTYCUS_UEFI` (`mapgen.c`, `maps.c`, `sdl_wrapper_sw.c`).
 
-Zielplattform: **x86-64 mit UEFI** (ein Boot-Medium, `EFI/BOOT/BOOTX64.EFI`).
+Zielplattform: **x86-64 mit UEFI** (ein Boot-Medium). Es enthält zwei Programme:
+
+* `EFI/BOOT/BOOTX64.EFI` ist der **Launcher** ([LAUNCHER.md](LAUNCHER.md)), das Hauptmenü. Er benutzt nur eine kleine Speicher-Arena
+  (256 MB, `EFI_ARENA_MAX_MB`), damit das Spiel danach den übrigen RAM bekommt.
+* `EFI/panoptycus/GAME.EFI` ist das Spiel. Der Launcher lädt es per `LoadImage`/`StartImage` vom selben Datenträger und gibt die
+  Parameter als `LoadOptions` (UTF-16-Zeichenkette, nur druckbares ASCII) mit; `efi_start.c` macht daraus die Argumente für `main()`
+  (zusätzlich zum immer gesetzten `--software`). Solange das Spiel läuft, gibt der Launcher nichts aus (Framebuffer und Konsole bleiben
+  dem Spiel). Danach öffnet er sein Menü neu. Im UEFI-Launcher gibt es immer auch *Savegame Editor* und *Map-Vorschau*.
+
+Ungetestet auf echter Hardware/QEMU: Der Launcher wurde nur gebaut und gelinkt (hier standen weder QEMU noch OVMF zur Verfügung).
 
 ## 1. Bauen und starten
 

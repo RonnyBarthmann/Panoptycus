@@ -26,8 +26,17 @@ LDFLAGS := /subsystem:efi_application /entry:efi_main /nodefaultlib /opt:ref /fi
 GAME    := main config items raster mapgen pngout export game sdl_wrapper_sw
 PLAT    := efi_start efi_mem efi_libc efi_stdio efi_threads efi_gfx efi_input sdl_wrapper_efi
 OBJS    := $(addprefix $(B)/game_,$(GAME:=.o)) $(addprefix $(B)/plat_,$(PLAT:=.o)) $(B)/embedded.o
+# Launcher (BOOTX64.EFI): eigenes Programm mit kleiner Speicher-Arena; startet das Spiel (GAME.EFI) als Kindprogramm
+LGAME   := config items raster pngout sdl_wrapper_sw
+LOBJS   := $(B)/launcher_main.o $(addprefix $(B)/game_,$(LGAME:=.o)) $(addprefix $(B)/lplat_,$(PLAT:=.o)) $(B)/embedded.o
+LFLAGS  := -DEFI_ARENA_MAX_MB=256
 
 all: $(B)/panoptycus-efi.iso
+
+$(B)/launcher_main.o: $(ROOT)/launcher.c $(wildcard $(ROOT)/*.h $(ROOT)/*.c) | $(B)
+	$(CLANG) $(CFLAGS) -c $< -o $@
+$(B)/lplat_%.o: %.c $(wildcard *.h) | $(B)
+	$(CLANG) $(CFLAGS) $(LFLAGS) -c $< -o $@
 
 $(B)/game_sdl_wrapper_sw.o: $(ROOT)/sdl_wrapper_sw.c | $(B)
 	$(CLANG) $(CFLAGS) -O3 -c $< -o $@
@@ -48,21 +57,26 @@ $(B)/embedded.c: tools/embed.py $(B)/panoptycus.conf $(DATAFILES) $(ROOT)/data/p
 $(B)/embedded.o: $(B)/embedded.c
 	$(CLANG) $(CFLAGS) -c $< -o $@
 
-$(B)/BOOTX64.EFI: $(OBJS)
+$(B)/GAME.EFI: $(OBJS)
 	$(LLD) $(LDFLAGS) /out:$@ $(OBJS)
 
+$(B)/BOOTX64.EFI: $(LOBJS)
+	$(LLD) $(LDFLAGS) /out:$@ $(LOBJS)
+
 # ESP-Image (FAT) fuer El Torito und als GPT-Partition (USB-Stick)
-$(B)/efiboot.img: $(B)/BOOTX64.EFI
+$(B)/efiboot.img: $(B)/BOOTX64.EFI $(B)/GAME.EFI
 	rm -f $@ $@.tmp
-	dd if=/dev/zero of=$@.tmp bs=1M count=$$(( ( $$(stat -c %s $(B)/BOOTX64.EFI) / 1048576 ) + 6 )) status=none
+	dd if=/dev/zero of=$@.tmp bs=1M count=$$(( ( ( $$(stat -c %s $(B)/BOOTX64.EFI) + $$(stat -c %s $(B)/GAME.EFI) ) / 1048576 ) + 6 )) status=none
 	mkfs.fat -F 16 -s 1 -n PANOPTYCUS $@.tmp >/dev/null
-	mmd -i $@.tmp ::/EFI ::/EFI/BOOT ::/panoptycus
+	mmd -i $@.tmp ::/EFI ::/EFI/BOOT ::/EFI/panoptycus ::/panoptycus
 	mcopy -i $@.tmp $(B)/BOOTX64.EFI ::/EFI/BOOT/BOOTX64.EFI
+	mcopy -i $@.tmp $(B)/GAME.EFI ::/EFI/panoptycus/GAME.EFI
 	mv $@.tmp $@
 
-$(B)/panoptycus-efi.iso: $(B)/efiboot.img $(B)/BOOTX64.EFI
-	rm -rf $(B)/iso && mkdir -p $(B)/iso/EFI/BOOT $(B)/iso/panoptycus
+$(B)/panoptycus-efi.iso: $(B)/efiboot.img $(B)/BOOTX64.EFI $(B)/GAME.EFI
+	rm -rf $(B)/iso && mkdir -p $(B)/iso/EFI/BOOT $(B)/iso/EFI/panoptycus $(B)/iso/panoptycus
 	cp $(B)/BOOTX64.EFI $(B)/iso/EFI/BOOT/BOOTX64.EFI
+	cp $(B)/GAME.EFI $(B)/iso/EFI/panoptycus/GAME.EFI
 	printf 'Dieser Ordner kann auf einem beschreibbaren FAT-Datentraeger liegen, damit Panoptycus dort Spielstand und Konfiguration speichert.\n' > $(B)/iso/panoptycus/LIESMICH.txt
 	$(XORRISO) -as mkisofs -iso-level 3 -full-iso9660-filenames -joliet -joliet-long -rational-rock -volid PANOPTYCUS \
 	    -o $@ -append_partition 2 0xef $(B)/efiboot.img -appended_part_as_gpt \

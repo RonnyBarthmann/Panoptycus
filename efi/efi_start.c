@@ -190,8 +190,75 @@ static void game_thread(void *unused)
     efi_input_init();
     static char arg0[] = "panoptycus";
     static char arg1[] = "--software";
-    char *argv[] = { arg0, arg1, NULL };
-    gExitCode = main(2, argv);
+    static char optBuf[512];
+    char *argv[24]; int argc = 0;
+    argv[argc++] = arg0;
+    argv[argc++] = arg1;
+    /* Parameter vom Launcher: UTF-16-Zeichenkette in den LoadOptions des Programms (nur druckbares ASCII wird akzeptiert) */
+    {
+        static const EFI_GUID gLi = EFI_GUID_LOADED_IMG;
+        EFI_LOADED_IMAGE_PROTOCOL *li = NULL;
+        if (gBS->HandleProtocol(gImage, &gLi, (void **)&li) == EFI_SUCCESS && li && li->LoadOptions && li->LoadOptionsSize >= 2) {
+            const CHAR16 *w = (const CHAR16 *)li->LoadOptions; size_t n = li->LoadOptionsSize / 2, k = 0; int ok = 1;
+            for (size_t i = 0; i < n && w[i] && k < sizeof optBuf - 1; i++) { if (w[i] < 32 || w[i] > 126) { ok = 0; break; } optBuf[k++] = (char)w[i]; }
+            optBuf[k] = 0;
+            if (ok && k) {
+                char *p = optBuf;
+                while (*p && argc < 22) {
+                    while (*p == ' ') *p++ = 0;
+                    if (!*p) break;
+                    argv[argc++] = p;
+                    while (*p && *p != ' ') p++;
+                }
+            }
+        }
+    }
+    argv[argc] = NULL;
+    gExitCode = main(argc, argv);
+}
+
+/* ---------------- Launcher: Kindprogramm starten ---------------- */
+void efi_launcher_suspend(void) { efi_con_set_active(0); }     /* der Launcher darf waehrenddessen nichts ausgeben */
+void efi_launcher_resume(void) { }
+
+typedef struct { uint8_t type, sub, len[2]; } DP_NODE;
+
+int efi_run_child(const char *args)
+{
+    static const EFI_GUID gLi = EFI_GUID_LOADED_IMG, gDp = EFI_GUID_DEVICE_PATH;
+    static const CHAR16 path[] = L"\\EFI\\panoptycus\\GAME.EFI";
+    EFI_LOADED_IMAGE_PROTOCOL *li = NULL; DP_NODE *dev = NULL;
+    if (gBS->HandleProtocol(gImage, &gLi, (void **)&li) != EFI_SUCCESS || !li || !li->DeviceHandle) return -1;
+    if (gBS->HandleProtocol(li->DeviceHandle, &gDp, (void **)&dev) != EFI_SUCCESS || !dev) return -1;
+    size_t devLen = 0;                                          /* Geraetepfad bis vor den End-Knoten */
+    for (DP_NODE *n = dev; !(n->type == 0x7F && n->sub == 0xFF); n = (DP_NODE *)((char *)n + (n->len[0] | (n->len[1] << 8)))) {
+        size_t l = n->len[0] | (n->len[1] << 8); if (l < 4) return -1; devLen += l;
+    }
+    size_t fileLen = 4 + sizeof path;
+    uint8_t *full = (uint8_t *)malloc(devLen + fileLen + 4);
+    if (!full) return -1;
+    memcpy(full, dev, devLen);
+    DP_NODE *fn = (DP_NODE *)(full + devLen);
+    fn->type = 4; fn->sub = 4; fn->len[0] = (uint8_t)(fileLen & 255); fn->len[1] = (uint8_t)(fileLen >> 8);
+    memcpy((char *)fn + 4, path, sizeof path);
+    DP_NODE *end = (DP_NODE *)((char *)fn + fileLen);
+    end->type = 0x7F; end->sub = 0xFF; end->len[0] = 4; end->len[1] = 0;
+
+    EFI_HANDLE child = NULL;
+    EFI_STATUS (EFIAPI *loadImage)(uint8_t, EFI_HANDLE, void *, void *, UINTN, EFI_HANDLE *) = (void *)gBS->LoadImage;
+    EFI_STATUS (EFIAPI *startImage)(EFI_HANDLE, UINTN *, CHAR16 **) = (void *)gBS->StartImage;
+    EFI_STATUS (EFIAPI *unloadImage)(EFI_HANDLE) = (void *)gBS->UnloadImage;
+    EFI_STATUS st = loadImage(0, gImage, full, NULL, 0, &child);
+    free(full);
+    if (st != EFI_SUCCESS) return -1;
+    static CHAR16 opt[520];
+    size_t n = 0; for (; args && args[n] && n < 510; n++) opt[n] = (CHAR16)(unsigned char)args[n];
+    opt[n] = 0;
+    EFI_LOADED_IMAGE_PROTOCOL *cli = NULL;
+    if (gBS->HandleProtocol(child, &gLi, (void **)&cli) == EFI_SUCCESS && cli) { cli->LoadOptions = opt; cli->LoadOptionsSize = (uint32_t)((n + 1) * 2); }
+    st = startImage(child, NULL, NULL);
+    unloadImage(child);
+    return st == EFI_SUCCESS ? 0 : (int)(st & 0xFFFF);
 }
 
 EFI_STATUS efi_main(EFI_HANDLE image, EFI_SYSTEM_TABLE *st)

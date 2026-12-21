@@ -28,7 +28,9 @@
 #include <string.h>
 #include <math.h>
 #include <time.h>
+#ifndef PANOPTYCUS_UEFI
 #include <errno.h>
+#endif
 
 #include "core.h"
 #include "view.h"
