@@ -285,9 +285,82 @@ static const char *vol_name(const char *path)       /* "data/x.dat" -> "x.dat" *
     return NULL;
 }
 
+/* ---- Gemeinsamer Dateispeicher: der Launcher legt einen Block im Firmware-Speicher an (ueberlebt das Ende der Kindprogramme)
+ *      und meldet ihn als Konfigurationstabelle an; Spiel/Editor/Map-Vorschau legen ihre geschriebenen Dateien dort ab.
+ *      Ohne Launcher (kein Block) bleibt es beim lokalen RAM-Overlay. ---- */
+#define STORE_MAGIC 0x31545350u          /* "PST1" */
+#define STORE_BYTES (8u << 20)
+#define STORE_FILES 48
+typedef struct { char name[96]; uint64_t off, len, cap; } StoreFile;
+typedef struct { uint32_t magic, count; uint64_t used; StoreFile f[STORE_FILES]; } Store;
+static Store *store;
+
+static Store *store_find(void)
+{
+    static const EFI_GUID g = EFI_GUID_PANOPTYCUS_STORE;
+    for (UINTN i = 0; i < gST->NumberOfTableEntries; i++) {
+        EFI_CONFIGURATION_TABLE *t = &gST->ConfigurationTable[i];
+        if (!memcmp(&t->VendorGuid, &g, sizeof g)) { Store *s = (Store *)t->VendorTable; return s && s->magic == STORE_MAGIC ? s : NULL; }
+    }
+    return NULL;
+}
+
+void efi_store_create(void)                    /* Launcher: Block anlegen und anmelden */
+{
+    static const EFI_GUID g = EFI_GUID_PANOPTYCUS_STORE;
+    if (store || store_find()) { store = store ? store : store_find(); return; }
+    void *p = NULL;
+    if (gBS->AllocatePool(4 /* EfiBootServicesData */, STORE_BYTES, &p) != EFI_SUCCESS || !p) return;
+    memset(p, 0, sizeof(Store));
+    Store *s = (Store *)p; s->magic = STORE_MAGIC; s->used = (sizeof(Store) + 63) & ~63ull;
+    EFI_STATUS (EFIAPI *install)(const EFI_GUID *, void *) = (void *)gBS->InstallConfigurationTable;
+    if (install(&g, s) != EFI_SUCCESS) { gBS->FreePool(p); return; }
+    store = s;
+}
+
+void efi_store_destroy(void)                   /* Launcher beim Beenden: Tabelle abmelden, Speicher freigeben */
+{
+    static const EFI_GUID g = EFI_GUID_PANOPTYCUS_STORE;
+    if (!store) return;
+    EFI_STATUS (EFIAPI *install)(const EFI_GUID *, void *) = (void *)gBS->InstallConfigurationTable;
+    install(&g, NULL);
+    gBS->FreePool(store); store = NULL;
+}
+
+static StoreFile *store_lookup(const char *path) { static int tried; if (!store && !tried) { tried = 1; store = store_find(); } if (!store) return NULL; for (uint32_t i = 0; i < store->count; i++) if (!strcmp(store->f[i].name, path)) return &store->f[i]; return NULL; }
+
+static int store_put(const char *path, const unsigned char *data, size_t len)
+{
+    store_lookup("");                          /* erster Zugriff: Block des Launchers suchen */
+    if (!store || strlen(path) >= sizeof store->f[0].name) return 0;
+    StoreFile *f = store_lookup(path);
+    if (!f || len > f->cap) {                  /* neu oder zu klein: neuen Platz mit etwas Reserve belegen (alter bleibt ungenutzt) */
+        uint64_t cap = ((uint64_t)len * 5 / 4 + 4096 + 63) & ~63ull;
+        if (!f) { if (store->count >= STORE_FILES) return 0; f = &store->f[store->count]; strcpy(f->name, path); }
+        if (store->used + cap > STORE_BYTES) return 0;
+        f->off = store->used; f->cap = cap; store->used += cap;
+        if (!f->len && f == &store->f[store->count]) store->count++;
+    }
+    memcpy((unsigned char *)store + f->off, data, len);
+    f->len = len;
+    return 1;
+}
+
 static RamFile *ram_find(const char *path) { for (int i = 0; i < nRam; i++) if (!strcmp(ram[i].name, path)) return &ram[i]; return NULL; }
+
+/* liefert die zuletzt geschriebene Fassung (gemeinsamer Speicher vor lokalem Overlay) */
+static int ram_lookup(const char *path, const unsigned char **data, size_t *len)
+{
+    StoreFile *s = store_lookup(path);
+    if (s) { *data = (const unsigned char *)store + s->off; *len = (size_t)s->len; return 1; }
+    RamFile *r = ram_find(path);
+    if (r) { *data = r->data; *len = r->len; return 1; }
+    return 0;
+}
+
 static void ram_put(const char *path, unsigned char *data, size_t len)
 {
+    if (store_put(path, data, len)) { free(data); return; }
     RamFile *r = ram_find(path);
     if (!r) { ram = realloc(ram, sizeof(RamFile) * (nRam + 1)); r = &ram[nRam++]; memset(r, 0, sizeof *r); strncpy(r->name, path, sizeof r->name - 1); }
     free(r->data); r->data = data; r->len = len;
@@ -299,10 +372,11 @@ FILE *fopen(const char *path, const char *mode)
     if (!f) return NULL;
     f->kind = 1; strncpy(f->path, path, sizeof f->path - 1);
     int wr = mode[0] == 'w' || mode[0] == 'a' || strchr(mode, '+');
-    RamFile *r = ram_find(path);
+    const unsigned char *rd = NULL; size_t rl = 0;
+    int r = ram_lookup(path, &rd, &rl);
     unsigned char *vd = NULL; size_t vl = 0;
     if (mode[0] == 'r' || mode[0] == 'a') {
-        if (r) { f->buf = malloc(r->len ? r->len : 1); if (f->buf) memcpy(f->buf, r->data, r->len); f->len = r->len; f->owned = 1; }
+        if (r) { f->buf = malloc(rl ? rl : 1); if (f->buf) memcpy(f->buf, rd, rl); f->len = rl; f->owned = 1; }
         else {
             const char *vn = vol_name(path);
             if (vn && vol_read(vn, &vd, &vl)) { f->buf = vd; f->len = vl; f->owned = 1; }

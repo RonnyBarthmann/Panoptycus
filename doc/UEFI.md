@@ -81,17 +81,24 @@ Das Spiel selbst wird mit `-DPANOPTYCUS_UEFI` übersetzt:
 * Es gibt keine Zwei-Finger-Zoom-Geste und keine Android-Touch-Buttons.
 
 ### Dateien und Speichern
-Die FILE-Schicht liest in dieser Reihenfolge: **(1)** Arbeitsspeicher-Overlay (was in dieser Sitzung geschrieben wurde),
+Die FILE-Schicht liest in dieser Reihenfolge: **(1)** Arbeitsspeicher (was in dieser Sitzung geschrieben wurde; mit dem Launcher: der
+**gemeinsame Dateispeicher**, siehe unten),
 **(2)** ein **beschreibbarer FAT-Datenträger mit Ordner `\panoptycus`**, **(3)** die eingebetteten Dateien.
 
 * **Speichern** (Spielstand `panoptycus.dat` und Konfiguration) funktioniert nur, wenn ein *weiterer* beschreibbarer FAT-Datenträger
   (nicht das Boot-Medium; z. B. ein zweiter USB-Stick oder eine QEMU-Platte) mit einem Ordner `\panoptycus` vorhanden ist.
   Sonst bleibt der Spielstand **nur im Arbeitsspeicher** und ist nach dem Ausschalten weg. Das ISO enthält dafür einen leeren Ordner
   `panoptycus` mit einer `LIESMICH.txt`.
+* **Gemeinsamer Dateispeicher:** Der Launcher legt beim Start einen 8-MB-Block im Firmware-Speicher an (`AllocatePool`) und meldet ihn
+  als Konfigurationstabelle unter einer eigenen GUID an (`efi_store_create`). Spiel, Savegame-Editor und Map-Vorschau finden ihn beim
+  ersten Dateizugriff und legen jede geschriebene Datei dort ab (feste Tabelle, 48 Dateien; eine Datei behält ihren Platz, solange sie nicht
+  wächst). So sieht der Editor den Spielstand des Spiels, **auch ohne** beschreibbaren Datenträger, solange der Launcher läuft. Beim
+  Beenden des Launchers wird der Block freigegeben. Ohne Launcher (Spiel direkt gestartet) bleibt es beim lokalen RAM-Overlay. Das
+  Schreiben auf einen FAT-Datenträger geschieht zusätzlich wie bisher bei jedem Schließen (Write-Through).
 * Dort abgelegte `.dat`/`.conf`-Dateien **überschreiben** die eingebetteten – so lässt sich das Balancing ohne Neubau ändern.
 
 ### Nicht verfügbar
-* **PNG-Export** (zlib-Shim ohne Funktion), `sscanf` ist ein Stub, kein Savegame-Editor, keine Karten-Werkzeuge.
+* **PNG-Export** (zlib-Shim ohne Funktion), `sscanf` ist ein Stub. Savegame-Editor (`--editor`) und Map-Vorschau (`--livemap`) sind Teil des Spiels und werden über den Launcher gestartet.
 * Zeit ist **UTC** (Offline-Fortschritt rechnet mit der Uhr der Firmware).
 * Kein Netzwerk, kein Ton.
 

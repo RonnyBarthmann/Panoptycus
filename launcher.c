@@ -126,6 +126,8 @@ static void GamePath(char *out, size_t size) {
 #ifdef PANOPTYCUS_UEFI
 /* UEFI: das Spiel ist ein eigenes Programm auf demselben Datenträger (efi/efi_start.c) */
 extern int efi_run_child(const char *args);
+extern void efi_store_create(void);
+extern void efi_store_destroy(void);
 extern void efi_launcher_suspend(void);
 extern void efi_launcher_resume(void);
 #endif
@@ -269,6 +271,9 @@ int main(int argc, char **argv) {
     PathsInit(gLocal);
     CfgInit();
     if (!CfgLoad(PathConf())) CfgLoad(DATA_DIR "/panoptycus.default.conf");
+#ifdef PANOPTYCUS_UEFI
+    efi_store_create();          /* Spielstand/Konfiguration der Kindprogramme bleiben bis zum Beenden des Launchers im RAM */
+#endif
     LoadLauncherConf();
 
     int quit = 0;
@@ -315,5 +320,8 @@ int main(int argc, char **argv) {
 #endif
         if (rc < 0) fprintf(stderr, "Das Spiel konnte nicht gestartet werden (panoptycus neben dem Launcher?).\n");
     }
+#ifdef PANOPTYCUS_UEFI
+    efi_store_destroy();
+#endif
     return 0;
 }

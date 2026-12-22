@@ -30,6 +30,8 @@ Fenstergröße, Vollbild und Software-Renderer kommen aus `panoptycus.conf` des 
 Beide Zeilen gelten für jedes gestartete Programm; Werte mit Leerzeichen stehen in Anführungszeichen. `--local` (portabler Modus)
 wird wie alle anderen Parameter an das Spiel weitergereicht und gilt auch für den Launcher selbst.
 
+Unter UEFI legt der Launcher außerdem einen gemeinsamen Dateispeicher im RAM an ([UEFI.md](UEFI.md)), damit Spiel und Editor denselben Spielstand sehen.
+
 Der Launcher sucht das Spiel (`panoptycus` bzw. `panoptycus.exe`) im selben Ordner wie sich selbst.
 
 ## Test-Hooks
