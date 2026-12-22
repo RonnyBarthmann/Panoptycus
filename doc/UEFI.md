@@ -95,6 +95,7 @@ Die FILE-Schicht liest in dieser Reihenfolge: **(1)** Arbeitsspeicher (was in di
   wächst). So sieht der Editor den Spielstand des Spiels, **auch ohne** beschreibbaren Datenträger, solange der Launcher läuft. Beim
   Beenden des Launchers wird der Block freigegeben. Ohne Launcher (Spiel direkt gestartet) bleibt es beim lokalen RAM-Overlay. Das
   Schreiben auf einen FAT-Datenträger geschieht zusätzlich wie bisher bei jedem Schließen (Write-Through).
+* `remove` und `rename` wirken auf RAM **und** FAT-Datenträger (das Spiel speichert erst in `panoptycus.dat.tmp` und benennt dann um).
 * Dort abgelegte `.dat`/`.conf`-Dateien **überschreiben** die eingebetteten – so lässt sich das Balancing ohne Neubau ändern.
 
 ### Nicht verfügbar

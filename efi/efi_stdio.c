@@ -456,17 +456,45 @@ int fputs(const char *s, FILE *f) { return fwrite(s, 1, strlen(s), f) ? 0 : EOF;
 int fputc(int c, FILE *f) { unsigned char ch = (unsigned char)c; return fwrite(&ch, 1, 1, f) ? c : EOF; }
 int putchar(int c) { return fputc(c, stdout); }
 int puts(const char *s) { fputs(s, stdout); fputc('\n', stdout); return 0; }
+static void ram_remove(const char *path)
+{
+    StoreFile *sf = store_lookup(path);
+    if (sf) *sf = store->f[--store->count];
+    RamFile *r = ram_find(path);
+    if (r) { free(r->data); *r = ram[--nRam]; }
+}
+static void vol_delete(const char *name)
+{
+    CHAR16 p[160]; char full[150]; snprintf(full, sizeof full, "\\panoptycus\\%s", name); to16(p, full, 160);
+    for (int i = 0; i < nRoots; i++) {
+        EFI_FILE_PROTOCOL *f = NULL;
+        if (roots[i]->Open(roots[i], &f, p, EFI_FILE_MODE_READ | EFI_FILE_MODE_WRITE, 0) == EFI_SUCCESS) f->Delete(f);   /* Delete schliesst */
+    }
+}
+/* Dateien liegen in drei Schichten (RAM/gemeinsamer Speicher, FAT-Datenträger, eingebettet): remove/rename wirken auf RAM und FAT */
 int remove(const char *path)
 {
-    RamFile *r = ram_find(path);
-    if (!r) return -1;
-    free(r->data); *r = ram[--nRam]; return 0;
+    const unsigned char *d; size_t l; const char *vn = vol_name(path);
+    int had = ram_lookup(path, &d, &l);
+    unsigned char *vd = NULL; size_t vl = 0;
+    if (!had && vn && vol_read(vn, &vd, &vl)) { had = 1; free(vd); }
+    if (!had) return -1;
+    ram_remove(path);
+    if (vn) vol_delete(vn);
+    return 0;
 }
 int rename(const char *a, const char *b)
 {
-    RamFile *r = ram_find(a); if (!r) return -1;
-    RamFile *o = ram_find(b); if (o && o != r) { free(o->data); *o = ram[--nRam]; r = ram_find(a); }
-    strncpy(r->name, b, sizeof r->name - 1); return 0;
+    const unsigned char *d = NULL; size_t l = 0; unsigned char *c = NULL;
+    const char *an = vol_name(a), *bn = vol_name(b);
+    if (ram_lookup(a, &d, &l)) { c = malloc(l ? l : 1); if (c) memcpy(c, d, l); }
+    else if (an && vol_read(an, &c, &l)) { }
+    if (!c) return -1;
+    if (bn) vol_write(bn, c, l);
+    ram_put(b, c, l);                                  /* übernimmt c */
+    ram_remove(a);
+    if (an) vol_delete(an);
+    return 0;
 }
 FILE *fmemopen(void *b, size_t n, const char *m) { (void)b; (void)n; (void)m; return NULL; }
 
