@@ -61,6 +61,11 @@ for f in craft.dat maps.dat monsters.dat shop.dat strength.dat tiers.dat panopty
 mkdir -p "$HOME/.android"
 if [ -n "${ANDROID_KEYSTORE:-}" ] && [ -f "$ANDROID_KEYSTORE" ]; then
     cp "$ANDROID_KEYSTORE" "$HOME/.android/debug.keystore"
+    # prüfen und Fingerabdruck ins Log schreiben (gleich bei jedem Build, wenn der Schlüssel stimmt)
+    keytool -list -v -keystore "$ANDROID_KEYSTORE" -alias androiddebugkey -storepass android | grep -E "SHA256|Alias" \
+        || { echo "FEHLER: ANDROID_KEYSTORE ist kein gueltiger Schluessel (Passwort android, Alias androiddebugkey)"; exit 1; }
+elif [ -n "${ANDROID_KEYSTORE:-}" ]; then
+    echo "FEHLER: ANDROID_KEYSTORE=$ANDROID_KEYSTORE ist keine Datei (Secret leer oder falsch kodiert?)"; exit 1
 elif [ ! -f "$HOME/.android/debug.keystore" ]; then
     keytool -genkeypair -keystore "$HOME/.android/debug.keystore" -storepass android -keypass android -alias androiddebugkey \
         -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
