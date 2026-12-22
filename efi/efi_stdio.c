@@ -334,12 +334,12 @@ static int store_put(const char *path, const unsigned char *data, size_t len)
     store_lookup("");                          /* erster Zugriff: Block des Launchers suchen */
     if (!store || strlen(path) >= sizeof store->f[0].name) return 0;
     StoreFile *f = store_lookup(path);
+    int isNew = f == NULL;
     if (!f || len > f->cap) {                  /* neu oder zu klein: neuen Platz mit etwas Reserve belegen (alter bleibt ungenutzt) */
         uint64_t cap = ((uint64_t)len * 5 / 4 + 4096 + 63) & ~63ull;
-        if (!f) { if (store->count >= STORE_FILES) return 0; f = &store->f[store->count]; strcpy(f->name, path); }
         if (store->used + cap > STORE_BYTES) return 0;
+        if (isNew) { if (store->count >= STORE_FILES) return 0; f = &store->f[store->count++]; memset(f, 0, sizeof *f); strcpy(f->name, path); }
         f->off = store->used; f->cap = cap; store->used += cap;
-        if (!f->len && f == &store->f[store->count]) store->count++;
     }
     memcpy((unsigned char *)store + f->off, data, len);
     f->len = len;
@@ -401,8 +401,9 @@ int fclose(FILE *f)
     if (!f || f->kind == 0) return 0;
     if (f->write) {
         unsigned char *c = malloc(f->len ? f->len : 1);
-        if (c) { memcpy(c, f->buf, f->len); ram_put(f->path, c, f->len);
-            const char *vn = vol_name(f->path); if (vn) vol_write(vn, c, f->len); }
+        if (c) { memcpy(c, f->buf, f->len);
+            const char *vn = vol_name(f->path); if (vn) vol_write(vn, c, f->len);     /* zuerst auf den Datentraeger: ram_put gibt c ggf. frei */
+            ram_put(f->path, c, f->len); }
     }
     if (f->owned) free(f->buf);
     free(f);
@@ -459,7 +460,7 @@ int puts(const char *s) { fputs(s, stdout); fputc('\n', stdout); return 0; }
 static void ram_remove(const char *path)
 {
     StoreFile *sf = store_lookup(path);
-    if (sf) *sf = store->f[--store->count];
+    if (sf) { *sf = store->f[--store->count]; memset(&store->f[store->count], 0, sizeof store->f[0]); }
     RamFile *r = ram_find(path);
     if (r) { free(r->data); *r = ram[--nRam]; }
 }
