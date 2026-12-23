@@ -10,7 +10,7 @@ Helden in schwerere Karten. Das Spiel läuft auch weiter, während Sie nicht hin
 Zeit, in der das Spiel aus war, geht also nicht verloren, wird aber nicht automatisch verrechnet: Sie bestimmen selbst, wofür
 Sie die Punkte ausgeben.
 
-**Ziel:** alle 10 Kapitel (Level 1 bis 100) schaffen, den letzten Boss im „Abgrund“ besiegen, alle Tempel und Ruinen
+**Ziel:** alle 10 Kapitel (Level 1 bis 100) schaffen, den letzten Boss in den „Kristallhöhlen“ besiegen, alle Tempel und Ruinen
 meistern und die seltenste Ausrüstung (Legendär) sammeln und auf Stufe 21 verbessern.
 
 Alle Grafiken und Karten werden vom Spiel selbst erzeugt; es gibt keine Bilddateien.
@@ -207,12 +207,12 @@ kommt mit dem Tod des **Bosses** am Ende des Hauptwegs. Danach (Auto-Weiter) sta
 | 2 | Dunkelwald | 11–20 | 1 |
 | 3 | Sumpf der Vergessenen | 21–30 | 1 |
 | 4 | Aschewüste | 31–40 | 1 |
-| 5 | Frostgipfel | 41–50 | 1 |
-| 6 | Kristallhöhlen | 51–60 | 2 |
-| 7 | Verlorene Stadt | 61–70 | 2 |
-| 8 | Vulkanschmiede | 71–80 | 2 |
+| 5 | Verlorene Stadt | 41–50 | 1 |
+| 6 | Frostgipfel | 51–60 | 2 |
+| 7 | Vulkanschmiede | 61–70 | 2 |
+| 8 | Der Abgrund | 71–80 | 2 |
 | 9 | Schattenreich | 81–90 | 2 |
-| 10 | Der Abgrund | 91–100 | 2 |
+| 10 | Kristallhöhlen | 91–100 | 2 |
 
 Die Welt wird von Kapitel zu Kapitel zerstörter (Gestaltung 1–10). **Zwei Helden** auf einer Karte: Monster haben dann
 `party_hp_mul` (1,6×) mehr Leben.

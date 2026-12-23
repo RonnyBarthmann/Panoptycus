@@ -306,6 +306,31 @@ static void UiInitIcons(void) {
 
 static const int WEAPON_ICON[CLASS_COUNT]  = { IC_SWORD, IC_STAFF, IC_BOW, IC_AXE, IC_DAGGER, IC_TOTEM, IC_MACE };
 static const int OFFHAND_ICON[CLASS_COUNT] = { IC_SHIELD, IC_ORB, IC_QUIVER, IC_THROWAXE, IC_THROWDAGGER, IC_DREAMCATCHER, IC_BOOK };
+/* Griff der Haupt- und Zweithand-Symbole für die Heldenfigur: Punkt (gx, gy) im 64x64-Symbol, der in der Hand liegt;
+ * rot = Drehung in Grad (im Uhrzeigersinn), damit die Waffe "nach vorn" zeigt (Symbole sind meist nach oben gezeichnet,
+ * der Bogen nach rechts, Stab/Wurfwaffen schräg); scale = Größe in logischen Pixeln je Symbolpixel (Waffenlänge sinnvoll
+ * zur Figur: Kopf = 128 Pixel). Symbole ohne Eintrag: Mitte, keine Drehung, Maßstab 1. */
+typedef struct { int gx, gy; double rot, scale; } IcGrip;
+static IcGrip IcGripOf(int id) {
+    switch (id) {
+    case IC_SWORD:         return (IcGrip){ 32, 51,    0, 1.9 };     /* Griffstück zwischen Parierstange und Knauf */
+    case IC_AXE:           return (IcGrip){ 31, 46,    0, 1.8 };     /* Schaft unterhalb des Blatts */
+    case IC_DAGGER:        return (IcGrip){ 32, 48,    0, 1.7 };
+    case IC_BOW:           return (IcGrip){ 46, 32,  -90, 1.9 };     /* Mitte des Bogens; Pfeilrichtung (+x) nach vorn */
+    case IC_STAFF:         return (IcGrip){ 29, 40,  -21, 1.9 };     /* Schaft ist 21 Grad nach rechts geneigt gezeichnet */
+    case IC_TOTEM:         return (IcGrip){ 32, 44,    0, 1.3 };     /* kleiner: war doppelt so hoch wie ein Schwert */
+    case IC_MACE:          return (IcGrip){ 32, 46,    0, 1.8 };
+    case IC_SHIELD:        return (IcGrip){ 32, 28,    0, 1.2 };
+    case IC_ORB:           return (IcGrip){ 32, 32,    0, 0.9 };
+    case IC_QUIVER:        return (IcGrip){ 32, 34,    0, 1.0 };
+    case IC_THROWAXE:      return (IcGrip){ 29, 45,  -32, 1.2 };
+    case IC_THROWDAGGER:   return (IcGrip){ 17, 48,  -45, 1.2 };
+    case IC_DREAMCATCHER:  return (IcGrip){ 32, 38,    0, 1.0 };
+    case IC_BOOK:          return (IcGrip){ 32, 31,    0, 1.0 };
+    default:               return (IcGrip){ 32, 32,    0, 1.0 };
+    }
+}
+
 static const int MATERIAL_ICON[MAT_COUNT]  = { IC_ORE, IC_WOOD, IC_LEATHER, IC_ESSENCE };
 static const int POTION_ICON[POT_COUNT]    = { IC_POT_RED, IC_POT_BLUE, IC_POT_GREEN, IC_POT_GRAY, IC_POT_YELLOW };
 

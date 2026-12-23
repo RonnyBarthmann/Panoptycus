@@ -64,25 +64,25 @@ level_last = 40
 party = 1
 
 [chapter]
-name = Frostgipfel
+name = Verlorene Stadt
 level_first = 41
 level_last = 50
 party = 1
 
 [chapter]
-name = Kristallhöhlen
+name = Frostgipfel
 level_first = 51
 level_last = 60
 party = 2
 
 [chapter]
-name = Verlorene Stadt
+name = Vulkanschmiede
 level_first = 61
 level_last = 70
 party = 2
 
 [chapter]
-name = Vulkanschmiede
+name = Der Abgrund
 level_first = 71
 level_last = 80
 party = 2
@@ -94,7 +94,7 @@ level_last = 90
 party = 2
 
 [chapter]
-name = Der Abgrund
+name = Kristallhöhlen
 level_first = 91
 level_last = 100
 party = 2

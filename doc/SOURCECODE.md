@@ -40,7 +40,7 @@ werden: `main.c`, `sdl_wrapper.c`, `sdl_wrapper_sw.c`, `config.c`, `items.c`, `r
 | `render.c` | Darstellung: Texturen, Monster-Sprites, Heldenansicht, HUD, Projektile, Effekte |
 | `screens.c` | Bildschirme: Vollbild-Held, 2×2-Raster, Menü-Reiter (Helden, Inventar, Herstellen, Shop, Karten, Einstellungen) |
 | `godview.c` | (nur mit --debug) God-View: freie, per Mausrad unbegrenzt zoombare Kamera über den gesamten Adressraum aller Maps; Raster hat zusätzlich die 4×4-Anordnung (Layout 4) |
-| `ui.c` | UI-Bausteine: Text/Schrift (`font_data.inc`, `font_atlas.inc`), Panels, Buttons, Zahlenfelder, Item-Slots, Piktogramme; logisches Koordinatensystem 1920 × 1080 |
+| `ui.c` | UI-Bausteine: Text/Schrift (`font_data.inc`, `font_atlas.inc`), Panels, Buttons, Zahlenfelder, Item-Slots, Piktogramme (für Waffen/Zweithand je Symbol `IcGripOf`: Griffpunkt, Drehung und Maßstab, mit denen `DrawHeld` in render.c das Symbol in die Hand der Figur legt); logisches Koordinatensystem 1920 × 1080 |
 | `gfx.c` | prozedural erzeugte Grafiken (Helden, Monster, Symbole) mit dem Rasterizer `raster.c` |
 | `fx.c` | Effekt-Texturen (Screen-Blending) und Skill-Icons |
 | `maps.c` | Karten-Chunks zeichnen und Kollision abfragen (Brücke zum Generator) |

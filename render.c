@@ -294,6 +294,14 @@ static void DrawFloatTexts(int in, double cx, double cy) {
 
 static const char *HeroWingsTier(const Hero *H) { return ICAT(&H->equip[EQ_WINGS]) == CAT_WINGS ? TierName(ITIER(&H->equip[EQ_WINGS])) : NULL; }
 
+/* Symbol so zeichnen, dass sein Griffpunkt (IcGripOf) in der Hand (hx, hy) liegt; Drehung um den Griff */
+static void DrawHeld(int icon, double hx, double hy, double angle, double extra) {
+    IcGrip g = IcGripOf(icon);
+    double a = angle + g.rot + extra, ox = (32 - g.gx) * g.scale, oy = (32 - g.gy) * g.scale;
+    rotate_point(&ox, &oy, a);
+    DrawImageRotated(UiIcon[icon], (int)((hx + ox) * scale), (int)((hy + oy) * scale), a, g.scale * scale);
+}
+
 /* Figur des Helden mit der Mitte bei (x0, y0) in logischen Koordinaten */
 static void DrawHeroFigureAt(int h, double x0, double y0) {
     Hero *H = &heroes[h];
@@ -324,14 +332,11 @@ static void DrawHeroFigureAt(int h, double x0, double y0) {
         ry -= sin(t * M_PIMALDAUMEN) * 26;
     }
     rotate_point(&lx, &ly, ang); rotate_point(&rx, &ry, ang);
+    double swing = H->attacking ? sin((double)H->attackCycle / (H->attackTotal ? H->attackTotal : 1) * M_PIMALDAUMEN) * 50 : 0;
+    if (ICAT(&H->equip[EQ_OFFHAND]) == CAT_OFFHAND) DrawHeld(OFFHAND_ICON[H->class % CLASS_COUNT], x0 + lx, y0 + ly, ang + aSw, 0);
     DrawSpriteTint(Tex_handL, x0 + lx, y0 + ly, ang + aSw, 0.5, 0xFFFFFF, alpha);
-    int wic = WEAPON_ICON[H->class % CLASS_COUNT];
-    DrawImageRotated(UiIcon[wic], (int)((x0 + rx) * scale), (int)((y0 + ry) * scale), ang + aSw + (H->attacking ? sin((double)H->attackCycle / (H->attackTotal ? H->attackTotal : 1) * M_PIMALDAUMEN) * 50 : 0), 2.2 * scale);
+    DrawHeld(WEAPON_ICON[H->class % CLASS_COUNT], x0 + rx, y0 + ry, ang + aSw, swing);          /* Waffe schwingt um den Griff */
     DrawSpriteTint(Tex_handR, x0 + rx, y0 + ry, ang + aSw, 0.5, 0xFFFFFF, alpha);
-    if (ICAT(&H->equip[EQ_OFFHAND]) == CAT_OFFHAND) {
-        double ox = -48, oy = -8; rotate_point(&ox, &oy, ang);
-        DrawImageRotated(UiIcon[OFFHAND_ICON[H->class % CLASS_COUNT]], (int)((x0 + ox + lx * 0.2) * scale), (int)((y0 + oy + ly * 0.2) * scale), ang, 1.1 * scale);
-    }
     /* Buff-Anzeige: Auren, überlagern sich per Screen-Blending */
     {
         static const unsigned col[4] = { 0x60E060, 0x80C0FF, 0xFF6040, 0xFFE040 };      /* BUFF_SPEED, ARMOR, ATTACK, ATKSPEED */
