@@ -316,7 +316,7 @@ static IcGrip IcGripOf(int id) {
     case IC_SWORD:         return (IcGrip){ 32, 51,    0, 1.9 };     /* Griffstück zwischen Parierstange und Knauf */
     case IC_AXE:           return (IcGrip){ 31, 46,    0, 1.8 };     /* Schaft unterhalb des Blatts */
     case IC_DAGGER:        return (IcGrip){ 32, 48,    0, 1.7 };
-    case IC_BOW:           return (IcGrip){ 46, 32,  -90, 1.9 };     /* Mitte des Bogens; Pfeilrichtung (+x) nach vorn */
+    case IC_BOW:           return (IcGrip){ 46, 32,   90, 1.9 };     /* Armbrust: Mitte des Bogens zeigt zum Helden, die Sehne (-x) nach vorn */
     case IC_STAFF:         return (IcGrip){ 29, 40,  -21, 1.9 };     /* Schaft ist 21 Grad nach rechts geneigt gezeichnet */
     case IC_TOTEM:         return (IcGrip){ 32, 44,    0, 1.3 };     /* kleiner: war doppelt so hoch wie ein Schwert */
     case IC_MACE:          return (IcGrip){ 32, 46,    0, 1.8 };

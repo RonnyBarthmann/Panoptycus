@@ -332,11 +332,15 @@ static void DrawHeroFigureAt(int h, double x0, double y0) {
         ry -= sin(t * M_PIMALDAUMEN) * 26;
     }
     rotate_point(&lx, &ly, ang); rotate_point(&rx, &ry, ang);
-    double swing = H->attacking ? sin((double)H->attackCycle / (H->attackTotal ? H->attackTotal : 1) * M_PIMALDAUMEN) * 50 : 0;
+    /* Ruhe: Waffe quer (90 Grad nach links gedreht), Hand normal. Angriff: Waffe dreht nach vorn und schwingt durch,
+     * die rechte Hand dreht dabei 90 Grad nach links (Innenseite zum Betrachter), die Waffe liegt "andersrum" darin */
+    double s = (H->attacking && H->attackTotal > 0) ? sin((double)H->attackCycle / H->attackTotal * M_PIMALDAUMEN) : 0;
+    double u = s * 1.6 > 1 ? 1 : s * 1.6;
+    double wExtra = -90 * (1 - u) + 40 * s * s * s;
     if (ICAT(&H->equip[EQ_OFFHAND]) == CAT_OFFHAND) DrawHeld(OFFHAND_ICON[H->class % CLASS_COUNT], x0 + lx, y0 + ly, ang + aSw, 0);
     DrawSpriteTint(Tex_handL, x0 + lx, y0 + ly, ang + aSw, 0.5, 0xFFFFFF, alpha);
-    DrawHeld(WEAPON_ICON[H->class % CLASS_COUNT], x0 + rx, y0 + ry, ang + aSw, swing);          /* Waffe schwingt um den Griff */
-    DrawSpriteTint(Tex_handR, x0 + rx, y0 + ry, ang + aSw, 0.5, 0xFFFFFF, alpha);
+    DrawHeld(WEAPON_ICON[H->class % CLASS_COUNT], x0 + rx, y0 + ry, ang + aSw, wExtra);        /* Waffe schwingt um den Griff */
+    DrawSpriteTint(Tex_handR, x0 + rx, y0 + ry, ang + aSw - 90 * u, 0.5, 0xFFFFFF, alpha);
     /* Buff-Anzeige: Auren, überlagern sich per Screen-Blending */
     {
         static const unsigned col[4] = { 0x60E060, 0x80C0FF, 0xFF6040, 0xFFE040 };      /* BUFF_SPEED, ARMOR, ATTACK, ATKSPEED */
