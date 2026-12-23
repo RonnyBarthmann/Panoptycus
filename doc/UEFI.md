@@ -14,8 +14,6 @@ Zielplattform: **x86-64 mit UEFI** (ein Boot-Medium). Es enthält zwei Programme
   (zusätzlich zum immer gesetzten `--software`). Solange das Spiel läuft, gibt der Launcher nichts aus (Framebuffer und Konsole bleiben
   dem Spiel). Danach öffnet er sein Menü neu. Im UEFI-Launcher gibt es immer auch *Savegame Editor* und *Map-Vorschau*.
 
-Ungetestet auf echter Hardware/QEMU: Der Launcher wurde nur gebaut und gelinkt (hier standen weder QEMU noch OVMF zur Verfügung).
-
 ## 1. Bauen und starten
 
 ```
@@ -41,14 +39,14 @@ Das Spiel selbst wird mit `-DPANOPTYCUS_UEFI` übersetzt:
 
 | Gruppe | Dateien |
 |---|---|
-| Spiel (unverändert, aus dem Hauptverzeichnis) | `main config items raster mapgen pngout export game sdl_wrapper_sw` |
+| Spiel (unverändert, aus dem Hauptverzeichnis) | `main config items raster mapgen pngout export game sdl_wrapper_sw` (`GAME.EFI`); der Launcher (`BOOTX64.EFI`) nutzt `launcher config items raster pngout sdl_wrapper_sw` |
 | Plattform (`efi/`) | `efi_start efi_mem efi_libc efi_stdio efi_threads efi_gfx efi_input sdl_wrapper_efi` |
 | Shims | `efi/include/` (`SDL.h`, `SDL_image.h`, `ctype.h`, `math.h`, `stdio.h`, `stdlib.h`, `string.h`, `time.h`, `zlib.h`, `sys/`) |
 | Daten | `tools/embed.py` bettet `data/*.dat`, `panoptycus.conf`, `panoptycus.default.conf` als C-Arrays ein |
 
 | Datei | Aufgabe |
 |---|---|
-| `efi_start.c` | Einstieg `efi_main`, **Stackwechsel** auf einen großen Stack, Konsole, Zeit (TSC), Beenden. Ruft `main(2, {"panoptycus", "--software"})` auf. |
+| `efi_start.c` | Einstieg `efi_main`, **Stackwechsel** auf einen großen Stack, Konsole, Zeit (TSC), Beenden. Ruft `main()` mit `--software` plus den vom Launcher übergebenen Parametern auf (`efi_run_child` im Launcher, `LoadOptions` im Spiel). |
 | `efi_mem.c` | **Speicher:** nimmt fast den gesamten freien Speicher aus der UEFI-Speicherkarte (ein Teil, mindestens 48 MB bzw. 1/6, bleibt der Firmware) als Arena und verwaltet ihn mit einem **threadsicheren Allocator** (Boundary Tags, getrennte Listen). Weniger als 64 MB: Abbruch mit Meldung; empfohlen ≥ 1 GB. |
 | `efi_libc.c` | Mini-libc: `string`, `stdlib`, `math` (x87), `time`. `getenv` liefert immer `NULL`. |
 | `efi_stdio.c` | `printf`-Engine und **FILE-Schicht** (siehe „Dateien und Speichern“). |
@@ -60,13 +58,14 @@ Das Spiel selbst wird mit `-DPANOPTYCUS_UEFI` übersetzt:
 ## 3. Unterschiede zur Desktop-Version
 
 ### Start und Konfiguration
-* **Keine Kommandozeile, keine Umgebungsvariablen.** Der Start läuft immer wie `--software`. `--editor`, `--mapview`, `--dumpmaps`,
-  `--local` und alle `PANOPTYCUS_*`-Variablen stehen nicht zur Verfügung (`getenv` liefert `NULL`). Die Debug-Variante setzt intern nur
-  `PANOPTYCUS_FPS`.
+* **Keine echte Kommandozeile, keine Umgebungsvariablen.** Der Start läuft immer wie `--software`; weitere Parameter (`--editor`, `--livemap`,
+  `--debug` …) reicht der Launcher als `LoadOptions` weiter. `--dumpmaps`, `--local` und alle `PANOPTYCUS_*`-Variablen stehen nicht zur
+  Verfügung (`getenv` liefert `NULL`). Die Debug-Variante setzt intern nur `PANOPTYCUS_FPS`.
 * **Eingebettete Konfiguration:** `panoptycus.conf` ist mit `force_software = 1` im Programm; ebenso alle `data/*.dat`.
   Änderungen am Balancing erfordern ein neues Bauen **oder** eine Datei `\panoptycus\<name>` auf einem beschreibbaren Datenträger (siehe unten).
 * `map_workers`, `sw_threads` werden an die **tatsächlich freien Hilfsprozessoren** angepasst; fehlt MP-Unterstützung, läuft alles auf
-  einem Kern (`MapgenStart` begrenzt Worker auf `freie APs − 1`).
+  einem Kern (`MapgenStart` begrenzt Worker auf `freie APs − 1`; Spiel und Karten-Vorschau erzeugen die Kacheln dann im Hauptthread). Viele AMD-Boards bieten
+  das optionale `EFI_MP_SERVICES_PROTOCOL` nicht an; das Log meldet dann „MP-Services: nicht vorhanden“.
 
 ### Grafik
 * GOP-Framebuffer; versucht **1920 × 1080**, sonst den aktuellen Firmware-Modus. Das Spiel zeichnet in einen **Schattenpuffer**, der

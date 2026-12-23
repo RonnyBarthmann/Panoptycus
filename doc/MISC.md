@@ -6,7 +6,7 @@ Kurzbeschreibungen von Dingen, die sonst nirgends stehen. Die Umgebungsvariablen
 ## 1. Eingebauter Selbsttest
 
 `PANOPTYCUS_SELFTEST=1 ./panoptycus` (mit `SDL_VIDEODRIVER=dummy PANOPTYCUS_SOFTWARE=1` ohne Display) prüft ohne Oberfläche
-Shop (Kauflimits, kein freier Platz), Schriftrollen (Endzeiten, Wirkung), Verstärkung sowie Herstellen und Zerlegen
+Shop (Kauflimits, kein freier Platz), Schriftrollen (Endzeiten, Wirkung), Verstärkung, Herstellen und Zerlegen sowie Auto-Zerlegen beim Einsammeln von Kisten
 und gibt am Ende `SELFTEST OK` oder je Fehler eine `FAIL:`-Zeile aus (Code in `game.c`, Makro `T(...)`). Er schreibt keinen Spielstand.
 
 ## 2. Weitere Test-Haken (Umgebungsvariablen)

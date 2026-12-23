@@ -21,8 +21,8 @@ mit denselben UI-Bausteinen wie das Spiel (`ui.c`). Er ist ein Hilfsmittel zum T
 
 ## Aufbau der Oberfläche
 
-Es gibt **vier Ansichten**. Die beiden Hauptansichten wechseln Sie in der Kopfleiste, die beiden Daten-Ansichten öffnen Sie über
-ein Symbol und verlassen sie mit **Zurück**.
+Es gibt **fünf Ansichten**. Die drei Hauptansichten (*Helden*, *Spieler*, *Zeit*) wechseln Sie in der Kopfleiste, die beiden Daten-Ansichten
+(*Held-Daten*, *Spieler-Daten*) öffnen Sie über ein Symbol und verlassen sie mit **Zurück**.
 
 ```
 ┌ Kopfleiste: [Helden] [Spieler] [Zeit]   Savegame-Editor        [Speichern] [Speichern & Beenden] [Beenden] ┐
@@ -37,12 +37,12 @@ Alle **16 Heldenplätze** untereinander. Pro Zeile: Klassensymbol, Name, Klasse 
 (Waffe, Sekundär, Helm, Brust, Handschuhe, Stiefel, Beutel, Halskette, Ring, Ring, Trank 1–3, Flügel).
 Ein Slot nimmt nur Items an, die dort erlaubt sind (Helm nur in Helm-Slots, Waffe nur der passenden Klasse usw.).
 
-* Klick auf das **Klassensymbol** öffnet die *Held-Daten* (Ansicht 3). Bei leeren Plätzen (Symbol „+“) legen Sie dort einen Helden an.
+* Klick auf das **Klassensymbol** öffnet die *Held-Daten*. Bei leeren Plätzen (Symbol „+“) legen Sie dort einen Helden an.
 
 ### Ansicht „Spieler“
 
 Das **Spieler-Inventar mit 168 Slots** (14 Spalten). Jeder Slot nimmt jedes Item an. Oben das Symbol **Spieler-Daten**
-(Truhe) öffnet Ansicht 4.
+(Truhe) öffnet die *Spieler-Daten*.
 
 ### Ansicht „Held-Daten“ (über das Klassensymbol)
 
@@ -61,7 +61,7 @@ Drei Spalten:
 ### Reiter „Zeit“
 
 Oben stehen die Reiter *Helden*, *Spieler* und *Zeit*. Der Reiter *Zeit* zeigt fünf schmale Spalten nebeneinander: die Zeit des
-Spielstands (bestimmt die Offline-Zeit beim nächsten Start) und die Endzeiten der vier Schriftrollen (aktiv, solange sie in der
+Spielstands (bestimmt, wie viele Offline-Punkte es beim nächsten Start gibt) und die Endzeiten der vier Schriftrollen (aktiv, solange sie in der
 Zukunft liegen). Jede Spalte zeigt die Zeit dreifach: als **Rohwert** (Unix-Sekunden, direkt editierbar), als **Datum** und als
 **Abstand zur echten Zeit**. Knöpfe: *Jetzt*, ±1 h, ±8 h, ±24 h, *Letzter Monatstag (Vormonat)* und *Letzter Wochentag (Vorwoche)*
 (Tageszeit bleibt, Wochenanfang = Montag; zum Testen der Shop-Limits) sowie *Löschen (0)*.
@@ -112,4 +112,4 @@ die Knöpfe `<` und `>` (auch Mausrad).
 * Das Dateiformat ist binär und hängt an den C-Strukturen (`core.h`). Für ein lesbares Listing gibt es das Entwicklungswerkzeug
   `make savegame-parser` (siehe [COMPILE.md](COMPILE.md)).
 * Zwischen verschiedenen Plattformen/ABIs (z. B. 32-Bit-Android) sind Spielstände nicht austauschbar.
-* Auf UEFI gibt es den Editor nicht (kein `--editor`-Parameter dort).
+* Auf UEFI startet man den Editor über den Launcher (Knopf *Savegame Editor*); Spiel und Editor teilen sich dort einen gemeinsamen Dateispeicher ([UEFI.md](UEFI.md)).

@@ -8,7 +8,8 @@ Software-Rasterizer mit Kantenglättung), `maps.c` (Chunks zeichnen, Kollision a
 
 * Karten werden **zur Laufzeit** erzeugt. Es gibt keine vorgerenderten Karten-Bilder.
 * Eine Karte = **Layout** (Wegenetz, Parameter im Block `[layout]` in `data/maps.dat`) × **Variante**
-  (Gestaltung 1–10: Kapitel 1 friedlich … Kapitel 10 Endzeit; Tempel und Ruinen werden mit der Nummer dunkler).
+  (Gestaltung 1–10, je Kapitel eine: Grenzland, Dunkelwald, Sumpf, Aschewüste, Verlorene Stadt, Frostgipfel, Vulkanschmiede, Abgrund, Schattenreich,
+  Kristallhöhlen; die Welt wird mit der Nummer zerstörter. Tempel und Ruinen werden mit der Nummer dunkler).
 * Jeder Karte gehört ein fester Platz in einer riesigen virtuellen Welt: Layout *n*, Variante *v* liegt bei
   `(n · MAP_GRID, v · MAP_GRID)` mit `MAP_GRID = 102400` Pixeln (100 Pixel = 1 m).
 * Die Welt ist in **Chunks** (Kartenstücke, `map_chunk_size`, Standard 512 × 512 px, Zweierpotenz 128–4096) geteilt.
@@ -127,7 +128,7 @@ Wichtige Schnittstellen (`mapgen.h`): `MapgenBuildLayout/FreeLayout/LayoutInfo/L
 
 ### `--mapview` (Alias `--livemap`)
 
-`./panoptycus --mapview` öffnet eine **Live-Vorschau** für das Layout-Design (`livemap.c`, nur Desktop):
+`./panoptycus --mapview` öffnet eine **Live-Vorschau** für das Layout-Design (`livemap.c`; Desktop und UEFI, nicht Android; auch über den [Launcher](LAUNCHER.md)):
 
 * links die **komplette Karte** (immer eingepasst), rechts alle `[layout]`-Parameter als Zahlenfelder,
 * Auswahl der **Variation** (1–10) und der **Ansicht**: Map, Overlay, Collision Map, Map mit Overlay, Markers, Map mit Marker,

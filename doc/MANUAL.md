@@ -5,10 +5,9 @@
 Panoptycus ist ein **Idle-RPG**: Sie stellen Helden zusammen, rüsten sie aus – und sie kämpfen sich von selbst (per
 **Autopilot**) durch Karten voller Monster. Sie greifen nur ein, wenn Sie wollen. Mit jedem Sieg gibt es Erfahrung, Gold und
 **Kisten** mit Ausrüstung und Material. Daraus stellen Sie bessere Waffen und Rüstung her, verbessern sie und schicken die
-Helden in schwerere Karten. Das Spiel läuft auch weiter, während Sie nicht hinsehen – und rechnet die Zeit, die Sie
-**offline** waren, gibt es dafür **Offline-Punkte** (siehe Reiter *Offline*, Abschnitt 6).
-Zeit, in der das Spiel aus war, geht also nicht verloren, wird aber nicht automatisch verrechnet: Sie bestimmen selbst, wofür
-Sie die Punkte ausgeben.
+Helden in schwerere Karten. Das Spiel läuft nur, solange es geöffnet ist. Für die Zeit, die Sie **offline** waren, gibt es
+**Offline-Punkte** (Reiter *Offline*, Abschnitt 5). Diese Zeit geht also nicht verloren, wird aber nicht automatisch verrechnet:
+Sie bestimmen selbst, wofür Sie die Punkte ausgeben.
 
 **Ziel:** alle 10 Kapitel (Level 1 bis 100) schaffen, den letzten Boss in den „Kristallhöhlen“ besiegen, alle Tempel und Ruinen
 meistern und die seltenste Ausrüstung (Legendär) sammeln und auf Stufe 21 verbessern.
@@ -190,7 +189,7 @@ Gold und Material werden zum Verstärken **nicht** mehr gebraucht. Steine bekomm
   * *Allgemeine Waren* → *Aufwertung*: 30 zufällige Waffen-/Rüstungs-/Schmuck-Steine (täglich begrenzt); → *Beutel*: Normal bis Legendär; (Material gibt es nicht im Shop).
   * **Limits:** *Täglich* setzt sich beim Wechsel des Kalendertags zurück, *Wöchentlich* beim Wechsel von Sonntag auf Montag, *Monatlich* beim Monatswechsel (lokale Gerätezeit), *Savegame* nie. Eine Uhr-Umstellung wird nicht verhindert.
   * Ein Kauf wird **abgelehnt**, wenn das Inventar nicht genug freie Plätze hat; dann wird weder bezahlt noch das Limit verbraucht.
-* **Schriftrollen:** Im Inventar wählen und „Benutzen“. Jede wirkt **3 Stunden** Echtzeit (`scroll_hours`); weiteres Benutzen verlängert um 3 Stunden. Im Savegame steht nur die Endzeit; **im Offline-Fortschritt wirken sie bis zu ihrer Endzeit mit**: eine Rolle, die beim Beenden lief, galt für die ganze nachgespielte Zeit bis zum Ablauf (die Simulation rechnet ab dem Speicherzeitpunkt).
+* **Schriftrollen:** Im Inventar wählen und „Benutzen“. Jede wirkt **3 Stunden** Echtzeit (`scroll_hours`); weiteres Benutzen verlängert um 3 Stunden. Im Savegame steht nur die Endzeit; die Rolle läuft also auch weiter, während das Spiel aus ist. Beim Nachholen von Offline-Zeit wirken Schriftrollen **nicht** mit; dafür kann man mit Offline-Punkten ihre Laufzeit verlängern.
   * *Erkundung:* Kistenchance jeder Stufe ×2.
   * *Erfahrung:* jedes Monster gibt doppelte EP (Held und Spieler).
   * *Glück:* Kistenchance ×2 / ×4 / ×8 / ×16 / ×32 / ×64 für Normal … Legendär. Mit Erkundung multipliziert; höchstens 100 %.
@@ -246,12 +245,17 @@ Das Spiel speichert automatisch (`autosave_seconds`, 30 s), beim Beenden und (An
 Pfade für Spielstand und Einstellungen: [CONFIG.md](CONFIG.md). Mit `--local` (oder `panoptycus-portable.sh`/`.bat`) liegt alles
 neben dem Programm im Ordner `data/`.
 
+### Launcher
+
+Neben dem Spiel liegt `launcher`, ein kleines Hauptmenü mit „Spiel starten“ (auch mit Software-Renderer) und im Entwicklermodus „Savegame Editor“ und „Map-Vorschau“ ([LAUNCHER.md](LAUNCHER.md)). Unter UEFI ist er das Startprogramm.
+
 ### Savegame-Editor
 
 `./panoptycus --editor` (Spiel dabei **nicht** laufen lassen; vorher entsteht `panoptycus.dat.bak`):
 
 * **Helden:** alle 16 Plätze mit Ausrüstung; Klick auf das Klassensymbol öffnet Level, EP, Name, Karte, Kisten, Skills.
-* **Spieler:** Inventar (168 Slots), „Spieler-Daten“ (Gold, Diamanten, Level, EP, Schriftrollen-Endzeiten, Anordnungen, geschaffte Karten, Shop-Limits).
+* **Spieler:** Inventar (168 Slots), „Spieler-Daten“ (Gold, Diamanten, Offline-Punkte, Level, EP, Anordnungen, geschaffte Karten, Shop-Limits).
+* **Zeit:** Spielstand-Zeit und die vier Schriftrollen-Endzeiten (roh, als Datum und als Abstand zur echten Zeit; Knöpfe zum Verschieben, zum Testen der Shop-Limits).
 * **Editor-Slot** (rechts): Kategorie, Stufe, Art, Nummer, Item-Level bzw. Anzahl einstellen; linke Maustaste halten und über Slots
   fahren setzt das Item in jeden passenden Slot; Rechtsklick auf einen Slot kopiert ihn in den Editor-Slot.
 * Mit `--touch`: Slots werden nur markiert; Buttons „Überschreiben (set)“ und „Übernehmen (get)“ übertragen.

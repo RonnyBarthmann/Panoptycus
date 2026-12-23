@@ -16,9 +16,9 @@ main()                         main.c          Parameter lesen, Pfade, Konfigura
                               Zeichnen (screens.c / render.c) -> FlipBuffers() ; alle autosave_seconds: SaveGame()
 ```
 
-* `main()` steht in **`main.c`** (58 Zeilen). Parameter: siehe [CONFIG.md](CONFIG.md).
+* `main()` steht in **`main.c`** (rund 80 Zeilen). Parameter: siehe [CONFIG.md](CONFIG.md).
 * Die Simulation läuft in **festen Ticks** (60/s, `FPS`) mit einem Zeitkonto (`simAcc`, `gamespeed`); die Bildrate ist davon unabhängig.
-  Offline-Fortschritt ruft dieselbe `SimStep()` in einer Schleife auf.
+  Das Nachholen von Offline-Zeit ruft (mit `offline_mode = 0`) dieselbe `SimStep()` in einer Schleife auf, sonst die Näherung `OfflineEstimate`.
 * Alle Spielzustände sind **globale Arrays** (`heroes[]`, `instances[]`, `player`, `Stages[]`); es gibt keine Objekte, keine
   dynamische Verwaltung außer Karten-Chunks. Der Spielstand ist ein binäres Abbild dieser Strukturen (`SAVE_MAGIC` in `game.c`).
 
@@ -27,18 +27,19 @@ main()                         main.c          Parameter lesen, Pfade, Konfigura
 `game.c` bindet per `#include` ein: **`gfx.c`, `ui.c`, `maps.c`, `data.c`, `fx.c`, `sim.c`, `render.c`, `screens.c`, `godview.c`, `editor.c`, `livemap.c`**.
 Sie sind also *Abschnitte von game.c*, teilen sich `static`-Variablen und haben keine eigenen Header. Eigenständig übersetzt
 werden: `main.c`, `sdl_wrapper.c`, `sdl_wrapper_sw.c`, `config.c`, `items.c`, `raster.c`, `mapgen.c`, `pngout.c`, `export.c`
-(Liste `SRCS` im `Makefile`).
+(Liste `SRCS` im `Makefile`). Ein eigenes Programm ist **`launcher.c`** (bindet `gfx.c` und `ui.c` selbst ein, siehe [LAUNCHER.md](LAUNCHER.md)).
 
 ## 3. Welche Datei enthält was?
 
 | Datei | Inhalt |
 |---|---|
 | `main.c` | `main()`, Kommandozeile, Start |
-| `game.c` / `game.h` | Hauptschleife, Speichern/Laden (`SaveGame`, Spielstandformat), Offline-Fortschritt, Tastenbehandlung (`HandleKey`), Test-Haken (Umgebungsvariablen), bindet die Abschnitte ein |
-| `sim.c` | **Simulation**: Helden, Inventar, Karten-Instanzen, Monster-KI, Kampf, Skills, Projektile, Kisten, Autopilot, Shop, Herstellen (`CraftRecipeDo`), Zerlegen (`DisassembleItem`), Verstärkung (`UpgradeItemPtr`), Schriftrollen, Diamanten-Shop (`ShopBuyOffer`, Limits) ([AUTOPILOT.md](AUTOPILOT.md)) |
+| `launcher.c` | eigenes Programm: Hauptmenü, das Spiel, Editor und Karten-Vorschau als Prozess startet ([LAUNCHER.md](LAUNCHER.md)) |
+| `game.c` / `game.h` | Hauptschleife, Speichern/Laden (`SaveGame`, Spielstandformat), Offline-Punkte (`OfflineGrantPoints`) und Nachholen (`OfflineCatchup`), Tastenbehandlung (`HandleKey`), Test-Haken (Umgebungsvariablen), bindet die Abschnitte ein |
+| `sim.c` | **Simulation**: Helden, Inventar, Karten-Instanzen, Monster-KI, Kampf, Skills, Projektile, Kisten, Autopilot, Shop, Herstellen (`CraftRecipeDo`), Zerlegen (`DisassembleItem`), Verstärkung (`UpgradeItemPtr`), Schriftrollen, Diamanten-Shop (`ShopBuyOffer`, Limits), Auto-Zerlegen beim Einsammeln, Offline-Näherung (`OfflineEstimate`, Konstanten `OFF_*`) ([AUTOPILOT.md](AUTOPILOT.md)) |
 | `data.c` | Spieldaten: **Skill-Tabelle** `SkillDefs`, Monstertypen, Kartenvorlagen (`maps.dat` lesen), Kapitel, Tempel, Ruinen |
 | `render.c` | Darstellung: Texturen, Monster-Sprites, Heldenansicht, HUD, Projektile, Effekte |
-| `screens.c` | Bildschirme: Vollbild-Held, 2×2-Raster, Menü-Reiter (Helden, Inventar, Herstellen, Shop, Karten, Einstellungen) |
+| `screens.c` | Bildschirme: Vollbild-Held, 2×2-Raster, Menü-Reiter (Helden, Inventar, Herstellen, Shop, Karten, Offline, Einstellungen) |
 | `godview.c` | (nur mit --debug) God-View: freie, per Mausrad unbegrenzt zoombare Kamera über den gesamten Adressraum aller Maps; Raster hat zusätzlich die 4×4-Anordnung (Layout 4) |
 | `ui.c` | UI-Bausteine: Text/Schrift (`font_data.inc`, `font_atlas.inc`), Panels, Buttons, Zahlenfelder, Item-Slots, Piktogramme (für Waffen/Zweithand je Symbol `IcGripOf`: Griffpunkt, Drehung und Maßstab, mit denen `DrawHeld` in render.c das Symbol in die Hand der Figur legt); logisches Koordinatensystem 1920 × 1080 |
 | `gfx.c` | prozedural erzeugte Grafiken (Helden, Monster, Symbole) mit dem Rasterizer `raster.c` |
@@ -98,7 +99,7 @@ Alles, was Spielbalance ist, steht in `data/*.dat` und `panoptycus.conf`. Im Que
 * **Neue Karte:** `[layout]` in `data/maps.dat` (mit `--mapview` entwerfen), ggf. `[chapter]`; siehe [MAPGEN.md](MAPGEN.md).
 * **Items als Strings:** Ein `Item` ist `char id[32]` (z. B. `sword_normal_25`, `ring_life_rare`, `stone_armor_magic`, `scroll_luck`; Format `<typ>_<tier>[_<mindestlevel>]`, Kleinbuchstaben) plus `unsigned short value` (Ausrüstung: Item-Level; Trank: Ladung 0–65535; Material/Stein/Schriftrolle: Stapelgröße). Zur Laufzeit schlägt `ItemDefOf()` die ID in einer Registry (Hash-Tabelle, `RegistryBuild()` am Ende von `LoadItemConfigs`) nach; die Makros `ICAT/ITIER/IKIND/IIDX` lesen daraus. Unbekannte IDs bleiben im Spielstand erhalten, sind aber wirkungslos. Waffenwörter: sword/shield, staff/ball, bow/quiver, axe/hatchet, knife/dagger, totem/dreamcatcher, scepter/book.
 * **Spielstandformat:** (aktuell `PAN7`; ältere Spielstände werden nicht mehr gelesen)  `Player` und `Hero` in `core.h` werden 1:1 gespeichert; bei Änderungen `SAVE_MAGIC` und die Lade-Umrechnung
-  in `game.c` anpassen; `tools/savegame-parser.c` passt sich per `offsetof` selbst an.
+  in `game.c` anpassen. Neue `Player`-Felder gehören ans Ende: `PLAYER_LEGACY_SIZE` (= `offsetof(Player, autoDisMask)`) ist die Größe älterer Spielstände, die beim Laden mit Standardwerten ergänzt werden; `tools/savegame-parser.c` passt sich per `offsetof` selbst an.
 * **Stil:** Kommentare und Meldungen sind Deutsch; Funktionsnamen `PascalCase`, Dateivariablen `camelCase`/`gName`; keine Header für
   die Unity-Abschnitte. Plattformspezifisches nur hinter `#ifdef __ANDROID__` bzw. `#ifdef PANOPTYCUS_UEFI`.
 * **Wo hakt es?** `PANOPTYCUS_FPS=1` (Leistung), `PANOPTYCUS_SIM=n` (Simulation ohne Fenster), `PANOPTYCUS_SELFTEST=1` (prüft Shop, Verstärkung, Schriftrollen; Ausgabe `SELFTEST OK`), `PANOPTYCUS_SHOT=n` (Screenshot),

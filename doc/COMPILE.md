@@ -10,7 +10,7 @@ Die Befehle für die Abhängigkeiten gelten für **Debian/Ubuntu**; Fedora/Arch 
 |---|---|---|
 | Spiel (Linux/Unix) | `make` | `./panoptycus` und `./launcher` |
 | Nur der Launcher | `make launcher` | `./launcher` (Hauptmenü, siehe [LAUNCHER.md](LAUNCHER.md)) |
-| Aufräumen | `make clean` | entfernt `*.o`, `panoptycus`, `savegame-parser` |
+| Aufräumen | `make clean` | entfernt `*.o`, `panoptycus`, `launcher`, `savegame-parser` |
 | Spielstand-Listing (Entwicklungswerkzeug) | `make savegame-parser` | `./savegame-parser` |
 | Test Item-Logik | `make test-items` | baut und startet `tests/bin/test_items` (Item-Strings, Verstärkung, Tabellen) |
 | Test Zwei-Finger-Zoom | `make test-view` | baut und startet `tests/bin/test_view` |
@@ -42,7 +42,8 @@ make -j"$(nproc)"
 * Gelinkt wird gegen SDL2, SDL2_image (über `pkg-config`), `zlib` (PNG-Export), `libm` und – unter Linux – `libdl`
   (der Software-Renderer lädt X11 zur Laufzeit). **Es wird kein X11-Entwicklungspaket benötigt.**
 * Die Datei `game.c` bindet die meisten `.c`-Dateien per `#include` ein (siehe [SOURCECODE.md](SOURCECODE.md)); alle `*.o` hängen
-  deshalb an `FORCE` und werden bei jedem `make` neu gebaut (das Projekt ist klein genug).
+  deshalb an `FORCE` und werden bei jedem `make` neu gebaut (das Projekt ist klein genug). Der `launcher` wird dagegen nur neu gebaut, wenn
+  sich `launcher.c`, `ui.c`, `gfx.c` oder eines der übrigen Quellen ändert, **nicht** bei Änderungen an Headern wie `core.h`/`config.h`: dann zuerst `make clean`.
 * Zur Laufzeit genügen `libsdl2` und `libsdl2-image` (`sudo apt-get install libsdl2-2.0-0 libsdl2-image-2.0-0`).
 * `PANOPTYCUS_SOFTWARE`-Tests brauchen keine Grafikkarte: `SDL_VIDEODRIVER=dummy PANOPTYCUS_SOFTWARE=1`.
 
@@ -59,7 +60,9 @@ x86_64-w64-mingw32-gcc -std=gnu11 -O2 -Wall -I<SDL2>/include/SDL2 -I<SDL2_image>
     -L<SDL2>/lib -L<SDL2_image>/lib -lSDL2 -lSDL2_image -l:libz.a -lm -static-libgcc
 ```
 
-Das fertige Paket enthält `panoptycus.exe`, die SDL2-DLLs, `data/`, `doc/`, `panoptycus-portable.bat`, `README.md`, `LICENSE`, `AUTHORS`, `CONTRIBUTORS`.
+`launcher.exe` entsteht aus `launcher.c config.c items.c raster.c sdl_wrapper.c sdl_wrapper_sw.c pngout.c` (zusätzlich `-mwindows`; genaue Zeile in `desktop.yml`).
+
+Das fertige Paket enthält `panoptycus.exe`, `launcher.exe`, die SDL2-DLLs, `data/`, `doc/`, `panoptycus-portable.bat`, `README.md`, `LICENSE`, `AUTHORS`, `CONTRIBUTORS`.
 
 ## 3. Fertige Pakete (GitHub Actions)
 
@@ -67,8 +70,8 @@ Jeder Push baut automatisch (Reiter *Actions*, Artifacts):
 
 | Artifact | Inhalt |
 |---|---|
-| `panoptycus-linux` | `panoptycus-linux-x86_64.tar.gz`: `panoptycus`, `data/`, `doc/`, `panoptycus-portable.sh`, `README.md`, `LICENSE`, `AUTHORS`, `CONTRIBUTORS` (benötigt installierte `libsdl2`, `libsdl2-image`) |
-| `panoptycus-windows` | `panoptycus-windows-x64.zip`: wie oben mit `panoptycus.exe`, SDL2-DLLs, `panoptycus-portable.bat` |
+| `panoptycus-linux` | `panoptycus-linux-x86_64.tar.gz`: `panoptycus`, `launcher`, `data/`, `doc/`, `panoptycus-portable.sh`, `README.md`, `LICENSE`, `AUTHORS`, `CONTRIBUTORS` (benötigt installierte `libsdl2`, `libsdl2-image`) |
+| `panoptycus-windows` | `panoptycus-windows-x64.zip`: wie oben mit `panoptycus.exe`, `launcher.exe`, SDL2-DLLs, `panoptycus-portable.bat` |
 | `panoptycus-apk` | Android (siehe [ANDROID.md](ANDROID.md)) |
 | `panoptycus-uefi-iso` | `panoptycus-uefi.iso` und `panoptycus-uefi-debug.iso` (siehe [UEFI.md](UEFI.md)) |
 

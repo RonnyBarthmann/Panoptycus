@@ -19,7 +19,8 @@ make android               # -> android/build/panoptycus.apk   (BUILD_TYPE=Debug
   (`SDL_DIR`/`SDL_IMAGE_DIR` können auf vorhandene Quellen zeigen).
 * `android/build.sh` kopiert alle `*.c`, `*.h`, `*.inc` in `jni/src` und `data/` nach `assets/data`; **`android/template/app/jni/src/Android.mk`
   listet die zu übersetzenden Quelldateien ausdrücklich auf** – eine neue eigenständige `.c`-Datei muss dort eingetragen werden.
-* Die APK ist mit dem **Debug-Schlüssel** signiert und direkt installierbar (Installation aus unbekannten Quellen erlauben).
+* Die APK ist mit einem **Debug-Schlüssel** signiert und direkt installierbar (Installation aus unbekannten Quellen erlauben). Damit eine neue APK eine
+  ältere ersetzen kann, muss der Schlüssel derselbe sein: `ANDROID_KEYSTORE` (in der CI das Secret `ANDROID_KEYSTORE_BASE64`), siehe [COMPILE.md](COMPILE.md#4-android).
 * Das normale `make` baut weiterhin die Linux-Version.
 * **GitHub Actions:** `.github/workflows/android.yml` baut bei jedem Push auf `main`/`master` (oder manuell unter
   *Actions → Android APK → Run workflow*) und legt `panoptycus-apk` als Artifact ab.

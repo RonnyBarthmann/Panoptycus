@@ -20,6 +20,9 @@ make -j"$(nproc)" && ./panoptycus
 Fertige Pakete (Linux, Windows, Android-APK, UEFI-ISO) baut GitHub Actions bei jedem Push (Reiter *Actions*, Artifacts).
 Alle Befehle und weitere Plattformen: [doc/COMPILE.md](doc/COMPILE.md).
 
+Neben `./panoptycus` entsteht ein kleines Hauptmenü, `./launcher`, das das Spiel (und im Entwicklermodus Editor und Karten-Vorschau) startet
+([doc/LAUNCHER.md](doc/LAUNCHER.md)); auf UEFI ist es das Startprogramm.
+
 ## Das Spiel in Kürze
 
 * **7 Klassen** (Ritter, Magier, Bogenschütze, Krieger, Assassine, Schamane, Priester), je 6 Skills (4 belegbar) und 24 Waffen;
@@ -28,7 +31,7 @@ Alle Befehle und weitere Plattformen: [doc/COMPILE.md](doc/COMPILE.md).
   **14 Ausrüstungsplätze**, dauerhafte Tränke, Ringe, Halsketten, Flügel; Herstellen und Zerlegen, Verbessern mit Verstärkungssteinen (Stufe 0–21), Diamanten-Shop mit Zeit-Limits, Schriftrollen (zeitlich begrenzte Boni).
 * **10 Kapitel** (Level 1–100), je 10 Karten, dazu 10 Tempel und 10 Ruinen; Zwischenbosse und Endbosse.
 * **Offline-Punkte:** für die Zeit, in der das Spiel aus war, gibt es Punkte (60 je Stunde, bis 36 h je Abwesenheit, höchstens 3000). Im Reiter *Offline* tauscht man sie gegen eine Stunde Schriftrollen-Wirkung oder eine Stunde nachgeholten Fortschritt.
-* Ansichten: Vollbild pro Held, 2×2-Raster mit 4 speicherbaren Anordnungen, Menü-Reiter (Helden, Inventar, Herstellen, Shop, Karten, Einstellungen).
+* Ansichten: Vollbild pro Held, 2×2-Raster mit 4 speicherbaren Anordnungen, Menü-Reiter (Helden, Inventar, Herstellen, Shop, Karten, Offline, Einstellungen).
 * Balancing vollständig in lesbaren Textdateien (`data/*.dat`, `panoptycus.conf`); Basis: [doc/Strength.ods](doc/Strength.ods).
 
 Spielanleitung: **[doc/MANUAL.md](doc/MANUAL.md)**.

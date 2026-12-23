@@ -10,6 +10,7 @@ Pflichtdateien werden beim Start als Liste gemeldet (das Spiel startet dann nich
 | Einstellungen `panoptycus.conf` | `~/.config/panoptycus/` (bzw. `$XDG_CONFIG_HOME/panoptycus/`) | `%APPDATA%\panoptycus\` | `data/panoptycus.conf` |
 | Spielstand `panoptycus.dat` | `~/.local/share/panoptycus/` (bzw. `$XDG_DATA_HOME/panoptycus/`) | `%APPDATA%\panoptycus\` | `data/panoptycus.dat` |
 | Vorlage | `data/panoptycus.default.conf` | | |
+| Launcher `launcher.conf` (zwei Zeilen: Parameter, Umgebungsvariablen; siehe [LAUNCHER.md](LAUNCHER.md)) | neben `panoptycus.conf` | neben `panoptycus.conf` | `data/launcher.conf` |
 
 * Die jeweils andere Variante wird ignoriert.
 * Fehlt `panoptycus.conf`, wird sie aus `data/panoptycus.default.conf` angelegt. Das Spiel schreibt sie neu, wenn Sie
@@ -165,11 +166,6 @@ Die Abschnitte entsprechen der Datei. Die Standardwerte stammen aus `data/panopt
 | `loot_w_ring` | `2` | – | Gewicht Ringe |
 | `loot_w_necklace` | `1` | – | Gewicht Halsketten (halb so oft wie Ringe) |
 
-### Shop
-
-| Schlüssel | Standard | Bereich im Spiel | Bedeutung |
-|---|---|---|---|
-
 ### Autopilot
 
 | Schlüssel | Standard | Bereich im Spiel | Bedeutung |
@@ -246,7 +242,7 @@ Skills ([SOURCECODE.md](SOURCECODE.md), `data.c`).
 | `PANOPTYCUS_SHOT=n`, `PANOPTYCUS_SHOT_FILE=datei` | Screenshot (BMP) im Engine-Schritt `n` (Standarddatei `shot.bmp`) |
 | `PANOPTYCUS_GFXDUMP=ordner` | jede erzeugte Grafik als `gNN.ppm` ablegen |
 | `PANOPTYCUS_HELP=1` | Skill-Hilfe dauerhaft anzeigen (wie gehaltenes `F1`) |
-| `PANOPTYCUS_SCREEN=hero` oder `m<Reiter>` | direkt in die Vollbild-Ansicht bzw. in den Menü-Reiter mit der Nummer starten (0 Helden … 5 Einstellungen) |
+| `PANOPTYCUS_SCREEN=hero` oder `m<Reiter>` | direkt in die Vollbild-Ansicht bzw. in den Menü-Reiter mit der Nummer starten (0 Helden, 1 Inventar, 2 Herstellen, 3 Shop, 4 Karten, 5 Offline, 6 Einstellungen) |
 | `PANOPTYCUS_DEBUG=1` | Entwicklermodus einschalten (wie `--debug` / `debug = 1`) |
 | `PANOPTYCUS_DEBUGKEYS=uk…` | Entwicklermodus einschalten und diese Tasten abspielen (Debug-Tasten gibt es nur im Entwicklermodus): `u` alle Karten freischalten, `k` Gold/Material, `l` Level-Up des aktiven Helden, `0` Karten neu starten |
 | `PANOPTYCUS_TEST_ZOOM="zoom,u0,v0"` | Startzoom der Ansicht |
